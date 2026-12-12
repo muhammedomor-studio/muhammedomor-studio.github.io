@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>অ্যাডমিন প্যানেল</title>
+<style>
+  :root { --navy:#071a4a; --gold:#f5b614; --line:#dfe4ef; --muted:#5a6479; --bg:#f5f7fb; --err:#b42318; --ok:#067647; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:#0d1424; line-height:1.5; }
+  button, input, select, textarea { font: inherit; }
+  .btn { border:0; border-radius:8px; padding:9px 16px; cursor:pointer; background:var(--navy); color:#fff; }
+  .btn.gold { background:var(--gold); color:var(--navy); font-weight:600; }
+  .btn.ghost { background:#fff; color:var(--navy); border:1px solid var(--line); }
+  .btn.danger { background:#fff; color:var(--err); border:1px solid #f1c0bb; }
+  .btn:disabled { opacity:.5; cursor:wait; }
+  input, select, textarea { width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  label { display:block; font-size:.85rem; color:var(--muted); margin:12px 0 4px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:18px; }
+  h2 { font-size:1.1rem; color:var(--navy); margin:0 0 6px; }
+  .muted { color:var(--muted); font-size:.9rem; }
+  .msg { padding:10px 12px; border-radius:8px; font-size:.92rem; margin:12px 0; }
+  .msg.err { background:#fef3f2; color:var(--err); }
+  .msg.ok { background:#ecfdf3; color:var(--ok); }
+  header.top { background:var(--navy); color:#fff; padding:14px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; position:sticky; top:0; z-index:5; }
+  header.top .actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  #status { color:#c9d4ff; font-size:.88rem; }
+  main { max-width:980px; margin:24px auto; padding:0 16px; }
+  .login { max-width:440px; margin:60px auto; padding:0 16px; }
+  .proj { border:1px solid var(--line); border-radius:10px; padding:16px; margin-top:14px; background:#fcfdff; }
+  .proj-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .proj-head b { color:var(--navy); }
+  .tools { display:flex; gap:6px; }
+  .thumb { width:160px; aspect-ratio:16/9; object-fit:cover; border-radius:8px; border:1px solid var(--line); margin-top:8px; display:block; }
+  .hidden { display:none !important; }
+  .check { display:flex; gap:8px; align-items:center; color:var(--muted); }
+  .check input { width:auto; }
+  @media (max-width:640px) { .row { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+
+<!-- ============ GATE ============ -->
+<section id="gate" class="login">
+  <div class="card">
+    <h2 id="gateQ"></h2>
+    <form id="gateForm" autocomplete="off">
+      <input id="gateA" required>
+      <button class="btn gold" type="submit" style="width:100%;margin-top:12px">চালিয়ে যান</button>
+    </form>
+    <div id="gateErr" class="msg err hidden">উত্তরটি সঠিক নয়।</div>
+  </div>
+</section>
+
+<!-- ============ LOGIN ============ -->
+<section id="login" class="login hidden">
+  <div class="card">
+    <h2>অ্যাডমিন লগইন</h2>
+    <p class="muted">ইমেইল শুধু পরিচয়ের জন্য। আসল অনুমতি দেয় GitHub টোকেন।</p>
+    <form id="loginForm" autocomplete="off">
+      <label for="email">ইমেইল</label>
+      <input id="email" type="email" required placeholder="you@example.com">
+      <label for="token">GitHub টোকেন</label>
+      <input id="token" type="password" required placeholder="github_pat_...">
+      <label for="repo">রিপো (owner/repo)</label>
+      <input id="repo" required placeholder="username/portfolio">
+      <label for="branch">ব্রাঞ্চ</label>
+      <input id="branch" value="main">
+      <p style="margin-top:14px"><label class="check"><input id="remember" type="checkbox"> এই ব্রাউজারে মনে রাখুন (শেয়ার করা কম্পিউটারে করবেন না)</label></p>
+      <button class="btn gold" id="loginBtn" type="submit" style="width:100%;margin-top:12px">প্রবেশ করুন</button>
+    </form>
+    <div id="loginErr" class="msg err hidden"></div>
+  </div>
+</section>
+
+<!-- ============ APP ============ -->
+<div id="app" class="hidden">
+  <header class="top">
+    <strong>অ্যাডমিন প্যানেল</strong>
+    <div class="actions">
+      <span id="status"></span>
+      <button class="btn ghost" id="reloadBtn" type="button">রিলোড</button>
+      <button class="btn gold" id="saveBtn" type="button">সেভ করুন</button>
+      <button class="btn ghost" id="logoutBtn" type="button">লগআউট</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="msg"></div>
+
+    <div class="card">
+      <h2>প্রোফাইল</h2>
+      <div class="row">
+        <div><label>নাম</label><input data-site="name"></div>
+        <div><label>যোগাযোগের ইমেইল</label><input data-site="email"></div>
+        <div><label>GitHub লিংক</label><input data-site="github"></div>
+        <div><label>LinkedIn লিংক</label><input data-site="linkedin"></div>
+        <div><label>YouTube লিংক</label><input data-site="youtube"></div>
+        <div>
+          <label>ডিফল্ট ভাষা</label>
+          <select data-site="defaultLang"><option value="en">English</option><option value="bn">বাংলা</option></select>
+        </div>
+      </div>
+      <label>প্রোফাইল ছবি</label>
+      <input type="file" id="photoFile" accept="image/*">
+      <img id="photoPreview" class="thumb" alt="">
+    </div>
+
+    <div class="card">
+      <h2>দক্ষতা</h2>
+      <p class="muted">কমা দিয়ে লিখুন, যেমন: HTML, CSS, Kotlin</p>
+      <textarea id="skills" rows="2"></textarea>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div>
+          <h2>প্রজেক্ট</h2>
+          <p class="muted" style="margin:0">প্রজেক্ট যোগ, বদল, সরানো বা মুছতে পারবেন।</p>
+        </div>
+        <button class="btn" id="addProj" type="button">+ নতুন প্রজেক্ট</button>
+      </div>
+      <div id="projects"></div>
+    </div>
+  </main>
+</div>
+
+<script>
+  const KEY = "omorAdmin";
+  const state = { cfg: null, data: null, sha: null, dirty: false };
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+
+  const b64encode = (str) => {
+    let bin = "";
+    new TextEncoder().encode(str).forEach((b) => { bin += String.fromCharCode(b); });
+    return btoa(bin);
+  };
+  const b64decode = (b64) =>
+    new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\n/g, "")), (c) => c.charCodeAt(0)));
+
+  function showMsg(text, type = "ok") {
+    $("#msg").innerHTML = text ? `<div class="msg ${type}">${esc(text)}</div>` : "";
+  }
+  function setStatus(t) { $("#status").textContent = t; }
+  function markDirty() { state.dirty = true; setStatus("অসেভ পরিবর্তন আছে"); }
+
+  // GitHub API helper, uses the token from the current session
+  async function gh(path, opts = {}) {
+    const res = await fetch("https://api.github.com" + path, {
+      ...opts,
+      headers: {
+        Authorization: "Bearer " + state.cfg.token,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json",
+        ...(opts.headers || {})
+      }
+    });
+    if (!res.ok) {
+      let detail = "";
+      try { detail = (await res.json()).message; } catch (_) {}
+      throw new Error(`GitHub ${res.status}${detail ? ": " + detail : ""}`);
+    }
+    return res.json();
+  }
+
+  // ---------- Login ----------
+  $("#loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const cfg = {
+      email: $("#email").value.trim(),
+      token: $("#token").value.trim(),
+      repo: $("#repo").value.trim(),
+      branch: $("#branch").value.trim() || "main",
+      remember: $("#remember").checked
+    };
+    state.cfg = cfg;
+    $("#loginBtn").disabled = true;
+    $("#loginErr").classList.add("hidden");
+    try {
+      const info = await gh(`/repos/${cfg.repo}`);
+      if (!info.permissions || !info.permissions.push) {
+        throw new Error("এই টোকেনে রিপোতে লেখার অনুমতি নেই।");
+      }
+      (cfg.remember ? localStorage : sessionStorage).setItem(KEY, JSON.stringify(cfg));
+      await start();
+    } catch (err) {
+      state.cfg = null;
+      $("#loginErr").textContent = "লগইন ব্যর্থ: " + err.message;
+      $("#loginErr").classList.remove("hidden");
+    } finally {
+      $("#loginBtn").disabled = false;
+    }
+  });
+
+  async function start() {
+    $("#login").classList.add("hidden");
+    $("#app").classList.remove("hidden");
+    await load();
+  }
+
+  async function load() {
+    setStatus("লোড হচ্ছে...");
+    const { repo, branch } = state.cfg;
+    const file = await gh(`/repos/${repo}/contents/content.json?ref=${encodeURIComponent(branch)}`);
+    state.sha = file.sha;
+    state.data = JSON.parse(b64decode(file.content));
+    state.dirty = false;
+    renderAll();
+    setStatus("লোড হয়েছে");
+  }
+
+  // ---------- Render ----------
+  function renderAll() {
+    const s = state.data.site;
+    document.querySelectorAll("[data-site]").forEach((el) => { el.value = s[el.dataset.site] ?? ""; });
+    $("#skills").value = state.data.skills.join(", ");
+    $("#photoPreview").src = s.photo ? "../" + s.photo : "";
+    renderProjects();
+  }
+
+  function renderProjects() {
+    const list = state.data.projects;
+    $("#projects").innerHTML = list.length
+      ? list.map((p, i) => `
+        <div class="proj" data-i="${i}">
+          <div class="proj-head">
+            <b>${esc(p.title) || "নতুন প্রজেক্ট"}</b>
+            <div class="tools">
+              <button class="btn ghost" data-act="up" type="button">↑</button>
+              <button class="btn ghost" data-act="down" type="button">↓</button>
+              <button class="btn danger" data-act="del" type="button">মুছুন</button>
+            </div>
+          </div>
+          <div class="row">
+            <div><label>নাম</label><input data-f="title" value="${esc(p.title)}"></div>
+            <div>
+              <label>ধরন</label>
+              <select data-f="category">
+                <option value="web" ${p.category === "web" ? "selected" : ""}>ওয়েব</option>
+                <option value="android" ${p.category === "android" ? "selected" : ""}>অ্যান্ড্রয়েড</option>
+              </select>
+            </div>
+            <div><label>ট্যাগ (কমা দিয়ে)</label><input data-f="tags" value="${esc(p.tags.join(", "))}"></div>
+            <div><label>লিংক</label><input data-f="link" value="${esc(p.link)}"></div>
+          </div>
+          <label>বর্ণনা (English)</label>
+          <textarea rows="2" data-f="desc.en">${esc(p.desc.en)}</textarea>
+          <label>বর্ণনা (বাংলা)</label>
+          <textarea rows="2" data-f="desc.bn">${esc(p.desc.bn)}</textarea>
+          <label>স্ক্রিনশট (ঐচ্ছিক)</label>
+          <input type="file" accept="image/*" data-act="img">
+          ${p.image ? `<img class="thumb" src="../${esc(p.image)}" alt="">` : ""}
+        </div>`).join("")
+      : `<p class="muted">এখনো কোনো প্রজেক্ট নেই।</p>`;
+  }
+
+  // ---------- Edits ----------
+  document.querySelectorAll("[data-site]").forEach((el) => {
+    el.addEventListener("input", () => { state.data.site[el.dataset.site] = el.value; markDirty(); });
+  });
+
+  $("#skills").addEventListener("input", (e) => {
+    state.data.skills = e.target.value.split(",").map((s) => s.trim()).filter(Boolean);
+    markDirty();
+  });
+
+  $("#projects").addEventListener("input", (e) => {
+    const el = e.target;
+    const card = el.closest(".proj");
+    if (!card || !el.dataset.f) return;
+    const p = state.data.projects[+card.dataset.i];
+    const f = el.dataset.f;
+    if (f === "tags") p.tags = el.value.split(",").map((t) => t.trim()).filter(Boolean);
+    else if (f.startsWith("desc.")) p.desc[f.slice(5)] = el.value;
+    else p[f] = el.value;
+    markDirty();
+  });
+
+  $("#projects").addEventListener("change", async (e) => {
+    const el = e.target;
+    const card = el.closest(".proj");
+    if (!card) return;
+    const p = state.data.projects[+card.dataset.i];
+    if (el.dataset.f === "category") { p.category = el.value; markDirty(); return; }
+    if (el.dataset.act === "img" && el.files[0]) {
+      try {
+        setStatus("ছবি আপলোড হচ্ছে...");
+        p.image = await uploadImage(el.files[0], "project");
+        markDirty();
+        renderProjects();
+        showMsg("ছবি আপলোড হয়েছে। সেভ করতে ভুলবেন না।");
+      } catch (err) {
+        showMsg("আপলোড ব্যর্থ: " + err.message, "err");
+      }
+    }
+  });
+
+  $("#projects").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-act]");
+    if (!btn) return;
+    const i = +btn.closest(".proj").dataset.i;
+    const list = state.data.projects;
+    const act = btn.dataset.act;
+    if (act === "del") {
+      if (!confirm("এই প্রজেক্টটি মুছবেন?")) return;
+      list.splice(i, 1);
+    }
+    if (act === "up" && i > 0) [list[i - 1], list[i]] = [list[i], list[i - 1]];
+    if (act === "down" && i < list.length - 1) [list[i + 1], list[i]] = [list[i], list[i + 1]];
+    markDirty();
+    renderProjects();
+  });
+
+  $("#addProj").addEventListener("click", () => {
+    state.data.projects.push({
+      id: Date.now().toString(36),
+      title: "",
+      category: "web",
+      tags: [],
+      image: "",
+      link: "",
+      desc: { en: "", bn: "" }
+    });
+    markDirty();
+    renderProjects();
+    $("#projects").lastElementChild.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+
+  // ---------- Images ----------
+  async function uploadImage(file, prefix) {
+    if (file.size > 3 * 1024 * 1024) throw new Error("ছবি ৩MB-এর বড়। আগে ছোট করে নিন।");
+    const dataUrl = await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result);
+      r.onerror = () => rej(new Error("ফাইল পড়া যায়নি"));
+      r.readAsDataURL(file);
+    });
+    const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
+    const path = `assets/${prefix}-${Date.now()}.${ext}`;
+    const { repo, branch } = state.cfg;
+    await gh(`/repos/${repo}/contents/${path}`, {
+      method: "PUT",
+      body: JSON.stringify({ message: `Upload ${path}`, content: dataUrl.split(",")[1], branch })
+    });
+    return path;
+  }
+
+  $("#photoFile").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      setStatus("ছবি আপলোড হচ্ছে...");
+      state.data.site.photo = await uploadImage(file, "profile");
+      $("#photoPreview").src = "../" + state.data.site.photo;
+      markDirty();
+      showMsg("প্রোফাইল ছবি আপলোড হয়েছে। সেভ করুন।");
+    } catch (err) {
+      showMsg("আপলোড ব্যর্থ: " + err.message, "err");
+    }
+  });
+
+  // ---------- Save / reload / logout ----------
+  $("#saveBtn").addEventListener("click", async () => {
+    const { repo, branch } = state.cfg;
+    const btn = $("#saveBtn");
+    btn.disabled = true;
+    setStatus("সেভ হচ্ছে...");
+    try {
+      const res = await gh(`/repos/${repo}/contents/content.json`, {
+        method: "PUT",
+        body: JSON.stringify({
+          message: "Update portfolio content",
+          content: b64encode(JSON.stringify(state.data, null, 2) + "\n"),
+          sha: state.sha,
+          branch
+        })
+      });
+      state.sha = res.content.sha;
+      state.dirty = false;
+      showMsg("সেভ হয়েছে। সাইটে পরিবর্তন আসতে ১–২ মিনিট লাগতে পারে।");
+      setStatus("সেভ হয়েছে");
+    } catch (err) {
+      const hint = err.message.includes("409") ? " — পেজ রিলোড করে আবার চেষ্টা করুন।" : "";
+      showMsg("সেভ ব্যর্থ: " + err.message + hint, "err");
+      setStatus("");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("#reloadBtn").addEventListener("click", async () => {
+    if (state.dirty && !confirm("সেভ না করা পরিবর্তন হারিয়ে যাবে। চালিয়ে যাবেন?")) return;
+    try { await load(); showMsg(""); } catch (err) { showMsg("লোড ব্যর্থ: " + err.message, "err"); }
+  });
+
+  $("#logoutBtn").addEventListener("click", () => {
+    if (state.dirty && !confirm("সেভ না করা পরিবর্তন আছে। লগআউট করবেন?")) return;
+    sessionStorage.removeItem(KEY);
+    localStorage.removeItem(KEY);
+    location.reload();
+  });
+
+  window.addEventListener("beforeunload", (e) => {
+    if (state.dirty) { e.preventDefault(); e.returnValue = ""; }
+  });
+
+  // ---------- Gate question (SHA-256 of the answer, not the answer itself) ----------
+  const GATE = { question: "পোর্টফোলিওর মালিকের প্রথম নাম কী?", hash: "a32d52adec31163ca76b3549effb9484a9cdd58f47afb469acf455389d588f40" };
+
+  async function sha256(text) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text.trim().toLowerCase()));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  $("#gateQ").textContent = GATE.question;
+  $("#gateForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if ((await sha256($("#gateA").value)) === GATE.hash) {
+      $("#gate").classList.add("hidden");
+      resume();
+    } else {
+      $("#gateErr").classList.remove("hidden");
+    }
+  });
+
+  // ---------- Resume saved session (runs after the gate) ----------
+  function resume() {
+    $("#login").classList.remove("hidden");
+    const saved = sessionStorage.getItem(KEY) || localStorage.getItem(KEY);
+    if (!saved) return;
+    state.cfg = JSON.parse(saved);
+    $("#email").value = state.cfg.email || "";
+    $("#repo").value = state.cfg.repo || "";
+    $("#branch").value = state.cfg.branch || "main";
+    start().catch((err) => {
+      sessionStorage.removeItem(KEY);
+      localStorage.removeItem(KEY);
+      state.cfg = null;
+      $("#app").classList.add("hidden");
+      $("#login").classList.remove("hidden");
+      $("#loginErr").textContent = "সেশন শেষ, আবার লগইন করুন: " + err.message;
+      $("#loginErr").classList.remove("hidden");
+    });
+  }
+</script>
+</body>
+</html>
