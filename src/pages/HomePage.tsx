@@ -1,0 +1,409 @@
+import React from 'react';
+import { ArrowRight, BookOpen, ShoppingBag, Sparkles } from 'lucide-react';
+import { Lang, PortfolioBundle } from '../types/portfolio';
+import { estimateReadingTime, formatBDT, UI_TEXT } from '../utils/i18n';
+import {
+  AnimatedCounter,
+  EditorialMarquee,
+  IslamicDivider,
+  KineticRoleRotator,
+  ResilientImage,
+  ScrollReveal,
+  StaggeredHeadline,
+} from '../components/MotionPrimitives';
+
+interface HomePageProps {
+  bundle: PortfolioBundle;
+  lang: Lang;
+  onNavigate: (path: string) => void;
+  onReplaySalam: () => void;
+}
+
+export const HomePage: React.FC<HomePageProps> = ({
+  bundle,
+  lang,
+  onNavigate,
+  onReplaySalam,
+}) => {
+  const { site, projects, writings, store } = bundle;
+  const t = UI_TEXT[lang];
+  const anim = site.animationLevel;
+
+  const featuredProjects = projects.filter((p) => p.featured).slice(0, 3);
+  const displayProjects = featuredProjects.length ? featuredProjects : projects.slice(0, 3);
+
+  const publishedWritings = writings.filter((w) => w.status === 'published');
+  const featuredWritings = publishedWritings.filter((w) => w.featured).slice(0, 3);
+  const displayWritings = featuredWritings.length ? featuredWritings : publishedWritings.slice(0, 3);
+
+  const visibleProducts = store.filter((item) => item.status !== 'hidden');
+  const featuredStore = visibleProducts.filter((item) => item.featured).slice(0, 3);
+  const displayStore = featuredStore.length ? featuredStore : visibleProducts.slice(0, 3);
+
+  const bgPath = site.heroBackground
+    ? site.heroBackground.startsWith('/') || site.heroBackground.startsWith('http')
+      ? site.heroBackground
+      : `/${site.heroBackground}`
+    : '/assets/background.png';
+
+  return (
+    <div>
+      {/* HERO SPLIT */}
+      <section className="relative overflow-hidden border-b border-white/10 bg-[#071A4A]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-cover bg-right opacity-20"
+          style={{ backgroundImage: `url("${bgPath}")` }}
+        />
+        <div className="islamic-lattice pointer-events-none absolute inset-0 opacity-65" />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(circle at 75% 25%, rgba(31, 79, 214, 0.35) 0%, rgba(7, 26, 74, 0.92) 55%, rgba(4, 12, 36, 0.98) 100%)',
+          }}
+        />
+
+        <div className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+            {/* Left Column: Typographic Hierarchy */}
+            <div className="lg:col-span-7">
+              <p className="font-arabic text-xl text-[#FFE08A]/90 sm:text-2xl" dir="rtl" lang="ar">
+                {site.bismillahQuote.arabic}
+              </p>
+
+              <div className="mt-3 text-sm sm:text-base">
+                <KineticRoleRotator roles={site.roles} lang={lang} animationLevel={anim} />
+              </div>
+
+              <h1
+                className="font-display mt-3 text-4xl font-bold leading-[1.06] tracking-tight text-[#F4F6FB] sm:text-6xl"
+                style={{ textWrap: 'balance' }}
+              >
+                <span className={anim === 'rich' ? 'animate-gold-shimmer' : 'text-[#F5B614]'}>
+                  <StaggeredHeadline text={site.name} animationLevel={anim} />
+                </span>
+              </h1>
+
+              <p className="mt-5 max-w-2xl text-base leading-relaxed text-[#D8E1F5] sm:text-lg">
+                {site.tagline[lang]}
+              </p>
+
+              <p className="mt-3 text-sm italic text-[#A9B7D6]">
+                {site.bismillahQuote[lang]}
+              </p>
+
+              <div className="mt-8 flex flex-wrap items-center gap-4">
+                {site.sections.projectsEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('/projects')}
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#F5B614] px-6 py-3 text-sm font-semibold text-[#040C24] transition-transform hover:-translate-y-0.5 hover:bg-[#FFE08A] whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <span>{t.hero.exploreWork}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                )}
+
+                {site.sections.writingsEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('/writings')}
+                    className="inline-flex items-center gap-2 rounded-lg border border-white/25 bg-[#040C24]/55 px-6 py-3 text-sm font-semibold text-[#F4F6FB] transition-colors hover:border-[#F5B614] hover:text-[#F5B614] whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <BookOpen className="h-4 w-4" />
+                    <span>{t.hero.readWritings}</span>
+                  </button>
+                )}
+
+                {site.sections.storeEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('/store')}
+                    className="inline-flex items-center gap-2 rounded-lg border border-[#F5B614]/35 px-5 py-3 text-sm font-semibold text-[#FFE08A] transition-colors hover:bg-[#F5B614]/15 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <ShoppingBag className="h-4 w-4" />
+                    <span>{t.hero.visitStore}</span>
+                  </button>
+                )}
+              </div>
+
+              {site.salam.enabled && (
+                <button
+                  type="button"
+                  onClick={onReplaySalam}
+                  className="mt-6 inline-flex items-center gap-1.5 text-xs text-[#A9B7D6] underline decoration-[#F5B614]/40 underline-offset-4 transition-colors hover:text-[#FFE08A] cursor-pointer"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[#F5B614]" />
+                  <span>{t.hero.replaySalam}</span>
+                </button>
+              )}
+            </div>
+
+            {/* Right Column: Islamic Arch-Framed Portrait */}
+            <div className="flex justify-center lg:col-span-5 lg:justify-end">
+              <div className="relative flex w-full max-w-[340px] items-center justify-center">
+                <div
+                  aria-hidden="true"
+                  className="absolute -inset-4 rounded-t-full rounded-b-3xl border border-[#F5B614]/30 bg-gradient-to-b from-[#F5B614]/10 to-transparent"
+                />
+                <div className="relative aspect-[4/4.6] w-full overflow-hidden rounded-t-full rounded-b-2xl border-2 border-[#F5B614]/65 bg-[#040C24] shadow-2xl">
+                  <ResilientImage
+                    src={site.photo}
+                    alt={site.name}
+                    fallbackTitle={site.name}
+                    className="h-full w-full object-cover object-top"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#040C24]/90 to-transparent"
+                  />
+                  <div className="absolute bottom-4 left-0 right-0 px-4 text-center">
+                    <p className="font-display text-lg font-semibold text-[#FFE08A]">{site.name}</p>
+                    <p className="text-xs text-[#A9B7D6]">{site.about.location[lang]}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 4-column full-width metrics row below hero split */}
+          <div className="mt-14 grid grid-cols-2 gap-4 border-t border-white/10 pt-8 sm:grid-cols-4">
+            <div className="rounded-xl border border-white/10 bg-[#040C24]/60 px-5 py-4">
+              <p className="text-xs text-[#A9B7D6]">{t.metrics.projects}</p>
+              <p className="font-display mt-1 text-3xl font-bold tabular-nums text-[#F5B614]">
+                <AnimatedCounter value={projects.length} animationLevel={anim} />
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-[#040C24]/60 px-5 py-4">
+              <p className="text-xs text-[#A9B7D6]">{t.metrics.writings}</p>
+              <p className="font-display mt-1 text-3xl font-bold tabular-nums text-[#F5B614]">
+                <AnimatedCounter value={publishedWritings.length} animationLevel={anim} />
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-[#040C24]/60 px-5 py-4">
+              <p className="text-xs text-[#A9B7D6]">{t.metrics.products}</p>
+              <p className="font-display mt-1 text-3xl font-bold tabular-nums text-[#F5B614]">
+                <AnimatedCounter value={visibleProducts.length} animationLevel={anim} />
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-[#040C24]/60 px-5 py-4">
+              <p className="text-xs text-[#A9B7D6]">{t.metrics.availability}</p>
+              <p className="mt-2 text-sm font-medium text-[#F4F6FB]">
+                {site.about.availability[lang]}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <EditorialMarquee
+        animationLevel={anim}
+        items={
+          lang === 'bn'
+            ? ['অফলাইন-প্রথম অ্যাপ', 'অ্যান্ড্রয়েড ও ওয়েব', 'গল্প ও কবিতা', 'ডিজিটাল সংগ্রহ', 'ডার্ক নেভি ও গোল্ড']
+            : ['Offline-First Apps', 'Android & Web', 'Stories & Poetry', 'Digital Editions', 'Crafted with Sincerity']
+        }
+      />
+
+      {/* FEATURED PROJECTS */}
+      {site.sections.projectsEnabled && displayProjects.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="font-display text-3xl font-bold text-[#F4F6FB] sm:text-4xl">
+                {t.sections.featuredProjects}
+              </h2>
+              <p className="mt-1 text-sm text-[#A9B7D6]">{t.sections.featuredProjectsSub}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('/projects')}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F5B614] hover:text-[#FFE08A] cursor-pointer whitespace-nowrap"
+            >
+              <span>{t.sections.viewAll}</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+            {displayProjects.map((project, idx) => (
+              <ScrollReveal key={project.id} delayMs={idx * 85} animationLevel={anim}>
+                <article
+                  onClick={() => onNavigate('/projects')}
+                  className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-white/10 bg-[#071A4A]/80 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55"
+                >
+                  <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
+                    <ResilientImage
+                      src={project.image}
+                      alt={project.title}
+                      fallbackTitle={project.title}
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="flex flex-1 flex-col p-5">
+                    <div className="flex items-center gap-2 text-xs text-[#FFE08A]">
+                      <span>{project.category.toUpperCase()}</span>
+                      {project.year && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums text-[#A9B7D6]">{project.year}</span>
+                        </>
+                      )}
+                    </div>
+                    <h3 className="mt-2 text-lg font-semibold text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
+                      {project.title}
+                    </h3>
+                    <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">{project.desc[lang]}</p>
+                    <p className="mt-4 text-xs text-[#A9B7D6]/85">
+                      {project.tags.join(' · ')}
+                    </p>
+                  </div>
+                </article>
+              </ScrollReveal>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* LATEST WRITINGS */}
+      {site.sections.writingsEnabled && displayWritings.length > 0 && (
+        <section className="border-t border-white/10 bg-[#050F2B]">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="font-display text-3xl font-bold text-[#F4F6FB] sm:text-4xl">
+                  {t.sections.latestWritings}
+                </h2>
+                <p className="mt-1 text-sm text-[#A9B7D6]">{t.sections.latestWritingsSub}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('/writings')}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F5B614] hover:text-[#FFE08A] cursor-pointer whitespace-nowrap"
+              >
+                <span>{t.sections.viewAll}</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+              {displayWritings.map((item, idx) => {
+                const readMin = estimateReadingTime(item.content[lang] || item.content.bn || item.content.en);
+                const catLabel = t.writings[item.category];
+                return (
+                  <ScrollReveal key={item.id} delayMs={idx * 85} animationLevel={anim}>
+                    <article
+                      onClick={() => onNavigate(`/writings/${item.id}`)}
+                      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-white/10 bg-[#071A4A]/70 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55"
+                    >
+                      <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
+                        <ResilientImage
+                          src={item.coverImage}
+                          alt={item.title[lang]}
+                          fallbackTitle={item.title[lang]}
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                      </div>
+                      <div className="flex flex-1 flex-col p-5">
+                        <div className="flex items-center gap-2 text-xs text-[#A9B7D6]">
+                          <span className="text-[#FFE08A]">{catLabel}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">{item.publishedAt}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">
+                            {readMin} {t.writings.minRead}
+                          </span>
+                        </div>
+                        <h3 className="font-display mt-2 text-2xl font-bold leading-snug text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
+                          {item.title[lang]}
+                        </h3>
+                        <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">{item.excerpt[lang]}</p>
+                        <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#F5B614]">
+                          {t.writings.readMore} <ArrowRight className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
+                    </article>
+                  </ScrollReveal>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* FEATURED STORE */}
+      {site.sections.storeEnabled && displayStore.length > 0 && (
+        <section className="border-t border-white/10 bg-[#040C24]">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+            <IslamicDivider />
+            <div className="mt-10 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="font-display text-3xl font-bold text-[#F4F6FB] sm:text-4xl">
+                  {t.sections.featuredStore}
+                </h2>
+                <p className="mt-1 text-sm text-[#A9B7D6]">{t.sections.featuredStoreSub}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('/store')}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F5B614] hover:text-[#FFE08A] cursor-pointer whitespace-nowrap"
+              >
+                <span>{t.sections.viewAll}</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+              {displayStore.map((product, idx) => (
+                <ScrollReveal key={product.id} delayMs={idx * 85} animationLevel={anim}>
+                  <article
+                    onClick={() => onNavigate(`/store/${product.id}`)}
+                    className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-white/10 bg-[#071A4A]/75 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55"
+                  >
+                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
+                      <ResilientImage
+                        src={product.image}
+                        alt={product.title[lang]}
+                        fallbackTitle={product.title[lang]}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    </div>
+                    <div className="flex flex-1 flex-col p-5">
+                      <div className="flex items-center gap-2 text-xs text-[#A9B7D6]">
+                        <span className="text-[#FFE08A]">{product.category}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          {product.status === 'available'
+                            ? t.store.available
+                            : product.status === 'coming_soon'
+                              ? t.store.comingSoon
+                              : t.store.soldOut}
+                        </span>
+                      </div>
+                      <h3 className="mt-2 text-base font-semibold text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
+                        {product.title[lang]}
+                      </h3>
+                      <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">{product.summary[lang]}</p>
+                      <div className="mt-4 flex items-baseline gap-2.5 tabular-nums">
+                        <span className="text-lg font-bold text-[#F5B614]">
+                          {formatBDT(product.priceBDT)}
+                        </span>
+                        {product.originalPriceBDT && product.originalPriceBDT > product.priceBDT && (
+                          <span className="text-xs text-[#A9B7D6] line-through">
+                            {formatBDT(product.originalPriceBDT)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                </ScrollReveal>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};

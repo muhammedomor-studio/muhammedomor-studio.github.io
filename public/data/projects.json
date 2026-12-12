@@ -1,0 +1,97 @@
+[
+  {
+    "id": "deepfocus",
+    "title": "DeepFocus",
+    "category": "android",
+    "featured": true,
+    "year": "2025",
+    "tags": ["Android", "Kotlin", "Focus"],
+    "image": "assets/store-app.jpg",
+    "link": "",
+    "repoLink": "",
+    "desc": {
+      "en": "An Android app that helps people block distractions and stay focused on what matters.",
+      "bn": "যে অ্যাপ মনোযোগ ধরে রাখতে এবং বিভ্রান্তি এড়াতে সাহায্য করে — একটি অ্যান্ড্রয়েড অ্যাপ।"
+    },
+    "details": {
+      "en": "Designed to protect deep work and spiritual stillness. DeepFocus runs completely offline on Android with zero telemetry, helping users silence noisy feeds and protect their time.",
+      "bn": "গভীর মনোযোগ ও প্রশান্ত সময় ধরে রাখার জন্য নির্মিত। কোনো ইন্টারনেট বা ট্র্যাকিং ছাড়াই সম্পূর্ণ অফলাইনে কাজ করে।"
+    }
+  },
+  {
+    "id": "myaim",
+    "title": "MyAim",
+    "category": "web",
+    "featured": true,
+    "year": "2024",
+    "tags": ["PWA", "IndexedDB", "Offline-first"],
+    "image": "",
+    "link": "",
+    "repoLink": "",
+    "desc": {
+      "en": "A personal goal-tracking app that works fully offline. Built as a single HTML file with no external dependencies.",
+      "bn": "ব্যক্তিগত লক্ষ্য ট্র্যাকিং অ্যাপ, যা সম্পূর্ণ অফলাইনে কাজ করে। একটিমাত্র HTML ফাইলে তৈরি, কোনো বাইরের নির্ভরতা ছাড়া।"
+    },
+    "details": {
+      "en": "Stores daily habits, milestones, and reflections locally in IndexedDB so personal intentions remain private on your own device.",
+      "bn": "দৈনন্দিন লক্ষ্য ও অগ্রগতি আপনার ডিভাইসের IndexedDB-তে সুরক্ষিত থাকে।"
+    }
+  },
+  {
+    "id": "mockup-studio-pro",
+    "title": "Mockup Studio Pro",
+    "category": "web",
+    "featured": true,
+    "year": "2024",
+    "tags": ["JavaScript", "Canvas", "Tool"],
+    "image": "",
+    "link": "",
+    "repoLink": "",
+    "desc": {
+      "en": "A browser-based tool for creating device mockups for apps and websites.",
+      "bn": "অ্যাপ ও ওয়েবসাইটের জন্য ডিভাইস মকআপ তৈরির ব্রাউজার-ভিত্তিক টুল।"
+    },
+    "details": {
+      "en": "Renders high-resolution device presentations directly on HTML5 Canvas without uploading screenshots to any server.",
+      "bn": "সার্ভারে ছবি আপলোড না করেই সরাসরি ব্রাউজার ক্যানভাসে উচ্চমানের ডিভাইস মকআপ তৈরি করে।"
+    }
+  },
+  {
+    "id": "vplayer",
+    "title": "VPlayer",
+    "category": "android",
+    "featured": false,
+    "year": "2025",
+    "tags": ["Kotlin", "Media3", "CI/CD"],
+    "image": "",
+    "link": "",
+    "repoLink": "",
+    "desc": {
+      "en": "An Android video player built with Media3 and Kotlin, with automated builds through GitHub Actions.",
+      "bn": "Media3 ও Kotlin দিয়ে তৈরি একটি অ্যান্ড্রয়েড ভিডিও প্লেয়ার, GitHub Actions দিয়ে স্বয়ংক্রিয় বিল্ড সহ।"
+    },
+    "details": {
+      "en": "Built for smooth gesture playback, clean UI, and reliable offline media viewing without intrusive ads.",
+      "bn": "সহজ জেসচার কন্ট্রোল ও বিজ্ঞাপনমুক্ত ভিডিও দেখার অভিজ্ঞতার জন্য তৈরি।"
+    }
+  },
+  {
+    "id": "tv-remote",
+    "title": "TV Remote",
+    "category": "android",
+    "featured": false,
+    "year": "2025",
+    "tags": ["Android", "Smart TV", "Networking"],
+    "image": "",
+    "link": "",
+    "repoLink": "",
+    "desc": {
+      "en": "A personal Android remote for a smart TV, built to replace ad-filled alternatives.",
+      "bn": "স্মার্ট টিভির জন্য একটি ব্যক্তিগত অ্যান্ড্রয়েড রিমোট, বিজ্ঞাপনমুক্ত ব্যবহারের জন্য তৈরি।"
+    },
+    "details": {
+      "en": "Lightweight local network controller crafted for instant response over home Wi-Fi.",
+      "bn": "ঘরের ওয়াই-ফাই নেটওয়ার্কে দ্রুত কাজ করার জন্য তৈরি ব্যক্তিগত রিমোট অ্যাপ।"
+    }
+  }
+]

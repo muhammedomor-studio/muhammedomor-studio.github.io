@@ -1,0 +1,136 @@
+[
+  {
+    "id": "offline-builder-handbook",
+    "title": {
+      "en": "The Offline-First Builder Handbook (PDF + Templates)",
+      "bn": "অফলাইন-প্রথম বিল্ডার হ্যান্ডবুক (ই-বুক ও টেমপ্লেট)"
+    },
+    "category": "Digital Book",
+    "featured": true,
+    "status": "available",
+    "priceBDT": 350,
+    "originalPriceBDT": 500,
+    "priceUSD": 5,
+    "image": "assets/store-ebook.jpg",
+    "summary": {
+      "en": "A practical guide and starter kit for building fast, zero-dependency web apps and PWAs.",
+      "bn": "দ্রুত ও নির্ভরতা-মুক্ত ওয়েব অ্যাপ ও PWA তৈরির ব্যবহারিক গাইড ও স্টার্টার কিট।"
+    },
+    "description": {
+      "en": "Includes a 90-page bilingual digital edition covering IndexedDB architecture, service worker caching strategies, and offline sync patterns, plus 3 clean starter templates.",
+      "bn": "৯০ পৃষ্ঠার ডিজিটাল বই—যেখানে IndexedDB, অফলাইন ক্যাশিং এবং ৩টি রেডি-টু-ইউজ স্টার্টার টেমপ্লেট রয়েছে।"
+    },
+    "highlights": {
+      "en": [
+        "Instant Digital Delivery",
+        "Bilingual Notes (EN + BN)",
+        "3 Clean Starter Templates"
+      ],
+      "bn": [
+        "তাৎক্ষণিক ডিজিটাল ডেলিভারি",
+        "বাংলা ও ইংরেজি নোটসহ",
+        "৩টি রেডি স্টার্টার টেমপ্লেট"
+      ]
+    },
+    "channels": {
+      "whatsapp": true,
+      "whatsappMessage": "Assalamu Alaikum, I would like to order 'The Offline-First Builder Handbook'.",
+      "directLink": false,
+      "directUrl": "",
+      "directLabel": {
+        "en": "Instant Checkout",
+        "bn": "সরাসরি কিনুন"
+      },
+      "emailInquiry": true
+    }
+  },
+  {
+    "id": "deepfocus-pro-edition",
+    "title": {
+      "en": "DeepFocus Pro — Lifetime License",
+      "bn": "DeepFocus Pro — লাইফটাইম লাইসেন্স"
+    },
+    "category": "Android App",
+    "featured": true,
+    "status": "available",
+    "priceBDT": 490,
+    "originalPriceBDT": 750,
+    "priceUSD": 7,
+    "image": "assets/store-app.jpg",
+    "summary": {
+      "en": "Unlock advanced focus schedules, prayer-time quiet mode, and custom distraction rules.",
+      "bn": "উন্নত ফোকাস শিডিউল, নামাজের সময় নীরব মোড এবং কাস্টম ডিস্ট্র্যাকশন ব্লকার আনলক করুন।"
+    },
+    "description": {
+      "en": "One-time lifetime access key for DeepFocus Android. Zero subscriptions, zero tracking, works 100% offline on your phone.",
+      "bn": "এককালীন পেমেন্টে আজীবন ব্যবহারের লাইসেন্স। কোনো মাসিক ফি বা ট্র্যাকিং নেই, সম্পূর্ণ অফলাইনে চলে।"
+    },
+    "highlights": {
+      "en": [
+        "One-Time Purchase",
+        "Prayer-Time Auto Quiet Mode",
+        "100% Offline Privacy"
+      ],
+      "bn": [
+        "এককালীন পেমেন্টে আজীবন অ্যাক্সেস",
+        "নামাজের সময় অটো-নীরব মোড",
+        "১০০% অফলাইন গোপনীয়তা"
+      ]
+    },
+    "channels": {
+      "whatsapp": true,
+      "whatsappMessage": "Assalamu Alaikum, I want to purchase DeepFocus Pro Lifetime License.",
+      "directLink": true,
+      "directUrl": "https://github.com/muhammedomor-studio",
+      "directLabel": {
+        "en": "Download & Info",
+        "bn": "ডাউনলোড ও তথ্য"
+      },
+      "emailInquiry": true
+    }
+  },
+  {
+    "id": "lantern-poetry-collection",
+    "title": {
+      "en": "Lanterns Before Dawn — Illustrated Poetry Zine",
+      "bn": "ভোরের প্রদীপ — সচিত্র গল্প ও কবিতা সংকলন"
+    },
+    "category": "Literature",
+    "featured": false,
+    "status": "coming_soon",
+    "priceBDT": 250,
+    "priceUSD": 4,
+    "image": "assets/writing-lantern.jpg",
+    "summary": {
+      "en": "Curated print & digital collection of 25 reflective Bengali and English poems and short stories.",
+      "bn": "বাছাইকৃত ২৫টি বাংলা ও ইংরেজি কবিতা ও ছোটগল্পের বিশেষ মুদ্রিত ও ডিজিটাল সংকলন।"
+    },
+    "description": {
+      "en": "A calm weekend companion illustrated with dark navy and gold geometric plates. Pre-orders open soon via WhatsApp.",
+      "bn": "ডার্ক নেভি ও গোল্ডেন জ্যামিতিক অলংকরণে সাজানো বিশেষ সংকলন। শীঘ্রই হোয়াটসঅ্যাপে প্রি-অর্ডার শুরু হবে।"
+    },
+    "highlights": {
+      "en": [
+        "25 Stories & Poems",
+        "Bilingual Edition",
+        "Print + PDF Bundle"
+      ],
+      "bn": [
+        "২৫টি গল্প ও কবিতা",
+        "দ্বিভাষিক সংস্করণ",
+        "প্রিন্ট ও পিডিএফ বান্ডেল"
+      ]
+    },
+    "channels": {
+      "whatsapp": true,
+      "whatsappMessage": "Assalamu Alaikum, please notify me when 'Lanterns Before Dawn' is available.",
+      "directLink": false,
+      "directUrl": "",
+      "directLabel": {
+        "en": "Order Now",
+        "bn": "অর্ডার করুন"
+      },
+      "emailInquiry": true
+    }
+  }
+]

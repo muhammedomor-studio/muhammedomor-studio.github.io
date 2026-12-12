@@ -1,0 +1,28 @@
+{
+  "folders": [
+    {
+      "id": "folder-deepfocus",
+      "name": "DeepFocus App",
+      "description": "Legal documents and privacy policies for DeepFocus Android"
+    },
+    {
+      "id": "folder-vplayer",
+      "name": "VPlayer App",
+      "description": "Policies and release notes for VPlayer"
+    }
+  ],
+  "pages": [
+    {
+      "id": "deepfocus-privacy",
+      "folderId": "folder-deepfocus",
+      "slug": "deepfocus-privacy-policy",
+      "title": "Privacy Policy — DeepFocus",
+      "appName": "DeepFocus Android",
+      "effectiveDate": "2026-12-01",
+      "status": "published",
+      "contactEmail": "muhammedomor.dev@gmail.com",
+      "bannerImage": "",
+      "body": "## 1. Offline-First Commitment\nDeepFocus is built from the ground up to operate completely offline on your Android device. We do not collect, transmit, sell, or share any personal usage data.\n\n## 2. Permissions We Use\n- **Usage Access / App Blocking**: Used strictly locally on your device to pause distracting apps during your chosen focus sessions.\n- **Notifications**: Used solely to display active session timers and reminders.\n\n## 3. Data Storage & Deletion\nAll focus schedules, presets, and statistics remain stored locally inside your device's private application storage. Uninstalling the app permanently removes all local data.\n\n## 4. Contact\nIf you have any questions regarding this Privacy Policy, please contact muhammedomor.dev@gmail.com."
+    }
+  ]
+}

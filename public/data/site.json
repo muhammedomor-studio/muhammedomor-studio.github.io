@@ -1,0 +1,139 @@
+{
+  "name": "Muhammed Omor",
+  "brandMark": "Omor.",
+  "photo": "assets/profile.png",
+  "heroBackground": "assets/background.png",
+  "defaultLang": "en",
+  "animationLevel": "rich",
+  "email": "muhammedomor.dev@gmail.com",
+  "whatsapp": "8801700000000",
+  "github": "https://github.com/muhammedomor-studio",
+  "linkedin": "https://linkedin.com/in/your-username",
+  "youtube": "https://youtube.com/@your-channel",
+  "roles": [
+    {
+      "en": "Web & Android Developer",
+      "bn": "ওয়েব ও অ্যান্ড্রয়েড ডেভেলপার"
+    },
+    {
+      "en": "Offline-First Software Architect",
+      "bn": "অফলাইন-প্রথম সফটওয়্যার নির্মাতা"
+    },
+    {
+      "en": "Storyteller & Poet",
+      "bn": "গল্পকার ও কবি"
+    },
+    {
+      "en": "Digital Product Creator",
+      "bn": "ডিজিটাল প্রোডাক্ট নির্মাতা"
+    }
+  ],
+  "tagline": {
+    "en": "I craft fast, purposeful, offline-first software alongside meaningful Bengali & English stories, poetry, and independent digital tools.",
+    "bn": "আমি পরিষ্কার কোড ও উদ্দেশ্যমূলক নকশায় অফলাইন-বান্ধব সফটওয়্যার তৈরি করি—পাশাপাশি লিখি গল্প, কবিতা ও স্বাধীন ডিজিটাল পণ্য।"
+  },
+  "bismillahQuote": {
+    "arabic": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+    "en": "Building beneficial work with sincerity, clarity, and craftsmanship.",
+    "bn": "নিষ্ঠা, স্বচ্ছতা এবং পরিচ্ছন্ন কারিগরিতে কল্যাণকর কিছু গড়ে তোলার প্রয়াস।"
+  },
+  "about": {
+    "headline": {
+      "en": "Engineering serene software and writing stories that endure.",
+      "bn": "এমন সফটওয়্যার ও সাহিত্য তৈরি করি যা মানুষের জীবনে স্থায়ী ছাপ রাখে।"
+    },
+    "paragraphs": [
+      {
+        "en": "I am an independent developer and writer focused on offline-first web apps, native Android tools, and quiet digital craftsmanship. I believe software should respect your attention, work reliably without a constant connection, and keep user data on the device.",
+        "bn": "আমি একজন স্বাধীন ডেভেলপার ও লেখক। আমার কাজের মূল ক্ষেত্র অফলাইন-ভিত্তিক ওয়েব অ্যাপ, অ্যান্ড্রয়েড টুল ও সাহিত্য রচনা। আমি বিশ্বাস করি সফটওয়্যার হওয়া উচিত শান্ত, নির্ভরযোগ্য এবং ব্যবহারকারীর গোপনীয়তার প্রতি শ্রদ্ধাশীল।"
+      },
+      {
+        "en": "Beyond code, I write short stories, reflective poetry, and essays exploring faith, focus, and human connection. Through my store, I also share digital handbooks, tools, and creative editions directly with readers.",
+        "bn": "কোডিংয়ের পাশাপাশি আমি গল্প, কবিতা ও জীবনঘনিষ্ঠ প্রবন্ধ লিখি। আমার স্টোরের মাধ্যমে পাঠক ও ডেভেলপারদের জন্য নিজস্ব ডিজিটাল বই, টুল এবং বিশেষ সংস্করণও শেয়ার করি।"
+      }
+    ],
+    "location": {
+      "en": "Bangladesh",
+      "bn": "বাংলাদেশ"
+    },
+    "focus": {
+      "en": "Android, PWAs, Literature & Digital Goods",
+      "bn": "অ্যান্ড্রয়েড, PWA, সাহিত্য ও ডিজিটাল পণ্য"
+    },
+    "availability": {
+      "en": "Open to purposeful collaborations",
+      "bn": "সৃজনশীল ও কারিগরি কাজের জন্য উন্মুক্ত"
+    }
+  },
+  "skills": [
+    "TypeScript",
+    "React",
+    "HTML & CSS",
+    "PWA",
+    "IndexedDB",
+    "Kotlin",
+    "Android",
+    "Media3",
+    "Git & GitHub Actions",
+    "Creative Writing"
+  ],
+  "timeline": [
+    {
+      "id": "tl-1",
+      "year": "2026",
+      "title": {
+        "en": "Independent Studio & Publishing Hub",
+        "bn": "স্বাধীন স্টুডিও ও প্রকাশনা প্ল্যাটফর্ম"
+      },
+      "description": {
+        "en": "Unified software portfolio, bilingual literary archive, and multi-channel digital store.",
+        "bn": "সফটওয়্যার পোর্টফোলিও, দ্বিভাষিক সাহিত্য সংগ্রহ ও বহুমুখী ডিজিটাল স্টোর একত্রিত করা।"
+      }
+    },
+    {
+      "id": "tl-2",
+      "year": "2025",
+      "title": {
+        "en": "Android Media & Focus Ecosystem",
+        "bn": "অ্যান্ড্রয়েড মিডিয়া ও ফোকাস অ্যাপ নির্মিতি"
+      },
+      "description": {
+        "en": "Built DeepFocus, VPlayer with Media3, and ad-free personal utility apps with automated CI/CD.",
+        "bn": "DeepFocus, Media3 ভিত্তিক VPlayer এবং বিজ্ঞাপনমুক্ত ব্যক্তিগত অ্যান্ড্রয়েড টুল তৈরি।"
+      }
+    },
+    {
+      "id": "tl-3",
+      "year": "2024",
+      "title": {
+        "en": "Offline-First Web & Tools",
+        "bn": "অফলাইন-প্রথম ওয়েব অ্যাপ ও টুলস"
+      },
+      "description": {
+        "en": "Launched MyAim and Mockup Studio Pro running completely locally in the browser.",
+        "bn": "ব্রাউজারে সম্পূর্ণ অফলাইনে চলা MyAim এবং Mockup Studio Pro তৈরি।"
+      }
+    }
+  ],
+  "salam": {
+    "enabled": true,
+    "showOncePerSession": true,
+    "arabicText": "السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ",
+    "englishText": "Assalamu Alaikum — Peace, Mercy & Blessings Be Upon You",
+    "bengaliText": "আসসালামু আলাইকুম — আপনার ওপর শান্তি ও রহমত বর্ষিত হোক",
+    "durationMs": 2800
+  },
+  "sections": {
+    "projectsEnabled": true,
+    "writingsEnabled": true,
+    "storeEnabled": true,
+    "aboutEnabled": true,
+    "contactEnabled": true,
+    "whatsappOrdersEnabled": true,
+    "cartEnabled": true
+  },
+  "footerNote": {
+    "en": "Muhammed Omor. Crafted with sincerity in Dark Navy & Gold.",
+    "bn": "মুহাম্মদ ওমর। ডার্ক নেভি ও সোনালি আভায় নিষ্ঠার সাথে নির্মিত।"
+  }
+}

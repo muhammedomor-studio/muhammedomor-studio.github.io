@@ -1,0 +1,68 @@
+[
+  {
+    "id": "silent-lantern-story",
+    "title": {
+      "en": "The Lantern Before Dawn",
+      "bn": "ভোরের আগের প্রদীপ"
+    },
+    "category": "story",
+    "primaryLang": "bn",
+    "status": "published",
+    "featured": true,
+    "coverImage": "assets/writing-lantern.jpg",
+    "publishedAt": "2026-11-18",
+    "tags": ["Reflection", "Short Story", "Stillness"],
+    "excerpt": {
+      "en": "When the city fell silent before Fajr, a young builder discovered that real light does not come from screens, but from quiet sincerity.",
+      "bn": "ফজরের আগে শহর যখন নিস্তব্ধ হয়ে আসে, তখন এক তরুণ কারিগর বুঝতে পারে—আসল আলো পর্দায় নয়, থাকে নিঃশব্দ নিষ্ঠায়।"
+    },
+    "content": {
+      "en": "The desk lamp cast a warm amber circle across the open notebook. Outside, the streets of the city lay wrapped in the stillness that arrives only in the final hour before Fajr.\n\nTariq closed his laptop. For months he had chased speed—faster builds, louder applause, endless notifications. Yet every night ended with the same quiet hollowness.\n\nOn the margin of his page, beside an old geometric sketch, he wrote three words: Build with ihsan.\n\nAs the first call to prayer rose softly through the cool air, he realized that work does not need to shout to matter. Like a brass lantern in a quiet room, what is crafted with sincerity warms everyone who steps near it.",
+      "bn": "টেবিল ল্যাম্পের সোনালি আলো খোলা খাতার পাতায় পড়েছে। বাইরে তখন গভীর রাতের শেষ প্রহর—ফজরের ঠিক আগে শহরটা যেন অদ্ভুত এক প্রশান্তিতে ডুবে আছে।\n\nতারিক তার ল্যাপটপটা বন্ধ করল। কয়েকমাস ধরে সে শুধু গতির পেছনে ছুটেছে—দ্রুত কোড, আরও ফিচার, অগণিত নোটিফিকেশন। তবু প্রতিটা রাত শেষে মনের ভেতর একটা শূন্যতা থেকে যেত।\n\nখাতার এক কোণায় আঁকা জ্যামিতিক নকশার পাশে সে কলম দিয়ে লিখল—নিষ্ঠার সাথে গড়ে তোলো।\n\nবাইরে থেকে ভেসে এল ফজরের আজান। সেই সুরে সে বুঝতে পারল, কল্যাণকর কাজ কখনো কোলাহল চায় না। নিভৃত ঘরের পিতলের লণ্ঠনের মতো, যা কিছু আন্তরিকতায় গড়া—তা নীরবেই মানুষের পথ আলোকিত করে।"
+    }
+  },
+  {
+    "id": "prayer-in-code-poem",
+    "title": {
+      "en": "Lines Under the Crescent",
+      "bn": "নীরব সেজদার পঙক্তি"
+    },
+    "category": "poem",
+    "primaryLang": "bn",
+    "status": "published",
+    "featured": true,
+    "coverImage": "",
+    "publishedAt": "2026-12-01",
+    "tags": ["Poetry", "Faith", "Night"],
+    "excerpt": {
+      "en": "A short poem on gratitude, quiet nights, and finding clarity beneath the stars.",
+      "bn": "কৃতজ্ঞতা, নিস্তব্ধ রাত এবং আকাশের নিচে আত্ম-উপলব্ধির একটি কবিতা।"
+    },
+    "content": {
+      "en": "Beneath the navy veil of night,\nWhere silent stars softly align,\nWe trade the noise of hurried days\nFor stillness shaped by design.\n\nA single word of peace spoken,\nA lantern lit against the dark,\nEach honest line, each patient step\nLeaves behind a gentle mark.",
+      "bn": "গভীর নীল এই রাতের চাদর,\nনক্ষত্রেরা নীরব প্রহরী;\nব্যস্ত দিনের কোলাহল ভুলে\nপ্রশান্ত মনে সময় ধরি।\n\nএকটি সালাম—শান্তির বাণী,\nঅন্ধকারে ছোট্ট প্রদীপ;\nসত্য পথের প্রতিটি পদচিহ্ন\nহৃদয়ে জ্বালে আশার দীপ।"
+    }
+  },
+  {
+    "id": "offline-first-craft",
+    "title": {
+      "en": "Why Offline-First Software Respects People",
+      "bn": "অফলাইন-প্রথম সফটওয়্যার কেন মানুষের প্রতি শ্রদ্ধাশীল"
+    },
+    "category": "article",
+    "primaryLang": "en",
+    "status": "published",
+    "featured": false,
+    "coverImage": "",
+    "publishedAt": "2026-12-05",
+    "tags": ["Engineering", "Privacy", "Essay"],
+    "excerpt": {
+      "en": "Thoughts on designing tools that belong to the user rather than to a distant tracking server.",
+      "bn": "দূরবর্তী সার্ভারের ওপর নির্ভর না করে ব্যবহারকারীর নিজের ডিভাইসে চলা সফটওয়্যার তৈরির ভাবনা।"
+    },
+    "content": {
+      "en": "Most modern applications assume uninterrupted high-speed internet and constant server telemetry. In reality, people travel, live in regions with fragile connectivity, or simply want a tool that opens instantly without asking for an account.\n\nWhen we store data locally first, keep bundles lean, and avoid unnecessary external scripts, software becomes calm, durable, and respectful.",
+      "bn": "আধুনিক বেশিরভাগ অ্যাপ ধরে নেয় সবসময় দ্রুতগতির ইন্টারনেট থাকবে। অথচ বাস্তবে ভ্রমণে, দুর্বল নেটওয়ার্কে কিংবা ব্যক্তিগত গোপনীয়তা রক্ষায় অফলাইন-প্রথম সফটওয়্যারই সবচেয়ে নির্ভরযোগ্য সমাধান।"
+    }
+  }
+]

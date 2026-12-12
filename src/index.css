@@ -1,0 +1,239 @@
+@import "tailwindcss";
+
+:root {
+  --navy-deep: #040C24;
+  --navy-base: #071A4A;
+  --navy-surface: #0B2158;
+  --navy-elevated: #102B6E;
+  --gold: #F5B614;
+  --gold-soft: #FFE08A;
+  --ink-light: #F4F6FB;
+  --ink-muted: #A9B7D6;
+
+  --font-display: "Cormorant Garamond", "Noto Sans Bengali", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+  --font-arabic: "Amiri", Georgia, serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 80px;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--navy-deep);
+  color: var(--ink-light);
+  line-height: 1.65;
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-arabic {
+  font-family: var(--font-arabic);
+}
+
+/* Subtle Islamic 8-point geometric lattice pattern */
+.islamic-lattice {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke='%23f5b614' stroke-width='0.75' stroke-opacity='0.11'%3E%3Cpath d='M40 4 L49 31 L76 40 L49 49 L40 76 L31 49 L4 40 L31 31 Z'/%3E%3Crect x='18' y='18' width='44' height='44' transform='rotate(45 40 40)'/%3E%3Ccircle cx='40' cy='40' r='8'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 80px 80px;
+}
+
+/* ---------- Compositor-only architectural animations ---------- */
+@keyframes pageStageEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.99);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes pageVeilSweep {
+  0% {
+    opacity: 0.92;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes wordMaskRise {
+  0% {
+    opacity: 0;
+    transform: translateY(105%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes calligraphyReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.95);
+    filter: blur(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes svgDrawStroke {
+  0% {
+    stroke-dashoffset: 360;
+    opacity: 0.2;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes auraBreath {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes goldShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes slowSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes marqueeScroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes sweepLine {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  60% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+.animate-page-enter {
+  animation: pageStageEnter 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-page-veil {
+  animation: pageVeilSweep 0.68s cubic-bezier(0.77, 0, 0.175, 1) both;
+}
+
+.animate-word-mask {
+  animation: wordMaskRise 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-calligraphy {
+  animation: calligraphyReveal 1.15s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-svg-draw {
+  stroke-dasharray: 360;
+  animation: svgDrawStroke 1.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-aura {
+  animation: auraBreath 4.5s ease-in-out infinite;
+}
+
+.animate-gold-shimmer {
+  background: linear-gradient(90deg, #ffe08a 0%, #f5b614 35%, #fff5cc 50%, #f5b614 65%, #ffe08a 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: goldShimmer 6s ease-in-out infinite;
+}
+
+.animate-slow-spin {
+  animation: slowSpin 52s linear infinite;
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 34s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+.animate-sweep-line {
+  transform-origin: left center;
+  animation: sweepLine 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.motion-off *, .motion-off *::before, .motion-off *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+.motion-subtle .animate-gold-shimmer,
+.motion-subtle .animate-slow-spin,
+.motion-subtle .animate-marquee,
+.motion-subtle .animate-aura {
+  animation: none !important;
+}
+
+.motion-subtle .animate-gold-shimmer {
+  background: none;
+  color: var(--gold);
+}

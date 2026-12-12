@@ -1,0 +1,162 @@
+export type Lang = 'en' | 'bn';
+export type AnimationLevel = 'rich' | 'subtle' | 'off';
+
+export interface BilingualText {
+  en: string;
+  bn: string;
+}
+
+export interface BilingualList {
+  en: string[];
+  bn: string[];
+}
+
+export interface SalamSettings {
+  enabled: boolean;
+  showOncePerSession: boolean;
+  arabicText: string;
+  englishText: string;
+  bengaliText: string;
+  durationMs: number;
+}
+
+export interface SectionToggles {
+  projectsEnabled: boolean;
+  writingsEnabled: boolean;
+  storeEnabled: boolean;
+  aboutEnabled: boolean;
+  contactEnabled: boolean;
+  whatsappOrdersEnabled: boolean;
+  cartEnabled: boolean;
+}
+
+export interface TimelineEntry {
+  id: string;
+  year: string;
+  title: BilingualText;
+  description: BilingualText;
+}
+
+export interface SiteConfig {
+  name: string;
+  brandMark: string;
+  photo: string;
+  heroBackground: string;
+  defaultLang: Lang;
+  animationLevel: AnimationLevel;
+  email: string;
+  whatsapp: string;
+  github: string;
+  linkedin: string;
+  youtube: string;
+  roles: BilingualText[];
+  tagline: BilingualText;
+  bismillahQuote: {
+    arabic: string;
+    en: string;
+    bn: string;
+  };
+  about: {
+    headline: BilingualText;
+    paragraphs: BilingualText[];
+    location: BilingualText;
+    focus: BilingualText;
+    availability: BilingualText;
+  };
+  skills: string[];
+  timeline: TimelineEntry[];
+  salam: SalamSettings;
+  sections: SectionToggles;
+  footerNote: BilingualText;
+}
+
+export interface ProjectItem {
+  id: string;
+  title: string;
+  category: string;
+  featured: boolean;
+  tags: string[];
+  image: string;
+  link: string;
+  repoLink?: string;
+  year?: string;
+  desc: BilingualText;
+  details?: BilingualText;
+}
+
+export type WritingCategory = 'story' | 'poem' | 'article';
+export type PublishStatus = 'published' | 'draft';
+
+export interface WritingItem {
+  id: string;
+  title: BilingualText;
+  category: WritingCategory;
+  folder?: string;
+  primaryLang: Lang;
+  status: PublishStatus;
+  featured: boolean;
+  coverImage: string;
+  publishedAt: string;
+  tags: string[];
+  excerpt: BilingualText;
+  content: BilingualText;
+}
+
+export type ProductStatus = 'available' | 'coming_soon' | 'sold_out' | 'hidden';
+
+export interface StoreChannels {
+  whatsapp: boolean;
+  whatsappMessage?: string;
+  directLink: boolean;
+  directUrl?: string;
+  directLabel?: BilingualText;
+  emailInquiry: boolean;
+}
+
+export interface StoreProduct {
+  id: string;
+  title: BilingualText;
+  category: string;
+  featured: boolean;
+  status: ProductStatus;
+  priceBDT: number;
+  originalPriceBDT?: number;
+  priceUSD?: number;
+  image: string;
+  summary: BilingualText;
+  description: BilingualText;
+  highlights: BilingualList | string[];
+  channels: StoreChannels;
+}
+
+export interface ExtraPageFolder {
+  id: string;
+  name: string;
+  description?: string;
+}
+
+export interface ExtraPageItem {
+  id: string;
+  folderId: string;
+  slug: string;
+  title: string;
+  appName?: string;
+  effectiveDate: string;
+  status: PublishStatus;
+  contactEmail?: string;
+  bannerImage?: string;
+  body: string;
+}
+
+export interface ExtraPagesData {
+  folders: ExtraPageFolder[];
+  pages: ExtraPageItem[];
+}
+
+export interface PortfolioBundle {
+  site: SiteConfig;
+  projects: ProjectItem[];
+  writings: WritingItem[];
+  store: StoreProduct[];
+  extraPages: ExtraPagesData;
+}

@@ -1,0 +1,351 @@
+import {
+  ExtraPagesData,
+  PortfolioBundle,
+  ProjectItem,
+  SiteConfig,
+  StoreProduct,
+  WritingItem,
+} from '../types/portfolio';
+
+export const ADMIN_TOKEN_KEY = 'omorAdminTokenSession';
+export const ADMIN_REPO_SETTINGS_KEY = 'omorAdminRepoSettings';
+
+// Preserved SHA-256 gate hash from the original admin panel
+const GATE_QUESTION = 'পোর্টফোলিওর মালিকের প্রথম নাম কী?';
+const GATE_HASH = 'a32d52adec31163ca76b3549effb9484a9cdd58f47afb469acf455389d588f40';
+
+export interface RepoTargetSettings {
+  username: string;
+  email: string;
+  repo: string;
+  branch: string;
+}
+
+export const DEFAULT_REPO_SETTINGS: RepoTargetSettings = {
+  username: 'muhammedomor-studio',
+  email: 'muhammedomor.dev@gmail.com',
+  repo: 'muhammedomor-studio/portfolio',
+  branch: 'main',
+};
+
+export interface AdminSessionConfig extends RepoTargetSettings {
+  token: string;
+  remember: boolean;
+}
+
+export interface RepoShas {
+  site?: string;
+  projects?: string;
+  writings?: string;
+  store?: string;
+  extraPages?: string;
+}
+
+export function getGateQuestion(): string {
+  return GATE_QUESTION;
+}
+
+export async function sha256(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text.trim().toLowerCase()));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function verifyGateAnswer(answer: string): Promise<boolean> {
+  const digest = await sha256(answer);
+  return digest === GATE_HASH;
+}
+
+export function b64EncodeUtf8(str: string): string {
+  let bin = '';
+  new TextEncoder().encode(str).forEach((b) => {
+    bin += String.fromCharCode(b);
+  });
+  return btoa(bin);
+}
+
+export function b64DecodeUtf8(b64: string): string {
+  const clean = b64.replace(/\n/g, '');
+  return new TextDecoder().decode(Uint8Array.from(atob(clean), (c) => c.charCodeAt(0)));
+}
+
+export function getRepoSettings(): RepoTargetSettings {
+  try {
+    const raw = localStorage.getItem(ADMIN_REPO_SETTINGS_KEY);
+    if (!raw) return DEFAULT_REPO_SETTINGS;
+    return { ...DEFAULT_REPO_SETTINGS, ...(JSON.parse(raw) as Partial<RepoTargetSettings>) };
+  } catch {
+    return DEFAULT_REPO_SETTINGS;
+  }
+}
+
+export function saveRepoSettings(settings: RepoTargetSettings): void {
+  localStorage.setItem(ADMIN_REPO_SETTINGS_KEY, JSON.stringify(settings));
+}
+
+export function getStoredAdminSession(): AdminSessionConfig | null {
+  try {
+    const raw = sessionStorage.getItem(ADMIN_TOKEN_KEY) || localStorage.getItem(ADMIN_TOKEN_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<AdminSessionConfig>;
+    if (!parsed.token) return null;
+    return {
+      ...getRepoSettings(),
+      token: parsed.token,
+      remember: Boolean(parsed.remember),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function storeAdminSession(cfg: AdminSessionConfig): void {
+  sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+  localStorage.removeItem(ADMIN_TOKEN_KEY);
+  saveRepoSettings({
+    username: cfg.username,
+    email: cfg.email,
+    repo: cfg.repo,
+    branch: cfg.branch,
+  });
+  const target = cfg.remember ? localStorage : sessionStorage;
+  target.setItem(
+    ADMIN_TOKEN_KEY,
+    JSON.stringify({ token: cfg.token, remember: cfg.remember })
+  );
+}
+
+export function clearAdminSession(): void {
+  sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+  localStorage.removeItem(ADMIN_TOKEN_KEY);
+}
+
+interface GitHubResponse {
+  sha?: string;
+  content?: string;
+  permissions?: { push?: boolean };
+  message?: string;
+}
+
+export async function githubFetch<T = GitHubResponse>(
+  token: string,
+  path: string,
+  opts: RequestInit = {}
+): Promise<T> {
+  const res = await fetch(`https://api.github.com${path}`, {
+    ...opts,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'Content-Type': 'application/json',
+      ...(opts.headers || {}),
+    },
+  });
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const errBody = (await res.json()) as { message?: string };
+      detail = errBody.message || '';
+    } catch {
+      // ignore non-json error response
+    }
+    throw new Error(`GitHub ${res.status}${detail ? `: ${detail}` : ''}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export async function verifyRepoWriteAccess(cfg: AdminSessionConfig): Promise<void> {
+  const info = await githubFetch<GitHubResponse>(cfg.token, `/repos/${cfg.repo}`);
+  if (!info.permissions || !info.permissions.push) {
+    throw new Error('এই টোকেনে রিপোতে লেখার (push) অনুমতি নেই।');
+  }
+}
+
+async function readRepoJsonOrFallback<T>(
+  cfg: AdminSessionConfig,
+  repoPath: string,
+  fallbackUrl: string
+): Promise<{ data: T; sha?: string }> {
+  try {
+    const file = await githubFetch<{ sha: string; content: string }>(
+      cfg.token,
+      `/repos/${cfg.repo}/contents/${repoPath}?ref=${encodeURIComponent(cfg.branch)}`
+    );
+    return {
+      data: JSON.parse(b64DecodeUtf8(file.content)) as T,
+      sha: file.sha,
+    };
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('404')) {
+      const res = await fetch(fallbackUrl, { cache: 'no-cache' });
+      const data = (await res.json()) as T;
+      return { data, sha: undefined };
+    }
+    throw err;
+  }
+}
+
+export async function loadBundleFromGitHub(
+  cfg: AdminSessionConfig
+): Promise<{ bundle: PortfolioBundle; shas: RepoShas }> {
+  const [siteRes, projectsRes, writingsRes, storeRes, pagesRes] = await Promise.all([
+    readRepoJsonOrFallback<SiteConfig>(cfg, 'public/data/site.json', '/data/site.json'),
+    readRepoJsonOrFallback<ProjectItem[]>(cfg, 'public/data/projects.json', '/data/projects.json'),
+    readRepoJsonOrFallback<WritingItem[]>(cfg, 'public/data/writings.json', '/data/writings.json'),
+    readRepoJsonOrFallback<StoreProduct[]>(cfg, 'public/data/store.json', '/data/store.json'),
+    readRepoJsonOrFallback<ExtraPagesData>(cfg, 'public/data/pages.json', '/data/pages.json'),
+  ]);
+
+  return {
+    bundle: {
+      site: siteRes.data,
+      projects: projectsRes.data,
+      writings: writingsRes.data,
+      store: storeRes.data,
+      extraPages: pagesRes.data,
+    },
+    shas: {
+      site: siteRes.sha,
+      projects: projectsRes.sha,
+      writings: writingsRes.sha,
+      store: storeRes.sha,
+      extraPages: pagesRes.sha,
+    },
+  };
+}
+
+export async function saveJsonFileToGitHub(
+  cfg: AdminSessionConfig,
+  repoPath: string,
+  payload: unknown,
+  sha: string | undefined,
+  commitMessage: string
+): Promise<string> {
+  const body: Record<string, unknown> = {
+    message: commitMessage,
+    content: b64EncodeUtf8(JSON.stringify(payload, null, 2) + '\n'),
+    branch: cfg.branch,
+  };
+  if (sha) {
+    body.sha = sha;
+  }
+
+  const res = await githubFetch<{ content: { sha: string } }>(
+    cfg.token,
+    `/repos/${cfg.repo}/contents/${repoPath}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }
+  );
+  return res.content.sha;
+}
+
+export function sanitizeSlug(raw: string): string {
+  return (
+    raw
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]+/g, '-')
+      .replace(/^-+|-+$/g, '') || `item-${Date.now().toString(36)}`
+  );
+}
+
+async function getExistingFileMeta(
+  cfg: AdminSessionConfig,
+  repoPath: string
+): Promise<{ sha: string; content: string } | null> {
+  try {
+    return await githubFetch<{ sha: string; content: string }>(
+      cfg.token,
+      `/repos/${cfg.repo}/contents/${repoPath}?ref=${encodeURIComponent(cfg.branch)}`
+    );
+  } catch {
+    return null;
+  }
+}
+
+export async function uploadImageToGitHub(
+  cfg: AdminSessionConfig,
+  file: File,
+  customBaseName: string
+): Promise<string> {
+  if (file.size > 3 * 1024 * 1024) {
+    throw new Error('ছবি ৩MB-এর বড়। অনুগ্রহ করে ছোট ফাইল দিন।');
+  }
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('ফাইল পড়া যায়নি'));
+    reader.readAsDataURL(file);
+  });
+
+  const ext =
+    (file.name.split('.').pop() || 'png')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '') || 'png';
+  const cleanName = sanitizeSlug(customBaseName || file.name.replace(/\.[^.]+$/, ''));
+  const fileName = `${cleanName}.${ext}`;
+  const repoPath = `public/assets/${fileName}`;
+
+  const existing = await getExistingFileMeta(cfg, repoPath);
+
+  await githubFetch(cfg.token, `/repos/${cfg.repo}/contents/${repoPath}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      message: `Upload ${repoPath}`,
+      content: dataUrl.split(',')[1],
+      branch: cfg.branch,
+      ...(existing ? { sha: existing.sha } : {}),
+    }),
+  });
+
+  return `assets/${fileName}`;
+}
+
+export async function renameAssetInGitHub(
+  cfg: AdminSessionConfig,
+  currentAssetPath: string,
+  newBaseName: string
+): Promise<string> {
+  const normalizedOld = currentAssetPath.replace(/^\/+/, '');
+  if (!normalizedOld.startsWith('assets/')) {
+    throw new Error('শুধুমাত্র assets ফোল্ডারের ছবি রিনেম করা যাবে।');
+  }
+  const oldRepoPath = `public/${normalizedOld}`;
+  const ext = normalizedOld.split('.').pop() || 'png';
+  const cleanNew = sanitizeSlug(newBaseName);
+  const newAssetPath = `assets/${cleanNew}.${ext}`;
+  const newRepoPath = `public/${newAssetPath}`;
+
+  if (oldRepoPath === newRepoPath) return currentAssetPath;
+
+  const oldMeta = await getExistingFileMeta(cfg, oldRepoPath);
+  if (!oldMeta) {
+    throw new Error('পুরনো ছবিটি রিপোজিটরিতে পাওয়া যায়নি।');
+  }
+
+  const targetMeta = await getExistingFileMeta(cfg, newRepoPath);
+
+  // Create new path with exact existing base64 content
+  await githubFetch(cfg.token, `/repos/${cfg.repo}/contents/${newRepoPath}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      message: `Rename ${normalizedOld} to ${newAssetPath}`,
+      content: oldMeta.content.replace(/\n/g, ''),
+      branch: cfg.branch,
+      ...(targetMeta ? { sha: targetMeta.sha } : {}),
+    }),
+  });
+
+  // Delete old path
+  await githubFetch(cfg.token, `/repos/${cfg.repo}/contents/${oldRepoPath}`, {
+    method: 'DELETE',
+    body: JSON.stringify({
+      message: `Remove old asset ${normalizedOld}`,
+      sha: oldMeta.sha,
+      branch: cfg.branch,
+    }),
+  });
+
+  return newAssetPath;
+}
