@@ -91,7 +91,17 @@ export const ExtraPageView: React.FC<ExtraPageViewProps> = ({ extraPages, slug }
     );
   }
 
-  const folder = extraPages.folders.find((f) => f.id === page.folderId);
+  const folderTrail: string[] = [];
+  let cursorId: string | null | undefined = page.folderId;
+  const seen = new Set<string>();
+  while (cursorId && !seen.has(cursorId)) {
+    seen.add(cursorId);
+    const hit = extraPages.folders.find((f) => f.id === cursorId);
+    if (!hit) break;
+    folderTrail.unshift(hit.name);
+    cursorId = hit.parentId;
+  }
+  const folderPathLabel = folderTrail.join(' / ');
 
   return (
     <div
@@ -108,13 +118,13 @@ export const ExtraPageView: React.FC<ExtraPageViewProps> = ({ extraPages, slug }
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-xs font-medium">
             <span className={darkTheme ? 'text-[#FFE08A]' : 'text-[#071A4A]'}>
-              {page.appName || folder?.name || 'Official Document'}
+              {page.appName || folderPathLabel || 'Official Document'}
             </span>
-            {folder && page.appName && (
+            {folderPathLabel && page.appName && (
               <>
                 <span aria-hidden="true">·</span>
                 <span className={darkTheme ? 'text-[#A9B7D6]' : 'text-[#64748B]'}>
-                  {folder.name}
+                  {folderPathLabel}
                 </span>
               </>
             )}

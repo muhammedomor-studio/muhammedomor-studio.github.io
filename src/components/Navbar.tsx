@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Menu, Search, X } from 'lucide-react';
 import { Lang, SiteConfig } from '../types/portfolio';
 import { UI_TEXT } from '../utils/i18n';
 import { appHref } from '../utils/paths';
@@ -20,6 +20,7 @@ interface NavbarProps {
   currentRoute: RoutePath;
   onNavigate: (path: string) => void;
   onToggleLang: () => void;
+  onOpenSearch: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -28,6 +29,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   currentRoute,
   onNavigate,
   onToggleLang,
+  onOpenSearch,
 }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const t = UI_TEXT[lang];
@@ -89,8 +91,18 @@ export const Navbar: React.FC<NavbarProps> = ({
           })}
         </nav>
 
-        {/* Zone 3: Single primary action (Language toggle + mobile menu trigger) */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Zone 3: Quick Search + Language toggle + mobile menu trigger */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenSearch}
+            title={UI_TEXT[lang].search.buttonTitle}
+            aria-label={UI_TEXT[lang].search.buttonTitle}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-[#071A4A] text-[#FFE08A] transition-colors hover:border-[#F5B614] hover:text-[#F5B614] cursor-pointer"
+          >
+            <Search className="h-4 w-4" />
+          </button>
+
           <button
             type="button"
             onClick={onToggleLang}

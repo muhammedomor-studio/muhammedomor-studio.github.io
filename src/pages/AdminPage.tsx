@@ -194,6 +194,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [editingExtraPageId, setEditingExtraPageId] = useState<string | null>(null);
   const [newFolderName, setNewFolderName] = useState('');
+  const [newRootParentId, setNewRootParentId] = useState<string>('');
+  const [inlineSubfolderParentId, setInlineSubfolderParentId] = useState<string | null>(null);
+  const [inlineSubfolderName, setInlineSubfolderName] = useState('');
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
 
@@ -800,8 +803,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   { key: 'contactEnabled', en: 'Show Contact Section', bn: 'যোগাযোগ সেকশন দেখান' },
                   { key: 'whatsappOrdersEnabled', en: 'Enable WhatsApp Ordering', bn: 'WhatsApp অর্ডার চালু রাখুন' },
                   { key: 'cartEnabled', en: 'Enable Multi-Item Bag', bn: 'মাল্টি-আইটেম অর্ডার ব্যাগ' },
+                  { key: 'hireMeEnabled', en: 'Client Project Request (Hire Me)', bn: 'ক্লায়েন্ট প্রজেক্ট রিকোয়েস্ট (Hire Me)' },
+                  { key: 'paymentMethodsEnabled', en: 'Show Payment Guide in Store', bn: 'স্টোরে পেমেন্ট নির্দেশিকা দেখান' },
                 ].map((toggle) => {
                   const secKey = toggle.key as keyof typeof draft.site.sections;
+                  const checkedValue =
+                    toggle.key === 'paymentMethodsEnabled'
+                      ? draft.site.sections.paymentMethodsEnabled !== false
+                      : Boolean(draft.site.sections[secKey]);
                   return (
                     <label
                       key={toggle.key}
@@ -810,7 +819,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       <span>{toggle[lang]}</span>
                       <input
                         type="checkbox"
-                        checked={draft.site.sections[secKey]}
+                        checked={checkedValue}
                         onChange={(e) =>
                           mutateDraft((prev) => {
                             prev.site.sections[secKey] = e.target.checked;
@@ -1845,15 +1854,41 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   : 'Completely hidden from the main portfolio. Accessible strictly via /p/<slug>.'}
               </p>
 
-              {/* Create Folder Bar */}
+              {/* Create Root or Nested Folder Bar */}
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <input
                   type="text"
                   value={newFolderName}
                   onChange={(e) => setNewFolderName(e.target.value)}
                   placeholder={lang === 'bn' ? 'নতুন ফোল্ডারের নাম (যেমন: MyAim App)' : 'New folder name (e.g. MyAim App)'}
-                  className="min-w-[220px] flex-1 rounded-lg border border-white/15 bg-[#040C24] px-3.5 py-2 text-sm text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none"
+                  className="min-w-[200px] flex-1 rounded-lg border border-white/15 bg-[#040C24] px-3.5 py-2 text-sm text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none"
                 />
+                <select
+                  value={newRootParentId}
+                  onChange={(e) => setNewRootParentId(e.target.value)}
+                  className="rounded-lg border border-white/15 bg-[#040C24] px-3 py-2 text-xs text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none"
+                  aria-label="Parent folder"
+                >
+                  <option value="">{lang === 'bn' ? 'মূল স্তর (Root Folder)' : 'Root Level'}</option>
+                  {draft.extraPages.folders.map((f) => {
+                    const trail: string[] = [];
+                    let cur: string | null | undefined = f.id;
+                    const seen = new Set<string>();
+                    while (cur && !seen.has(cur)) {
+                      seen.add(cur);
+                      const hit = draft.extraPages.folders.find((item) => item.id === cur);
+                      if (!hit) break;
+                      trail.unshift(hit.name);
+                      cur = hit.parentId;
+                    }
+                    return (
+                      <option key={f.id} value={f.id}>
+                        {lang === 'bn' ? 'ভিতরে: ' : 'Inside: '}
+                        {trail.join(' / ')}
+                      </option>
+                    );
+                  })}
+                </select>
                 <button
                   type="button"
                   onClick={() => {
@@ -1861,11 +1896,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     const folder: ExtraPageFolder = {
                       id: `folder-${Date.now().toString(36)}`,
                       name: newFolderName.trim(),
+                      parentId: newRootParentId || null,
                     };
                     mutateDraft((p) => {
                       p.extraPages.folders.push(folder);
                       return p;
                     });
+                    if (newRootParentId) {
+                      setOpenFolders((prev) => ({ ...prev, [`extra-folder-${newRootParentId}`]: true }));
+                    }
                     setNewFolderName('');
                   }}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#F5B614] px-4 py-2 text-xs font-semibold text-[#040C24] cursor-pointer"
@@ -1935,11 +1974,23 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         })
                       }
                     >
-                      {draft.extraPages.folders.map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.name}
-                        </option>
-                      ))}
+                      {draft.extraPages.folders.map((f) => {
+                        const trail: string[] = [];
+                        let cur: string | null | undefined = f.id;
+                        const seen = new Set<string>();
+                        while (cur && !seen.has(cur)) {
+                          seen.add(cur);
+                          const hit = draft.extraPages.folders.find((item) => item.id === cur);
+                          if (!hit) break;
+                          trail.unshift(hit.name);
+                          cur = hit.parentId;
+                        }
+                        return (
+                          <option key={f.id} value={f.id}>
+                            {trail.join(' / ')}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
                   <div>
@@ -2039,138 +2090,240 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </div>
             )}
 
-            {/* Extra Page Folders List */}
-            {draft.extraPages.folders.map((folder, fIdx) => {
-              const fKey = `extra-folder-${folder.id}`;
-              const open = isFolderOpen(fKey);
-              const folderPages = draft.extraPages.pages.filter((pg) => pg.folderId === folder.id);
-              return (
-                <div key={folder.id} className="overflow-hidden rounded-2xl border border-white/10 bg-[#071A4A]">
-                  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
-                    <button
-                      type="button"
-                      onClick={() => toggleFolder(fKey)}
-                      className="flex items-center gap-2.5 text-sm font-semibold text-[#FFE08A] cursor-pointer"
-                    >
-                      {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                      <Folder className="h-4 w-4 text-[#F5B614]" />
-                      <span>{folder.name}</span>
-                      <span className="text-xs font-normal text-[#A9B7D6]">({folderPages.length})</span>
-                    </button>
+            {/* Recursive Unlimited-Depth Extra Page Folder Tree */}
+            {(() => {
+              const folderIds = new Set(draft.extraPages.folders.map((f) => f.id));
+              const collectDescendantIds = (rootId: string): Set<string> => {
+                const res = new Set<string>([rootId]);
+                let added = true;
+                while (added) {
+                  added = false;
+                  draft.extraPages.folders.forEach((f) => {
+                    if (f.parentId && res.has(f.parentId) && !res.has(f.id)) {
+                      res.add(f.id);
+                      added = true;
+                    }
+                  });
+                }
+                return res;
+              };
 
-                    <div className="flex items-center gap-2">
+              const renderFolderNode = (folder: ExtraPageFolder, depth: number): React.ReactNode => {
+                const fKey = `extra-folder-${folder.id}`;
+                const open = isFolderOpen(fKey);
+                const folderPages = draft.extraPages.pages.filter((pg) => pg.folderId === folder.id);
+                const childFolders = draft.extraPages.folders.filter((f) => f.parentId === folder.id);
+                const isAddingSub = inlineSubfolderParentId === folder.id;
+
+                return (
+                  <div
+                    key={folder.id}
+                    className={`overflow-hidden rounded-2xl border border-white/10 ${
+                      depth === 0 ? 'bg-[#071A4A]' : 'bg-[#051238]'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
                       <button
                         type="button"
-                        onClick={() => {
-                          const id = `page-${Date.now().toString(36)}`;
-                          const newPage: ExtraPageItem = {
-                            id,
-                            folderId: folder.id,
-                            slug: `${sanitizeSlug(folder.name)}-privacy-policy`,
-                            title: `Privacy Policy — ${folder.name}`,
-                            appName: folder.name,
-                            effectiveDate: new Date().toISOString().slice(0, 10),
-                            status: 'published',
-                            contactEmail: draft.site.email,
-                            bannerImage: '',
-                            body: '## 1. Overview\nDescribe how this application handles user data.\n\n## 2. Contact\nReach out if you have any questions.',
-                          };
-                          mutateDraft((p) => {
-                            p.extraPages.pages.unshift(newPage);
-                            return p;
-                          });
-                          setEditingExtraPageId(id);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614] px-3 py-1.5 text-xs font-semibold text-[#040C24] cursor-pointer"
+                        onClick={() => toggleFolder(fKey)}
+                        className="flex items-center gap-2 text-sm font-semibold text-[#FFE08A] cursor-pointer"
                       >
-                        <Plus className="h-3.5 w-3.5" />
-                        <span>{lang === 'bn' ? 'পেজ যোগ' : 'Add Page'}</span>
+                        {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                        <Folder className="h-4 w-4 text-[#F5B614]" />
+                        <span>{folder.name}</span>
+                        <span className="text-xs font-normal text-[#A9B7D6]">
+                          ({folderPages.length}
+                          {childFolders.length > 0 ? ` · ${childFolders.length} sub` : ''})
+                        </span>
                       </button>
 
-                      {renderDeleteButton(`extra-folder-${folder.id}`, () => {
-                        mutateDraft((p) => {
-                          p.extraPages.folders.splice(fIdx, 1);
-                          p.extraPages.pages = p.extraPages.pages.filter((pg) => pg.folderId !== folder.id);
-                          return p;
-                        });
-                      })}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setInlineSubfolderParentId(isAddingSub ? null : folder.id);
+                            setInlineSubfolderName('');
+                            setOpenFolders((prev) => ({ ...prev, [fKey]: true }));
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#F5B614]/45 px-2.5 py-1.5 text-xs font-medium text-[#FFE08A] hover:bg-[#F5B614]/15 cursor-pointer"
+                        >
+                          <FolderPlus className="h-3.5 w-3.5" />
+                          <span>{lang === 'bn' ? '+ সাব-ফোল্ডার' : '+ Subfolder'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const id = `page-${Date.now().toString(36)}`;
+                            const newPage: ExtraPageItem = {
+                              id,
+                              folderId: folder.id,
+                              slug: `${sanitizeSlug(folder.name)}-privacy-policy`,
+                              title: `Privacy Policy — ${folder.name}`,
+                              appName: folder.name,
+                              effectiveDate: new Date().toISOString().slice(0, 10),
+                              status: 'published',
+                              contactEmail: draft.site.email,
+                              bannerImage: '',
+                              body: '## 1. Overview\nDescribe how this application handles user data.\n\n## 2. Contact\nReach out if you have any questions.',
+                            };
+                            mutateDraft((p) => {
+                              p.extraPages.pages.unshift(newPage);
+                              return p;
+                            });
+                            setOpenFolders((prev) => ({ ...prev, [fKey]: true }));
+                            setEditingExtraPageId(id);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614] px-3 py-1.5 text-xs font-semibold text-[#040C24] cursor-pointer"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>{lang === 'bn' ? 'পেজ যোগ' : 'Add Page'}</span>
+                        </button>
+
+                        {renderDeleteButton(`extra-folder-${folder.id}`, () => {
+                          const toRemove = collectDescendantIds(folder.id);
+                          mutateDraft((p) => {
+                            p.extraPages.folders = p.extraPages.folders.filter(
+                              (f) => !toRemove.has(f.id)
+                            );
+                            p.extraPages.pages = p.extraPages.pages.filter(
+                              (pg) => !toRemove.has(pg.folderId)
+                            );
+                            return p;
+                          });
+                        })}
+                      </div>
                     </div>
-                  </div>
 
-                  {open && (
-                    <div className="divide-y divide-white/10 border-t border-white/10">
-                      {folderPages.length === 0 ? (
-                        <p className="px-5 py-4 text-xs text-[#A9B7D6]">{txt.emptyFolder}</p>
-                      ) : (
-                        folderPages.map((pg) => {
-                          const pIdx = draft.extraPages.pages.findIndex((item) => item.id === pg.id);
-                          const pageRouteHref = appHref(`/p/${pg.slug}`);
-                          const liveUrl = `${window.location.origin}${pageRouteHref}`;
-                          return (
-                            <div
-                              key={pg.id}
-                              className="flex flex-wrap items-center justify-between gap-3 bg-[#040C24]/45 px-5 py-3"
-                            >
-                              <div>
-                                <p className="text-sm font-semibold text-[#F4F6FB]">{pg.title}</p>
-                                <p className="text-xs text-[#A9B7D6]">
-                                  {pageRouteHref} · {pg.status}
-                                </p>
-                              </div>
+                    {isAddingSub && (
+                      <div className="flex flex-wrap items-center gap-2 border-t border-white/10 bg-[#040C24]/70 px-5 py-3">
+                        <input
+                          type="text"
+                          value={inlineSubfolderName}
+                          onChange={(e) => setInlineSubfolderName(e.target.value)}
+                          placeholder={
+                            lang === 'bn'
+                              ? `${folder.name}-এর ভেতরে নতুন সাব-ফোল্ডারের নাম...`
+                              : `New subfolder inside ${folder.name}...`
+                          }
+                          className="min-w-[200px] flex-1 rounded-lg border border-white/15 bg-[#071A4A] px-3 py-1.5 text-xs text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!inlineSubfolderName.trim()) return;
+                            const sub: ExtraPageFolder = {
+                              id: `folder-${Date.now().toString(36)}`,
+                              name: inlineSubfolderName.trim(),
+                              parentId: folder.id,
+                            };
+                            mutateDraft((p) => {
+                              p.extraPages.folders.push(sub);
+                              return p;
+                            });
+                            setInlineSubfolderName('');
+                            setInlineSubfolderParentId(null);
+                          }}
+                          className="rounded-lg bg-[#F5B614] px-3.5 py-1.5 text-xs font-semibold text-[#040C24] cursor-pointer"
+                        >
+                          {lang === 'bn' ? 'তৈরি করুন' : 'Create'}
+                        </button>
+                      </div>
+                    )}
 
-                              <div className="flex flex-wrap items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    await navigator.clipboard.writeText(liveUrl);
-                                    setCopiedSlug(pg.id);
-                                    window.setTimeout(() => setCopiedSlug(null), 1600);
-                                  }}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs text-[#A9B7D6] hover:text-[#F4F6FB] cursor-pointer"
-                                >
-                                  {copiedSlug === pg.id ? (
-                                    <Check className="h-3.5 w-3.5 text-[#F5B614]" />
-                                  ) : (
-                                    <Copy className="h-3.5 w-3.5" />
-                                  )}
-                                  <span>{copiedSlug === pg.id ? txt.copied : txt.copyUrl}</span>
-                                </button>
+                    {open && (
+                      <div className="border-t border-white/10 bg-[#040C24]/40">
+                        {folderPages.length === 0 && childFolders.length === 0 ? (
+                          <p className="px-5 py-4 text-xs text-[#A9B7D6]">{txt.emptyFolder}</p>
+                        ) : (
+                          <>
+                            {folderPages.length > 0 && (
+                              <div className="divide-y divide-white/10">
+                                {folderPages.map((pg) => {
+                                  const pIdx = draft.extraPages.pages.findIndex((item) => item.id === pg.id);
+                                  const pageRouteHref = appHref(`/p/${pg.slug}`);
+                                  const liveUrl = `${window.location.origin}${pageRouteHref}`;
+                                  return (
+                                    <div
+                                      key={pg.id}
+                                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                                    >
+                                      <div>
+                                        <p className="text-sm font-semibold text-[#F4F6FB]">{pg.title}</p>
+                                        <p className="text-xs text-[#A9B7D6]">
+                                          {pageRouteHref} · {pg.status}
+                                        </p>
+                                      </div>
 
-                                <a
-                                  href={pageRouteHref}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs text-[#FFE08A] hover:border-[#F5B614]"
-                                >
-                                  <ExternalLink className="h-3.5 w-3.5" />
-                                  <span>{txt.openPage}</span>
-                                </a>
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <button
+                                          type="button"
+                                          onClick={async () => {
+                                            await navigator.clipboard.writeText(liveUrl);
+                                            setCopiedSlug(pg.id);
+                                            window.setTimeout(() => setCopiedSlug(null), 1600);
+                                          }}
+                                          className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs text-[#A9B7D6] hover:text-[#F4F6FB] cursor-pointer"
+                                        >
+                                          {copiedSlug === pg.id ? (
+                                            <Check className="h-3.5 w-3.5 text-[#F5B614]" />
+                                          ) : (
+                                            <Copy className="h-3.5 w-3.5" />
+                                          )}
+                                          <span>{copiedSlug === pg.id ? txt.copied : txt.copyUrl}</span>
+                                        </button>
 
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingExtraPageId(pg.id)}
-                                  className="rounded-lg bg-[#F5B614] px-3 py-1.5 text-xs font-semibold text-[#040C24] cursor-pointer"
-                                >
-                                  {txt.edit}
-                                </button>
+                                        <a
+                                          href={pageRouteHref}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs text-[#FFE08A] hover:border-[#F5B614]"
+                                        >
+                                          <ExternalLink className="h-3.5 w-3.5" />
+                                          <span>{txt.openPage}</span>
+                                        </a>
 
-                                {renderDeleteButton(`ep-${pg.id}`, () => {
-                                  if (editingExtraPageId === pg.id) setEditingExtraPageId(null);
-                                  mutateDraft((p) => {
-                                    p.extraPages.pages.splice(pIdx, 1);
-                                    return p;
-                                  });
+                                        <button
+                                          type="button"
+                                          onClick={() => setEditingExtraPageId(pg.id)}
+                                          className="rounded-lg bg-[#F5B614] px-3 py-1.5 text-xs font-semibold text-[#040C24] cursor-pointer"
+                                        >
+                                          {txt.edit}
+                                        </button>
+
+                                        {renderDeleteButton(`ep-${pg.id}`, () => {
+                                          if (editingExtraPageId === pg.id) setEditingExtraPageId(null);
+                                          mutateDraft((p) => {
+                                            p.extraPages.pages.splice(pIdx, 1);
+                                            return p;
+                                          });
+                                        })}
+                                      </div>
+                                    </div>
+                                  );
                                 })}
                               </div>
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-                  )}
-                </div>
+                            )}
+
+                            {childFolders.length > 0 && (
+                              <div className="space-y-3 border-t border-white/10 p-3 pl-5 sm:pl-7">
+                                {childFolders.map((child) => renderFolderNode(child, depth + 1))}
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              };
+
+              const rootFolders = draft.extraPages.folders.filter(
+                (f) => !f.parentId || !folderIds.has(f.parentId)
               );
-            })}
+
+              return <div className="space-y-4">{rootFolders.map((rf) => renderFolderNode(rf, 0))}</div>;
+            })()}
           </div>
         )}
 
@@ -2494,6 +2647,41 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     onChange={(e) =>
                       mutateDraft((p) => {
                         p.site.salam.englishText = e.target.value;
+                        return p;
+                      })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={labelCls}>Store Payment Guide (English)</label>
+                  <input
+                    className={inputCls}
+                    value={draft.site.paymentInstructions?.en || ''}
+                    onChange={(e) =>
+                      mutateDraft((p) => {
+                        p.site.paymentInstructions = {
+                          en: e.target.value,
+                          bn: p.site.paymentInstructions?.bn || '',
+                        };
+                        return p;
+                      })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>স্টোর পেমেন্ট নির্দেশিকা (বাংলা)</label>
+                  <input
+                    className={inputCls}
+                    value={draft.site.paymentInstructions?.bn || ''}
+                    onChange={(e) =>
+                      mutateDraft((p) => {
+                        p.site.paymentInstructions = {
+                          en: p.site.paymentInstructions?.en || '',
+                          bn: e.target.value,
+                        };
                         return p;
                       })
                     }

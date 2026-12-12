@@ -28,6 +28,8 @@ export interface SectionToggles {
   contactEnabled: boolean;
   whatsappOrdersEnabled: boolean;
   cartEnabled: boolean;
+  hireMeEnabled?: boolean;
+  paymentMethodsEnabled?: boolean;
 }
 
 export interface TimelineEntry {
@@ -67,6 +69,7 @@ export interface SiteConfig {
   timeline: TimelineEntry[];
   salam: SalamSettings;
   sections: SectionToggles;
+  paymentInstructions?: BilingualText;
   footerNote: BilingualText;
 }
 
@@ -132,6 +135,7 @@ export interface StoreProduct {
 export interface ExtraPageFolder {
   id: string;
   name: string;
+  parentId?: string | null;
   description?: string;
 }
 

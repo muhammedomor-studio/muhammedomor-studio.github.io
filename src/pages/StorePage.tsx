@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  Copy,
   ExternalLink,
   Mail,
   MessageCircle,
@@ -49,6 +50,8 @@ export const StorePage: React.FC<StorePageProps> = ({
   const [buyerNote, setBuyerNote] = useState('');
   const [bagOpen, setBagOpen] = useState(false);
   const [bag, setBag] = useState<Record<string, number>>({});
+  const [receiptCopied, setReceiptCopied] = useState(false);
+  const [orderRef] = useState(() => `ORD-${Date.now().toString(36).slice(-5).toUpperCase()}`);
 
   const visibleProducts = useMemo(
     () => products.filter((p) => p.status !== 'hidden'),
@@ -91,23 +94,24 @@ export const StorePage: React.FC<StorePageProps> = ({
     return `https://wa.me/${cleanWhatsappNumber}?text=${encodeURIComponent(text)}`;
   };
 
-  const buildCombinedBagWhatsappHref = () => {
+  const buildCombinedBagText = () => {
     const lines = bagEntries.map(
       (entry, idx) =>
         `${idx + 1}. ${entry.product.title[lang]} x${entry.qty} (${formatBDT(
           entry.product.priceBDT * entry.qty
         )})`
     );
-    const body = [
-      'Assalamu Alaikum! I would like to order the following items:',
+    return [
+      `Assalamu Alaikum! Order Reference: ${orderRef}`,
       ...lines,
       `Estimated Total: ${formatBDT(bagTotalBDT)}`,
       buyerNote.trim() ? `Note: ${buyerNote.trim()}` : '',
     ]
       .filter(Boolean)
       .join('\n');
-    return buildWhatsappHref(body);
   };
+
+  const buildCombinedBagWhatsappHref = () => buildWhatsappHref(buildCombinedBagText());
 
   const addToBag = (id: string) => {
     setBag((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
@@ -262,6 +266,14 @@ export const StorePage: React.FC<StorePageProps> = ({
                 {!site.sections.whatsappOrdersEnabled && selectedProduct.channels.whatsapp && (
                   <p className="text-xs text-[#A9B7D6]">{t.whatsappDisabled}</p>
                 )}
+
+                {site.sections.paymentMethodsEnabled !== false &&
+                  site.paymentInstructions?.[lang] && (
+                    <div className="rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5 text-xs text-[#A9B7D6]">
+                      <p className="font-semibold text-[#FFE08A]">{t.paymentGuide}</p>
+                      <p className="mt-1">{site.paymentInstructions[lang]}</p>
+                    </div>
+                  )}
 
                 {canBuyDirect && (
                   <a
@@ -513,12 +525,23 @@ export const StorePage: React.FC<StorePageProps> = ({
 
             {bagEntries.length > 0 && (
               <div className="border-t border-white/10 pt-4">
+                <div className="mb-1 flex items-center justify-between text-xs text-[#A9B7D6]">
+                  <span>{t.orderRef}</span>
+                  <span className="font-mono font-semibold text-[#FFE08A]">{orderRef}</span>
+                </div>
                 <div className="mb-3 flex items-center justify-between text-sm">
                   <span className="text-[#A9B7D6]">{t.bagTotal}</span>
                   <span className="text-xl font-bold tabular-nums text-[#F5B614]">
                     {formatBDT(bagTotalBDT)}
                   </span>
                 </div>
+
+                {site.sections.paymentMethodsEnabled !== false &&
+                  site.paymentInstructions?.[lang] && (
+                    <p className="mb-3 rounded-lg border border-white/10 bg-[#040C24]/70 px-3 py-2 text-[11px] text-[#A9B7D6]">
+                      {site.paymentInstructions[lang]}
+                    </p>
+                  )}
 
                 <input
                   type="text"
@@ -539,6 +562,19 @@ export const StorePage: React.FC<StorePageProps> = ({
                     <span>{t.sendBagWhatsapp}</span>
                   </a>
                 )}
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(buildCombinedBagText());
+                    setReceiptCopied(true);
+                    window.setTimeout(() => setReceiptCopied(false), 1800);
+                  }}
+                  className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/15 px-4 py-2 text-xs font-medium text-[#FFE08A] hover:border-[#F5B614] cursor-pointer"
+                >
+                  {receiptCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  <span>{receiptCopied ? t.receiptCopied : t.copyReceipt}</span>
+                </button>
 
                 <button
                   type="button"

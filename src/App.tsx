@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { CommandPalette } from './components/CommandPalette';
 import { Footer } from './components/Footer';
-import { PageTransition, SalamSplash } from './components/MotionPrimitives';
+import { PageTransition, SalamSplash, ScrollProgressBar } from './components/MotionPrimitives';
 import { Navbar, RoutePath } from './components/Navbar';
 import { AboutPage, ContactPage } from './pages/AboutContactPages';
 import { AdminPage } from './pages/AdminPage';
@@ -9,8 +10,8 @@ import { HomePage } from './pages/HomePage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { StorePage } from './pages/StorePage';
 import { WritingsPage } from './pages/WritingsPage';
-import { Lang, PortfolioBundle } from './types/portfolio';
-import { loadPortfolioBundle } from './utils/dataLoader';
+import { ExtraPagesData, Lang, PortfolioBundle } from './types/portfolio';
+import { loadExtraPagesOnly, loadPortfolioBundle } from './utils/dataLoader';
 import { UI_TEXT } from './utils/i18n';
 import { appHref, stripBasePath } from './utils/paths';
 
@@ -42,10 +43,12 @@ function parseRoute(): RoutePath {
 
 export const App: React.FC = () => {
   const [bundle, setBundle] = useState<PortfolioBundle | null>(null);
+  const [extraOnlyData, setExtraOnlyData] = useState<ExtraPagesData | null>(null);
   const [loadError, setLoadError] = useState<string>('');
   const [lang, setLang] = useState<Lang>('en');
   const [route, setRoute] = useState<RoutePath>(parseRoute);
   const [showSalam, setShowSalam] = useState<boolean>(false);
+  const [searchOpen, setSearchOpen] = useState<boolean>(false);
 
   useEffect(() => {
     const syncRoute = () => {
@@ -60,8 +63,24 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  // Load lightweight standalone data when on an isolated Extra Page (/p/<slug>)
   useEffect(() => {
     let active = true;
+    const initialRoute = parseRoute();
+
+    if (initialRoute.view === 'extra') {
+      loadExtraPagesOnly()
+        .then((pagesData) => {
+          if (active) setExtraOnlyData(pagesData);
+        })
+        .catch(() => {
+          if (active) setExtraOnlyData({ folders: [], pages: [] });
+        });
+      return () => {
+        active = false;
+      };
+    }
+
     loadPortfolioBundle()
       .then((loaded) => {
         if (!active) return;
@@ -74,12 +93,7 @@ export const App: React.FC = () => {
             : loaded.site.defaultLang || 'en';
         setLang(resolvedLang);
 
-        const initialRoute = parseRoute();
-        if (
-          initialRoute.view !== 'admin' &&
-          initialRoute.view !== 'extra' &&
-          loaded.site.salam.enabled
-        ) {
+        if (initialRoute.view !== 'admin' && loaded.site.salam.enabled) {
           const alreadyShown = sessionStorage.getItem(SALAM_SESSION_KEY) === '1';
           if (!loaded.site.salam.showOncePerSession || !alreadyShown) {
             setShowSalam(true);
@@ -90,6 +104,7 @@ export const App: React.FC = () => {
         if (!active) return;
         setLoadError(err instanceof Error ? err.message : 'Failed to load site data.');
       });
+
     return () => {
       active = false;
     };
@@ -98,6 +113,19 @@ export const App: React.FC = () => {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+
+  // Global Ctrl+K / Cmd+K Quick Search Shortcut (public portfolio only)
+  useEffect(() => {
+    if (route.view === 'admin' || route.view === 'extra') return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [route.view]);
 
   const handleNavigate = useCallback((targetPath: string) => {
     const clean = targetPath.startsWith('#') ? targetPath.slice(1) : targetPath;
@@ -125,6 +153,15 @@ export const App: React.FC = () => {
     setShowSalam(false);
   }, []);
 
+  // 100% Isolated Extra Page (/p/<slug>) — zero Salam, zero portfolio loader, zero back-navigation
+  if (route.view === 'extra') {
+    const dataSource = bundle?.extraPages || extraOnlyData;
+    if (!dataSource) {
+      return <div className="min-h-screen bg-[#F8FAFC]" aria-busy="true" />;
+    }
+    return <ExtraPageView extraPages={dataSource} slug={route.slug} />;
+  }
+
   if (loadError) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#040C24] px-4 text-center text-[#F4F6FB]">
@@ -142,11 +179,6 @@ export const App: React.FC = () => {
         <p className="font-arabic text-2xl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>
       </div>
     );
-  }
-
-  // Completely isolated Extra Page (/p/<slug>) — zero portfolio nav, footer, or Salam
-  if (route.view === 'extra') {
-    return <ExtraPageView extraPages={bundle.extraPages} slug={route.slug} />;
   }
 
   // Standalone Admin Panel (/admin) — zero portfolio nav, footer, or Salam
@@ -248,7 +280,16 @@ export const App: React.FC = () => {
 
   return (
     <div className={`min-h-screen flex flex-col bg-[#040C24] text-[#F4F6FB] ${animClass}`}>
+      <ScrollProgressBar animationLevel={site.animationLevel} />
       {showSalam && <SalamSplash salam={site.salam} lang={lang} onComplete={handleSalamDone} />}
+
+      <CommandPalette
+        open={searchOpen}
+        bundle={bundle}
+        lang={lang}
+        onClose={() => setSearchOpen(false)}
+        onNavigate={handleNavigate}
+      />
 
       <Navbar
         site={site}
@@ -256,6 +297,7 @@ export const App: React.FC = () => {
         currentRoute={route}
         onNavigate={handleNavigate}
         onToggleLang={handleToggleLang}
+        onOpenSearch={() => setSearchOpen(true)}
       />
 
       <main className="flex-1">

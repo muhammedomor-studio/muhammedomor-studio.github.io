@@ -469,3 +469,95 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
     />
   );
 };
+
+export const ScrollProgressBar: React.FC<{ animationLevel: AnimationLevel }> = ({
+  animationLevel,
+}) => {
+  const [ratio, setRatio] = useState(0);
+
+  useEffect(() => {
+    if (animationLevel === 'off') return;
+    let raf = 0;
+    const update = () => {
+      const doc = document.documentElement;
+      const max = doc.scrollHeight - window.innerHeight;
+      const pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
+      setRatio(pct);
+    };
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [animationLevel]);
+
+  if (animationLevel === 'off') return null;
+
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed left-0 right-0 top-0 z-50 h-[2px] bg-transparent"
+    >
+      <div
+        className="h-full bg-gradient-to-r from-[#F5B614] via-[#FFE08A] to-[#F5B614] transition-[width] duration-75"
+        style={{ width: `${ratio}%` }}
+      />
+    </div>
+  );
+};
+
+interface SpotlightCardProps {
+  children: React.ReactNode;
+  className?: string;
+  animationLevel: AnimationLevel;
+  onClick?: () => void;
+}
+
+export const SpotlightCard: React.FC<SpotlightCardProps> = ({
+  children,
+  className = '',
+  animationLevel,
+  onClick,
+}) => {
+  const [pos, setPos] = useState<{ x: number; y: number; active: boolean }>({
+    x: 0,
+    y: 0,
+    active: false,
+  });
+
+  const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (animationLevel !== 'rich') return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    setPos({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+      active: true,
+    });
+  };
+
+  return (
+    <div
+      onClick={onClick}
+      onMouseMove={handleMove}
+      onMouseLeave={() => setPos((prev) => ({ ...prev, active: false }))}
+      className={`relative overflow-hidden ${className}`}
+    >
+      {animationLevel === 'rich' && pos.active && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-px rounded-[inherit] transition-opacity duration-300"
+          style={{
+            background: `radial-gradient(280px circle at ${pos.x}px ${pos.y}px, rgba(245, 182, 20, 0.14), transparent 70%)`,
+          }}
+        />
+      )}
+      {children}
+    </div>
+  );
+};
+

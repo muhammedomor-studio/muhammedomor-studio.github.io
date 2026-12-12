@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowRight, BookOpen, ShoppingBag, Sparkles } from 'lucide-react';
 import { Lang, PortfolioBundle } from '../types/portfolio';
 import { estimateReadingTime, formatBDT, UI_TEXT } from '../utils/i18n';
@@ -10,6 +10,7 @@ import {
   KineticRoleRotator,
   ResilientImage,
   ScrollReveal,
+  SpotlightCard,
   StaggeredHeadline,
 } from '../components/MotionPrimitives';
 
@@ -42,11 +43,30 @@ export const HomePage: React.FC<HomePageProps> = ({
   const displayStore = featuredStore.length ? featuredStore : visibleProducts.slice(0, 3);
 
   const bgPath = assetUrl(site.heroBackground || 'assets/background.png');
+  const [heroSpot, setHeroSpot] = useState<{ x: number; y: number; active: boolean }>({
+    x: 50,
+    y: 35,
+    active: false,
+  });
+
+  const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    if (anim !== 'rich') return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    setHeroSpot({
+      x: ((e.clientX - rect.left) / rect.width) * 100,
+      y: ((e.clientY - rect.top) / rect.height) * 100,
+      active: true,
+    });
+  };
 
   return (
     <div>
       {/* HERO SPLIT */}
-      <section className="relative overflow-hidden border-b border-white/10 bg-[#071A4A]">
+      <section
+        onMouseMove={handleHeroMouseMove}
+        onMouseLeave={() => setHeroSpot((prev) => ({ ...prev, active: false }))}
+        className="relative overflow-hidden border-b border-white/10 bg-[#071A4A]"
+      >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-cover bg-right opacity-20"
@@ -55,10 +75,11 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="islamic-lattice pointer-events-none absolute inset-0 opacity-65" />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
+          className="pointer-events-none absolute inset-0 transition-opacity duration-500"
           style={{
-            background:
-              'radial-gradient(circle at 75% 25%, rgba(31, 79, 214, 0.35) 0%, rgba(7, 26, 74, 0.92) 55%, rgba(4, 12, 36, 0.98) 100%)',
+            background: heroSpot.active
+              ? `radial-gradient(520px circle at ${heroSpot.x}% ${heroSpot.y}%, rgba(245, 182, 20, 0.16) 0%, rgba(31, 79, 214, 0.25) 35%, rgba(4, 12, 36, 0.94) 80%)`
+              : 'radial-gradient(circle at 75% 25%, rgba(31, 79, 214, 0.35) 0%, rgba(7, 26, 74, 0.92) 55%, rgba(4, 12, 36, 0.98) 100%)',
           }}
         />
 
@@ -138,28 +159,60 @@ export const HomePage: React.FC<HomePageProps> = ({
               )}
             </div>
 
-            {/* Right Column: Islamic Arch-Framed Portrait */}
-            <div className="flex justify-center lg:col-span-5 lg:justify-end">
-              <div className="relative flex w-full max-w-[340px] items-center justify-center">
-                <div
-                  aria-hidden="true"
-                  className="absolute -inset-4 rounded-t-full rounded-b-3xl border border-[#F5B614]/30 bg-gradient-to-b from-[#F5B614]/10 to-transparent"
-                />
-                <div className="relative aspect-[4/4.6] w-full overflow-hidden rounded-t-full rounded-b-2xl border-2 border-[#F5B614]/65 bg-[#040C24] shadow-2xl">
-                  <ResilientImage
-                    src={site.photo}
-                    alt={site.name}
-                    fallbackTitle={site.name}
-                    className="h-full w-full object-cover object-top"
-                  />
+            {/* Right Column: Compact Circular Medallion Portrait */}
+            <div className="flex flex-col items-center justify-center lg:col-span-5 lg:items-end">
+              <div className="flex flex-col items-center">
+                <div className="relative flex h-60 w-60 items-center justify-center sm:h-64 sm:w-64">
+                  {/* Soft Royal Aura */}
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#040C24]/90 to-transparent"
+                    className="animate-aura pointer-events-none absolute -inset-4 rounded-full"
+                    style={{
+                      background:
+                        'radial-gradient(circle, rgba(245,182,20,0.22) 0%, rgba(31,79,214,0.18) 50%, transparent 72%)',
+                    }}
                   />
-                  <div className="absolute bottom-4 left-0 right-0 px-4 text-center">
-                    <p className="font-display text-lg font-semibold text-[#FFE08A]">{site.name}</p>
-                    <p className="text-xs text-[#A9B7D6]">{site.about.location[lang]}</p>
+
+                  {/* Outer Slow-Rotating Dotted Orbital Ring */}
+                  <svg
+                    viewBox="0 0 260 260"
+                    className={`${anim === 'off' ? '' : 'animate-slow-spin'} pointer-events-none absolute inset-0 h-full w-full text-[#F5B614]/55`}
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <circle
+                      cx="130"
+                      cy="130"
+                      r="124"
+                      stroke="currentColor"
+                      strokeWidth="1.2"
+                      strokeDasharray="6 6"
+                    />
+                    <circle
+                      cx="130"
+                      cy="130"
+                      r="114"
+                      stroke="currentColor"
+                      strokeOpacity="0.35"
+                      strokeWidth="1"
+                    />
+                  </svg>
+
+                  {/* Circular Avatar Core */}
+                  <div className="relative h-48 w-48 overflow-hidden rounded-full border-2 border-[#F5B614]/80 bg-[#040C24] shadow-[0_0_40px_rgba(245,182,20,0.18)] sm:h-52 sm:w-52">
+                    <ResilientImage
+                      src={site.photo}
+                      alt={site.name}
+                      fallbackTitle={site.name}
+                      className="h-full w-full object-cover object-top transition-transform duration-700 hover:scale-105"
+                    />
                   </div>
+                </div>
+
+                {/* Clean Caption Below Circle */}
+                <div className="mt-4 text-center">
+                  <p className="font-display text-xl font-semibold text-[#FFE08A]">{site.name}</p>
+                  <p className="text-xs text-[#A9B7D6]">{site.about.location[lang]}</p>
                 </div>
               </div>
             </div>
@@ -227,9 +280,10 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
             {displayProjects.map((project, idx) => (
               <ScrollReveal key={project.id} delayMs={idx * 85} animationLevel={anim}>
-                <article
+                <SpotlightCard
+                  animationLevel={anim}
                   onClick={() => onNavigate('/projects')}
-                  className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-white/10 bg-[#071A4A]/80 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55"
+                  className="group flex h-full cursor-pointer flex-col rounded-xl border border-white/10 bg-[#071A4A]/80 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55"
                 >
                   <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
                     <ResilientImage
@@ -257,7 +311,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       {project.tags.join(' · ')}
                     </p>
                   </div>
-                </article>
+                </SpotlightCard>
               </ScrollReveal>
             ))}
           </div>

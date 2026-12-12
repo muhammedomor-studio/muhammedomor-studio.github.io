@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ExternalLink, Mail, MessageCircle } from 'lucide-react';
+import { Briefcase, ExternalLink, Mail, MessageCircle } from 'lucide-react';
 import { Lang, SiteConfig } from '../types/portfolio';
 import { UI_TEXT } from '../utils/i18n';
 import {
@@ -55,8 +55,8 @@ export const AboutPage: React.FC<AboutPageProps> = ({ site, lang }) => {
 
         {/* Right Portrait & Quote Card */}
         <div className="lg:col-span-5">
-          <div className="overflow-hidden rounded-2xl border border-[#F5B614]/35 bg-[#071A4A]">
-            <div className="aspect-[4/4.2] w-full">
+          <div className="flex flex-col items-center rounded-2xl border border-[#F5B614]/35 bg-[#071A4A] p-8 text-center">
+            <div className="h-44 w-44 overflow-hidden rounded-full border-2 border-[#F5B614]/75 bg-[#040C24] shadow-xl">
               <ResilientImage
                 src={site.photo}
                 alt={site.name}
@@ -64,12 +64,10 @@ export const AboutPage: React.FC<AboutPageProps> = ({ site, lang }) => {
                 className="h-full w-full object-cover object-top"
               />
             </div>
-            <div className="p-6 text-center">
-              <p className="font-arabic text-xl text-[#FFE08A]" dir="rtl" lang="ar">
-                {site.bismillahQuote.arabic}
-              </p>
-              <p className="mt-2 text-sm text-[#A9B7D6]">{site.bismillahQuote[lang]}</p>
-            </div>
+            <p className="font-arabic mt-6 text-xl text-[#FFE08A]" dir="rtl" lang="ar">
+              {site.bismillahQuote.arabic}
+            </p>
+            <p className="mt-2 text-sm text-[#A9B7D6]">{site.bismillahQuote[lang]}</p>
           </div>
         </div>
       </div>
@@ -120,6 +118,14 @@ export const ContactPage: React.FC<ContactPageProps> = ({ site, lang }) => {
   const t = UI_TEXT[lang].contact;
   const [senderName, setSenderName] = useState('');
   const [message, setMessage] = useState('');
+
+  // Client Project Request / Hire Me state (rendered only when site.sections.hireMeEnabled === true)
+  const [clientName, setClientName] = useState('');
+  const [clientContact, setClientContact] = useState('');
+  const [projectType, setProjectType] = useState<string>(t.projectTypes[0]);
+  const [budget, setBudget] = useState<string>(t.budgets[0]);
+  const [timeline, setTimeline] = useState<string>(t.timelines[0]);
+  const [projectBrief, setProjectBrief] = useState('');
 
   const cleanWa = site.whatsapp.replace(/[^0-9]/g, '');
   const composedText = [
@@ -260,6 +266,159 @@ export const ContactPage: React.FC<ContactPageProps> = ({ site, lang }) => {
           </div>
         </div>
       </div>
+
+      {/* Client Project Request / Hire Me Form — Disabled by default, toggled via Admin */}
+      {site.sections.hireMeEnabled && (
+        <div className="mt-12 rounded-2xl border border-[#F5B614]/35 bg-[#071A4A]/90 p-6 sm:p-8">
+          <div className="flex items-center gap-2 text-[#F5B614]">
+            <Briefcase className="h-5 w-5" />
+            <span className="text-xs font-semibold uppercase tracking-wider">Hire Me</span>
+          </div>
+          <h2 className="font-display mt-2 text-3xl font-bold text-[#F4F6FB]">{t.hireTitle}</h2>
+          <p className="mt-1 text-sm text-[#A9B7D6]">{t.hireSubtitle}</p>
+
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs text-[#A9B7D6]" htmlFor="hire-name">
+                {t.yourName}
+              </label>
+              <input
+                id="hire-name"
+                type="text"
+                value={clientName}
+                onChange={(e) => setClientName(e.target.value)}
+                placeholder={t.namePlaceholder}
+                className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#040C24] px-4 py-2.5 text-sm text-[#F4F6FB] placeholder:text-[#A9B7D6]/60 focus:border-[#F5B614] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#A9B7D6]" htmlFor="hire-contact">
+                {t.clientContact}
+              </label>
+              <input
+                id="hire-contact"
+                type="text"
+                value={clientContact}
+                onChange={(e) => setClientContact(e.target.value)}
+                placeholder="email@example.com / +8801..."
+                className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#040C24] px-4 py-2.5 text-sm text-[#F4F6FB] placeholder:text-[#A9B7D6]/60 focus:border-[#F5B614] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#A9B7D6]" htmlFor="hire-type">
+                {t.projectType}
+              </label>
+              <select
+                id="hire-type"
+                value={projectType}
+                onChange={(e) => setProjectType(e.target.value)}
+                className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#040C24] px-4 py-2.5 text-sm text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none"
+              >
+                {t.projectTypes.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs text-[#A9B7D6]" htmlFor="hire-budget">
+                  {t.budgetRange}
+                </label>
+                <select
+                  id="hire-budget"
+                  value={budget}
+                  onChange={(e) => setBudget(e.target.value)}
+                  className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#040C24] px-3 py-2.5 text-sm text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none"
+                >
+                  {t.budgets.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-[#A9B7D6]" htmlFor="hire-timeline">
+                  {t.timelineLabel}
+                </label>
+                <select
+                  id="hire-timeline"
+                  value={timeline}
+                  onChange={(e) => setTimeline(e.target.value)}
+                  className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#040C24] px-3 py-2.5 text-sm text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none"
+                >
+                  {t.timelines.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <label className="block text-xs text-[#A9B7D6]" htmlFor="hire-brief">
+              {t.projectBrief}
+            </label>
+            <textarea
+              id="hire-brief"
+              rows={4}
+              value={projectBrief}
+              onChange={(e) => setProjectBrief(e.target.value)}
+              placeholder={t.msgPlaceholder}
+              className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#040C24] px-4 py-2.5 text-sm text-[#F4F6FB] placeholder:text-[#A9B7D6]/60 focus:border-[#F5B614] focus:outline-none"
+            />
+          </div>
+
+          {(() => {
+            const proposalText = [
+              `Assalamu Alaikum! Project Request Proposal:`,
+              clientName.trim() ? `Client: ${clientName.trim()}` : '',
+              clientContact.trim() ? `Contact: ${clientContact.trim()}` : '',
+              `Project Type: ${projectType}`,
+              `Budget: ${budget}`,
+              `Timeline: ${timeline}`,
+              projectBrief.trim() ? `Details: ${projectBrief.trim()}` : '',
+            ]
+              .filter(Boolean)
+              .join('\n');
+
+            return (
+              <div className="mt-6 flex flex-wrap gap-3">
+                {cleanWa && (
+                  <a
+                    href={`https://wa.me/${cleanWa}?text=${encodeURIComponent(proposalText)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#F5B614] px-5 py-2.5 text-sm font-semibold text-[#040C24] hover:bg-[#FFE08A]"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    <span>{t.sendProposalWa}</span>
+                  </a>
+                )}
+
+                {site.email && (
+                  <a
+                    href={`mailto:${site.email}?subject=${encodeURIComponent(
+                      `Project Request: ${projectType}${clientName ? ` (${clientName})` : ''}`
+                    )}&body=${encodeURIComponent(proposalText)}`}
+                    className="inline-flex items-center gap-2 rounded-lg border border-white/20 px-5 py-2.5 text-sm font-semibold text-[#F4F6FB] hover:border-[#F5B614] hover:text-[#F5B614]"
+                  >
+                    <Mail className="h-4 w-4" />
+                    <span>{t.sendProposalEmail}</span>
+                  </a>
+                )}
+              </div>
+            );
+          })()}
+        </div>
+      )}
     </div>
   );
 };

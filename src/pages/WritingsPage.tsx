@@ -36,12 +36,13 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
   onNavigate,
 }) => {
   const t = UI_TEXT[lang].writings;
-  const [category, setCategory] = useState<'all' | WritingCategory>('all');
+  const [category, setCategory] = useState<'all' | 'saved' | WritingCategory>('all');
   const [query, setQuery] = useState('');
   const [bookmarks, setBookmarks] = useState<string[]>(loadBookmarks);
   const [readerTheme, setReaderTheme] = useState<'navy' | 'sepia' | 'paper'>('navy');
   const [fontSize, setFontSize] = useState<number>(18);
   const [copied, setCopied] = useState(false);
+  const [quoteCopied, setQuoteCopied] = useState(false);
 
   const published = useMemo(() => writings.filter((w) => w.status === 'published'), [writings]);
 
@@ -61,7 +62,8 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return published.filter((w) => {
-      if (category !== 'all' && w.category !== category) return false;
+      if (category === 'saved' && !bookmarks.includes(w.id)) return false;
+      if (category !== 'all' && category !== 'saved' && w.category !== category) return false;
       if (!q) return true;
       return (
         w.title.en.toLowerCase().includes(q) ||
@@ -101,6 +103,19 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
         await navigator.clipboard.writeText(window.location.href);
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1800);
+      } catch {
+        // ignore clipboard failure
+      }
+    };
+
+    const handleCopyQuote = async () => {
+      try {
+        const excerpt =
+          selectedPiece.excerpt[lang] || textBody.split('\n\n')[0]?.slice(0, 220) || '';
+        const title = selectedPiece.title[lang] || selectedPiece.title.bn || selectedPiece.title.en;
+        await navigator.clipboard.writeText(`"${excerpt}"\n— ${title}`);
+        setQuoteCopied(true);
+        window.setTimeout(() => setQuoteCopied(false), 1800);
       } catch {
         // ignore clipboard failure
       }
@@ -174,6 +189,16 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
             >
               <Bookmark className="h-3.5 w-3.5" fill={isSaved ? 'currentColor' : 'none'} />
               <span>{isSaved ? t.bookmarked : t.bookmark}</span>
+            </button>
+
+            {/* Copy Quote / Excerpt */}
+            <button
+              type="button"
+              onClick={handleCopyQuote}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#071A4A] px-3 py-1.5 text-xs font-medium text-[#A9B7D6] hover:text-[#F4F6FB] cursor-pointer"
+            >
+              {quoteCopied ? <Check className="h-3.5 w-3.5 text-[#F5B614]" /> : <Copy className="h-3.5 w-3.5" />}
+              <span>{quoteCopied ? t.quoteCopied : t.copyQuote}</span>
             </button>
 
             {/* Share / Copy */}
@@ -298,7 +323,7 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
       {/* Filters + Search */}
       <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-1 rounded-lg border border-white/10 bg-[#071A4A] p-1">
-          {(['all', 'story', 'poem', 'article'] as const).map((cat) => (
+          {(['all', 'story', 'poem', 'article', 'saved'] as const).map((cat) => (
             <button
               key={cat}
               type="button"
@@ -309,7 +334,7 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
                   : 'text-[#A9B7D6] hover:text-[#F4F6FB]'
               }`}
             >
-              {t[cat]}
+              {cat === 'saved' ? `${t.savedFilter} (${bookmarks.length})` : t[cat]}
             </button>
           ))}
         </div>
