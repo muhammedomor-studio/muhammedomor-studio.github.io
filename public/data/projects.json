@@ -5,7 +5,11 @@
     "category": "android",
     "featured": true,
     "year": "2025",
-    "tags": ["Android", "Kotlin", "Focus"],
+    "tags": [
+      "Android",
+      "Kotlin",
+      "Focus"
+    ],
     "image": "assets/store-app.jpg",
     "link": "",
     "repoLink": "",
@@ -24,7 +28,11 @@
     "category": "web",
     "featured": true,
     "year": "2024",
-    "tags": ["PWA", "IndexedDB", "Offline-first"],
+    "tags": [
+      "PWA",
+      "IndexedDB",
+      "Offline-first"
+    ],
     "image": "",
     "link": "",
     "repoLink": "",
@@ -43,7 +51,11 @@
     "category": "web",
     "featured": true,
     "year": "2024",
-    "tags": ["JavaScript", "Canvas", "Tool"],
+    "tags": [
+      "JavaScript",
+      "Canvas",
+      "Tool"
+    ],
     "image": "",
     "link": "",
     "repoLink": "",
@@ -62,7 +74,11 @@
     "category": "android",
     "featured": false,
     "year": "2025",
-    "tags": ["Kotlin", "Media3", "CI/CD"],
+    "tags": [
+      "Kotlin",
+      "Media3",
+      "CI/CD"
+    ],
     "image": "",
     "link": "",
     "repoLink": "",
@@ -81,7 +97,11 @@
     "category": "android",
     "featured": false,
     "year": "2025",
-    "tags": ["Android", "Smart TV", "Networking"],
+    "tags": [
+      "Android",
+      "Smart TV",
+      "Networking"
+    ],
     "image": "",
     "link": "",
     "repoLink": "",
