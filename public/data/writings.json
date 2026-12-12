@@ -11,7 +11,11 @@
     "featured": true,
     "coverImage": "assets/writing-lantern.jpg",
     "publishedAt": "2026-11-18",
-    "tags": ["Reflection", "Short Story", "Stillness"],
+    "tags": [
+      "Reflection",
+      "Short Story",
+      "Stillness"
+    ],
     "excerpt": {
       "en": "When the city fell silent before Fajr, a young builder discovered that real light does not come from screens, but from quiet sincerity.",
       "bn": "ফজরের আগে শহর যখন নিস্তব্ধ হয়ে আসে, তখন এক তরুণ কারিগর বুঝতে পারে—আসল আলো পর্দায় নয়, থাকে নিঃশব্দ নিষ্ঠায়।"
@@ -33,7 +37,11 @@
     "featured": true,
     "coverImage": "",
     "publishedAt": "2026-12-01",
-    "tags": ["Poetry", "Faith", "Night"],
+    "tags": [
+      "Poetry",
+      "Faith",
+      "Night"
+    ],
     "excerpt": {
       "en": "A short poem on gratitude, quiet nights, and finding clarity beneath the stars.",
       "bn": "কৃতজ্ঞতা, নিস্তব্ধ রাত এবং আকাশের নিচে আত্ম-উপলব্ধির একটি কবিতা।"
@@ -55,7 +63,11 @@
     "featured": false,
     "coverImage": "",
     "publishedAt": "2026-12-05",
-    "tags": ["Engineering", "Privacy", "Essay"],
+    "tags": [
+      "Engineering",
+      "Privacy",
+      "Essay"
+    ],
     "excerpt": {
       "en": "Thoughts on designing tools that belong to the user rather than to a distant tracking server.",
       "bn": "দূরবর্তী সার্ভারের ওপর নির্ভর না করে ব্যবহারকারীর নিজের ডিভাইসে চলা সফটওয়্যার তৈরির ভাবনা।"
