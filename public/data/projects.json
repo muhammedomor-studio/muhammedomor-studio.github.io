@@ -4,7 +4,6 @@
     "title": "DeepFocus",
     "category": "android",
     "featured": true,
-    "year": "2025",
     "tags": [
       "Android",
       "Kotlin",
@@ -13,6 +12,7 @@
     "image": "assets/store-app.jpg",
     "link": "",
     "repoLink": "",
+    "year": "2025",
     "desc": {
       "en": "An Android app that helps people block distractions and stay focused on what matters.",
       "bn": "যে অ্যাপ মনোযোগ ধরে রাখতে এবং বিভ্রান্তি এড়াতে সাহায্য করে — একটি অ্যান্ড্রয়েড অ্যাপ।"
@@ -27,7 +27,6 @@
     "title": "MyAim",
     "category": "web",
     "featured": true,
-    "year": "2024",
     "tags": [
       "PWA",
       "IndexedDB",
@@ -36,6 +35,7 @@
     "image": "",
     "link": "",
     "repoLink": "",
+    "year": "2024",
     "desc": {
       "en": "A personal goal-tracking app that works fully offline. Built as a single HTML file with no external dependencies.",
       "bn": "ব্যক্তিগত লক্ষ্য ট্র্যাকিং অ্যাপ, যা সম্পূর্ণ অফলাইনে কাজ করে। একটিমাত্র HTML ফাইলে তৈরি, কোনো বাইরের নির্ভরতা ছাড়া।"
@@ -50,7 +50,6 @@
     "title": "Mockup Studio Pro",
     "category": "web",
     "featured": true,
-    "year": "2024",
     "tags": [
       "JavaScript",
       "Canvas",
@@ -59,6 +58,7 @@
     "image": "",
     "link": "",
     "repoLink": "",
+    "year": "2024",
     "desc": {
       "en": "A browser-based tool for creating device mockups for apps and websites.",
       "bn": "অ্যাপ ও ওয়েবসাইটের জন্য ডিভাইস মকআপ তৈরির ব্রাউজার-ভিত্তিক টুল।"
@@ -73,7 +73,6 @@
     "title": "VPlayer",
     "category": "android",
     "featured": false,
-    "year": "2025",
     "tags": [
       "Kotlin",
       "Media3",
@@ -82,6 +81,7 @@
     "image": "",
     "link": "",
     "repoLink": "",
+    "year": "2025",
     "desc": {
       "en": "An Android video player built with Media3 and Kotlin, with automated builds through GitHub Actions.",
       "bn": "Media3 ও Kotlin দিয়ে তৈরি একটি অ্যান্ড্রয়েড ভিডিও প্লেয়ার, GitHub Actions দিয়ে স্বয়ংক্রিয় বিল্ড সহ।"
@@ -96,7 +96,6 @@
     "title": "TV Remote",
     "category": "android",
     "featured": false,
-    "year": "2025",
     "tags": [
       "Android",
       "Smart TV",
@@ -105,6 +104,7 @@
     "image": "",
     "link": "",
     "repoLink": "",
+    "year": "2025",
     "desc": {
       "en": "A personal Android remote for a smart TV, built to replace ad-filled alternatives.",
       "bn": "স্মার্ট টিভির জন্য একটি ব্যক্তিগত অ্যান্ড্রয়েড রিমোট, বিজ্ঞাপনমুক্ত ব্যবহারের জন্য তৈরি।"

@@ -6,6 +6,7 @@
       "bn": "ভোরের আগের প্রদীপ"
     },
     "category": "story",
+    "folder": "",
     "primaryLang": "bn",
     "status": "published",
     "featured": true,
@@ -32,6 +33,7 @@
       "bn": "নীরব সেজদার পঙক্তি"
     },
     "category": "poem",
+    "folder": "",
     "primaryLang": "bn",
     "status": "published",
     "featured": true,
@@ -58,6 +60,7 @@
       "bn": "অফলাইন-প্রথম সফটওয়্যার কেন মানুষের প্রতি শ্রদ্ধাশীল"
     },
     "category": "article",
+    "folder": "",
     "primaryLang": "en",
     "status": "published",
     "featured": false,

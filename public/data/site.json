@@ -134,12 +134,12 @@
     "hireMeEnabled": false,
     "paymentMethodsEnabled": true
   },
-  "paymentInstructions": {
-    "en": "Available via bKash, Nagad, or Bank Transfer after order confirmation on WhatsApp.",
-    "bn": "WhatsApp-এ অর্ডার নিশ্চিত করার পর বিকাশ, নগদ বা ব্যাংক ট্রান্সফারের মাধ্যমে পেমেন্ট করা যাবে।"
-  },
   "footerNote": {
     "en": "Muhammed Omor. All rights reserved.",
     "bn": "মুহাম্মদ ওমর। সর্বস্বত্ব সংরক্ষিত।"
+  },
+  "paymentInstructions": {
+    "en": "Available via bKash, Nagad, or Bank Transfer after order confirmation on WhatsApp.",
+    "bn": "WhatsApp-এ অর্ডার নিশ্চিত করার পর বিকাশ, নগদ বা ব্যাংক ট্রান্সফারের মাধ্যমে পেমেন্ট করা যাবে।"
   }
 }
