@@ -284,7 +284,7 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
                 <ArrowLeft className="h-3.5 w-3.5" /> {t.prevPiece}
               </span>
               <span className="font-display mt-1 text-lg font-semibold text-[#F4F6FB]">
-                {prevPiece.title[lang]}
+                {prevPiece.title[lang] || prevPiece.title.bn || prevPiece.title.en}
               </span>
             </button>
           ) : (
@@ -301,7 +301,7 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
                 {t.nextPiece} <ArrowRight className="h-3.5 w-3.5" />
               </span>
               <span className="font-display mt-1 text-lg font-semibold text-[#F4F6FB]">
-                {nextPiece.title[lang]}
+                {nextPiece.title[lang] || nextPiece.title.bn || nextPiece.title.en}
               </span>
             </button>
           )}
@@ -369,8 +369,8 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
                   <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
                     <ResilientImage
                       src={item.coverImage}
-                      alt={item.title[lang]}
-                      fallbackTitle={item.title[lang]}
+                      alt={item.title[lang] || item.title.bn || item.title.en}
+                      fallbackTitle={item.title[lang] || item.title.bn || item.title.en}
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                   </div>
@@ -391,7 +391,9 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
                     <h2 className="font-display mt-2 text-2xl font-bold leading-snug text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
                       {item.title[lang] || item.title.bn || item.title.en}
                     </h2>
-                    <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">{item.excerpt[lang]}</p>
+                    <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">
+                      {item.excerpt[lang] || item.excerpt.bn || item.excerpt.en}
+                    </p>
 
                     <div className="mt-4 flex items-center justify-between text-xs">
                       <span className="text-[#A9B7D6]/85">{item.tags.join(' · ')}</span>

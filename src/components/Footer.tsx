@@ -14,17 +14,22 @@ export const Footer: React.FC<FooterProps> = ({ site, lang, onNavigate }) => {
   const t = UI_TEXT[lang];
   const year = new Date().getFullYear();
 
+  const rawNote = site.footerNote?.[lang] || '';
+  const cleanCopyright =
+    rawNote && !/dark navy|ডার্ক নেভি/i.test(rawNote)
+      ? rawNote
+      : lang === 'bn'
+        ? `${site.name}। সর্বস্বত্ব সংরক্ষিত।`
+        : `${site.name}. All rights reserved.`;
+
   return (
-    <footer className="border-t border-white/10 bg-[#040C24] py-12 text-sm text-[#A9B7D6]">
+    <footer className="border-t border-white/10 bg-[#040C24] py-10 text-sm text-[#A9B7D6]">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <IslamicDivider />
         <div className="mt-8 flex flex-col items-center justify-between gap-6 text-center sm:flex-row sm:text-left">
           <div>
-            <p className="font-arabic text-lg text-[#FFE08A]/85" dir="rtl" lang="ar">
-              {site.bismillahQuote.arabic}
-            </p>
-            <p className="mt-1 text-xs text-[#A9B7D6]">
-              © {year} {site.footerNote[lang]}
+            <p className="text-sm font-medium text-[#F4F6FB]">
+              © {year} {cleanCopyright}
             </p>
           </div>
 

@@ -306,7 +306,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <h3 className="mt-2 text-lg font-semibold text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
                       {project.title}
                     </h3>
-                    <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">{project.desc[lang]}</p>
+                    <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">
+                      {project.desc[lang] || project.desc.bn || project.desc.en}
+                    </p>
                     <p className="mt-4 text-xs text-[#A9B7D6]/85">
                       {project.tags.join(' · ')}
                     </p>
@@ -352,8 +354,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                       <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
                         <ResilientImage
                           src={item.coverImage}
-                          alt={item.title[lang]}
-                          fallbackTitle={item.title[lang]}
+                          alt={item.title[lang] || item.title.bn || item.title.en}
+                          fallbackTitle={item.title[lang] || item.title.bn || item.title.en}
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
                       </div>
@@ -368,9 +370,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                           </span>
                         </div>
                         <h3 className="font-display mt-2 text-2xl font-bold leading-snug text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
-                          {item.title[lang]}
+                          {item.title[lang] || item.title.bn || item.title.en}
                         </h3>
-                        <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">{item.excerpt[lang]}</p>
+                        <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">
+                          {item.excerpt[lang] || item.excerpt.bn || item.excerpt.en}
+                        </p>
                         <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#F5B614]">
                           {t.writings.readMore} <ArrowRight className="h-3.5 w-3.5" />
                         </span>
@@ -416,8 +420,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
                       <ResilientImage
                         src={product.image}
-                        alt={product.title[lang]}
-                        fallbackTitle={product.title[lang]}
+                        alt={product.title[lang] || product.title.bn || product.title.en}
+                        fallbackTitle={product.title[lang] || product.title.bn || product.title.en}
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     </div>
@@ -434,9 +438,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                         </span>
                       </div>
                       <h3 className="mt-2 text-base font-semibold text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
-                        {product.title[lang]}
+                        {product.title[lang] || product.title.bn || product.title.en}
                       </h3>
-                      <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">{product.summary[lang]}</p>
+                      <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">
+                        {product.summary[lang] || product.summary.bn || product.summary.en}
+                      </p>
                       <div className="mt-4 flex items-baseline gap-2.5 tabular-nums">
                         <span className="text-lg font-bold text-[#F5B614]">
                           {formatBDT(product.priceBDT)}

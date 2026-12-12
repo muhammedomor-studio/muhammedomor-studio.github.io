@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimationLevel, BilingualText, Lang, SalamSettings } from '../types/portfolio';
 import { UI_TEXT } from '../utils/i18n';
-import { assetUrl } from '../utils/paths';
+import { assetUrl, rawGithubAssetUrl } from '../utils/paths';
 
 interface SalamSplashProps {
   salam: SalamSettings;
@@ -439,9 +439,13 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
   fallbackTitle,
   className = '',
 }) => {
-  const [failed, setFailed] = useState(false);
+  const [stage, setStage] = useState<'primary' | 'raw' | 'failed'>('primary');
 
-  if (!src || failed) {
+  useEffect(() => {
+    setStage('primary');
+  }, [src]);
+
+  if (!src || stage === 'failed') {
     return (
       <div
         className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-br from-[#071A4A] via-[#0D286B] to-[#040C24] ${className}`}
@@ -457,14 +461,24 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
     );
   }
 
-  const normalizedSrc = assetUrl(src);
+  const primaryUrl = assetUrl(src);
+  const rawUrl = rawGithubAssetUrl(src);
+  const resolvedSrc = stage === 'raw' ? rawUrl : primaryUrl;
+
+  const handleError = () => {
+    if (stage === 'primary' && rawUrl && rawUrl !== primaryUrl) {
+      setStage('raw');
+    } else {
+      setStage('failed');
+    }
+  };
 
   return (
     <img
-      src={normalizedSrc}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+      onError={handleError}
       className={className}
     />
   );

@@ -6,7 +6,202 @@ import {
   StoreProduct,
   WritingItem,
 } from '../types/portfolio';
-import { assetUrl } from './paths';
+import {
+  assetUrl,
+  DEFAULT_PUBLIC_BRANCH,
+  DEFAULT_PUBLIC_REPO,
+  getCachedLiveCommitSha,
+  setCachedLiveCommitSha,
+} from './paths';
+
+const DEFAULT_SITE_FALLBACK: SiteConfig = {
+  name: 'Muhammed Omor',
+  brandMark: 'Omor.',
+  photo: 'assets/profile.png',
+  heroBackground: 'assets/background.png',
+  defaultLang: 'en',
+  animationLevel: 'rich',
+  email: 'muhammedomor.dev@gmail.com',
+  whatsapp: '8801700000000',
+  github: 'https://github.com/muhammedomor-studio',
+  linkedin: '',
+  youtube: '',
+  roles: [{ en: 'Web & Android Developer', bn: 'ওয়েব ও অ্যান্ড্রয়েড ডেভেলপার' }],
+  tagline: { en: '', bn: '' },
+  bismillahQuote: {
+    arabic: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+    en: '',
+    bn: '',
+  },
+  about: {
+    headline: { en: '', bn: '' },
+    paragraphs: [],
+    location: { en: 'Bangladesh', bn: 'বাংলাদেশ' },
+    focus: { en: '', bn: '' },
+    availability: { en: '', bn: '' },
+  },
+  skills: [],
+  timeline: [],
+  salam: {
+    enabled: true,
+    showOncePerSession: true,
+    arabicText: 'السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ',
+    englishText: 'Assalamu Alaikum',
+    bengaliText: 'আসসালামু আলাইকুম',
+    durationMs: 2600,
+  },
+  sections: {
+    projectsEnabled: true,
+    writingsEnabled: true,
+    storeEnabled: true,
+    aboutEnabled: true,
+    contactEnabled: true,
+    whatsappOrdersEnabled: true,
+    cartEnabled: true,
+    hireMeEnabled: false,
+    paymentMethodsEnabled: true,
+  },
+  footerNote: {
+    en: 'Muhammed Omor. All rights reserved.',
+    bn: 'মুহাম্মদ ওমর। সর্বস্বত্ব সংরক্ষিত।',
+  },
+};
+
+export function normalizeSiteConfig(raw: Partial<SiteConfig> | null | undefined): SiteConfig {
+  const s = raw || {};
+  return {
+    ...DEFAULT_SITE_FALLBACK,
+    ...s,
+    roles: Array.isArray(s.roles) && s.roles.length ? s.roles : DEFAULT_SITE_FALLBACK.roles,
+    tagline: { ...DEFAULT_SITE_FALLBACK.tagline, ...(s.tagline || {}) },
+    bismillahQuote: { ...DEFAULT_SITE_FALLBACK.bismillahQuote, ...(s.bismillahQuote || {}) },
+    about: {
+      ...DEFAULT_SITE_FALLBACK.about,
+      ...(s.about || {}),
+      paragraphs: Array.isArray(s.about?.paragraphs) ? s.about.paragraphs : [],
+    },
+    skills: Array.isArray(s.skills) ? s.skills : [],
+    timeline: Array.isArray(s.timeline) ? s.timeline : [],
+    salam: { ...DEFAULT_SITE_FALLBACK.salam, ...(s.salam || {}) },
+    sections: { ...DEFAULT_SITE_FALLBACK.sections, ...(s.sections || {}) },
+    footerNote: { ...DEFAULT_SITE_FALLBACK.footerNote, ...(s.footerNote || {}) },
+  };
+}
+
+export function normalizeProjects(raw: unknown): ProjectItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((item) => {
+    const p = (item || {}) as Partial<ProjectItem>;
+    return {
+      id: p.id || `proj-${Math.random().toString(36).slice(2)}`,
+      title: p.title || 'Untitled Project',
+      category: p.category || 'general',
+      featured: Boolean(p.featured),
+      tags: Array.isArray(p.tags) ? p.tags : [],
+      image: p.image || '',
+      link: p.link || '',
+      repoLink: p.repoLink || '',
+      year: p.year || '',
+      desc: { en: p.desc?.en || p.desc?.bn || '', bn: p.desc?.bn || p.desc?.en || '' },
+      details: p.details ? { en: p.details.en || '', bn: p.details.bn || '' } : undefined,
+    };
+  });
+}
+
+export function normalizeWritings(raw: unknown): WritingItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((item) => {
+    const w = (item || {}) as Partial<WritingItem>;
+    return {
+      id: w.id || `writing-${Math.random().toString(36).slice(2)}`,
+      title: { en: w.title?.en || w.title?.bn || 'Untitled', bn: w.title?.bn || w.title?.en || 'শিরোনামহীন' },
+      category: w.category || 'story',
+      folder: w.folder || '',
+      primaryLang: w.primaryLang || 'bn',
+      status: w.status || 'published',
+      featured: Boolean(w.featured),
+      coverImage: w.coverImage || '',
+      publishedAt: w.publishedAt || '',
+      tags: Array.isArray(w.tags) ? w.tags : [],
+      excerpt: { en: w.excerpt?.en || w.excerpt?.bn || '', bn: w.excerpt?.bn || w.excerpt?.en || '' },
+      content: { en: w.content?.en || w.content?.bn || '', bn: w.content?.bn || w.content?.en || '' },
+    };
+  });
+}
+
+export function normalizeStore(raw: unknown): StoreProduct[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((item) => {
+    const s = (item || {}) as Partial<StoreProduct>;
+    return {
+      id: s.id || `item-${Math.random().toString(36).slice(2)}`,
+      title: { en: s.title?.en || s.title?.bn || 'Product', bn: s.title?.bn || s.title?.en || 'পণ্য' },
+      category: s.category || 'Digital',
+      featured: Boolean(s.featured),
+      status: s.status || 'available',
+      priceBDT: typeof s.priceBDT === 'number' ? s.priceBDT : 0,
+      originalPriceBDT: s.originalPriceBDT,
+      priceUSD: s.priceUSD,
+      image: s.image || '',
+      summary: { en: s.summary?.en || s.summary?.bn || '', bn: s.summary?.bn || s.summary?.en || '' },
+      description: {
+        en: s.description?.en || s.description?.bn || '',
+        bn: s.description?.bn || s.description?.en || '',
+      },
+      highlights: s.highlights || { en: [], bn: [] },
+      channels: {
+        whatsapp: s.channels?.whatsapp ?? true,
+        whatsappMessage: s.channels?.whatsappMessage || '',
+        directLink: Boolean(s.channels?.directLink),
+        directUrl: s.channels?.directUrl || '',
+        directLabel: s.channels?.directLabel || { en: 'Buy Direct', bn: 'সরাসরি কিনুন' },
+        emailInquiry: s.channels?.emailInquiry ?? true,
+      },
+    };
+  });
+}
+
+export function normalizeExtraPages(raw: unknown): ExtraPagesData {
+  const ep = (raw || {}) as Partial<ExtraPagesData>;
+  return {
+    folders: Array.isArray(ep.folders) ? ep.folders : [],
+    pages: Array.isArray(ep.pages) ? ep.pages : [],
+  };
+}
+
+function isLocalDevHost(): boolean {
+  const h = window.location.hostname;
+  return h === 'localhost' || h === '127.0.0.1' || h.endsWith('.run.app');
+}
+
+async function resolveLatestCommitSha(): Promise<string> {
+  const cached = getCachedLiveCommitSha();
+  if (cached) return cached;
+
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), 2200);
+  try {
+    const res = await fetch(
+      `https://api.github.com/repos/${DEFAULT_PUBLIC_REPO}/commits/${DEFAULT_PUBLIC_BRANCH}`,
+      {
+        headers: { Accept: 'application/vnd.github.sha' },
+        cache: 'no-store',
+        signal: ctrl.signal,
+      }
+    );
+    if (!res.ok) return '';
+    const sha = (await res.text()).trim();
+    if (/^[0-9a-f]{40}$/i.test(sha)) {
+      setCachedLiveCommitSha(sha);
+      return sha;
+    }
+    return '';
+  } catch {
+    return '';
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
 
 async function fetchJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { cache: 'no-cache' });
@@ -16,21 +211,43 @@ async function fetchJson<T>(url: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+async function fetchLiveOrStatic<T>(relJsonPath: string, liveSha: string): Promise<T> {
+  if (liveSha && !isLocalDevHost()) {
+    try {
+      const rawUrl = `https://raw.githubusercontent.com/${DEFAULT_PUBLIC_REPO}/${liveSha}/public/${relJsonPath}`;
+      return await fetchJson<T>(rawUrl);
+    } catch {
+      // fall through cleanly to static dist asset
+    }
+  }
+  return fetchJson<T>(assetUrl(relJsonPath));
+}
+
 export async function loadExtraPagesOnly(): Promise<ExtraPagesData> {
-  return fetchJson<ExtraPagesData>(assetUrl('data/pages.json')).catch(() => ({
+  const liveSha = isLocalDevHost() ? '' : await resolveLatestCommitSha();
+  const raw = await fetchLiveOrStatic<unknown>('data/pages.json', liveSha).catch(() => ({
     folders: [],
     pages: [],
   }));
+  return normalizeExtraPages(raw);
 }
 
 export async function loadPortfolioBundle(): Promise<PortfolioBundle> {
-  const [site, projects, writings, store, extraPages] = await Promise.all([
-    fetchJson<SiteConfig>(assetUrl('data/site.json')),
-    fetchJson<ProjectItem[]>(assetUrl('data/projects.json')),
-    fetchJson<WritingItem[]>(assetUrl('data/writings.json')),
-    fetchJson<StoreProduct[]>(assetUrl('data/store.json')),
-    loadExtraPagesOnly(),
+  const liveSha = isLocalDevHost() ? '' : await resolveLatestCommitSha();
+
+  const [rawSite, rawProjects, rawWritings, rawStore, rawPages] = await Promise.all([
+    fetchLiveOrStatic<unknown>('data/site.json', liveSha),
+    fetchLiveOrStatic<unknown>('data/projects.json', liveSha),
+    fetchLiveOrStatic<unknown>('data/writings.json', liveSha),
+    fetchLiveOrStatic<unknown>('data/store.json', liveSha),
+    fetchLiveOrStatic<unknown>('data/pages.json', liveSha).catch(() => ({ folders: [], pages: [] })),
   ]);
 
-  return { site, projects, writings, store, extraPages };
+  return {
+    site: normalizeSiteConfig(rawSite as Partial<SiteConfig>),
+    projects: normalizeProjects(rawProjects),
+    writings: normalizeWritings(rawWritings),
+    store: normalizeStore(rawStore),
+    extraPages: normalizeExtraPages(rawPages),
+  };
 }

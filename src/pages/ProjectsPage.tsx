@@ -113,7 +113,9 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
                   <h2 className="mt-2 text-lg font-semibold text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
                     {project.title}
                   </h2>
-                  <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">{project.desc[lang]}</p>
+                  <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">
+                    {project.desc[lang] || project.desc.bn || project.desc.en}
+                  </p>
                   <p className="mt-4 text-xs text-[#A9B7D6]/85">{project.tags.join(' · ')}</p>
                 </div>
               </article>
@@ -166,9 +168,13 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
               </div>
 
               <h3 className="font-display mt-2 text-3xl font-bold text-[#F4F6FB]">{selected.title}</h3>
-              <p className="mt-4 text-base leading-relaxed text-[#D8E1F5]">{selected.desc[lang]}</p>
-              {selected.details?.[lang] && (
-                <p className="mt-3 text-sm leading-relaxed text-[#A9B7D6]">{selected.details[lang]}</p>
+              <p className="mt-4 text-base leading-relaxed text-[#D8E1F5]">
+                {selected.desc[lang] || selected.desc.bn || selected.desc.en}
+              </p>
+              {(selected.details?.[lang] || selected.details?.bn || selected.details?.en) && (
+                <p className="mt-3 text-sm leading-relaxed text-[#A9B7D6]">
+                  {selected.details?.[lang] || selected.details?.bn || selected.details?.en}
+                </p>
               )}
 
               <div className="mt-6 flex flex-wrap gap-3 border-t border-white/10 pt-5">

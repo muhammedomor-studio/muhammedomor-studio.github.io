@@ -181,8 +181,8 @@ export const StorePage: React.FC<StorePageProps> = ({
               <div className="aspect-[4/3] w-full">
                 <ResilientImage
                   src={selectedProduct.image}
-                  alt={selectedProduct.title[lang]}
-                  fallbackTitle={selectedProduct.title[lang]}
+                  alt={selectedProduct.title[lang] || selectedProduct.title.bn || selectedProduct.title.en}
+                  fallbackTitle={selectedProduct.title[lang] || selectedProduct.title.bn || selectedProduct.title.en}
                   className="h-full w-full object-cover"
                 />
               </div>
@@ -198,7 +198,7 @@ export const StorePage: React.FC<StorePageProps> = ({
               </div>
 
               <h1 className="font-display mt-2 text-3xl font-bold text-[#F4F6FB] sm:text-4xl">
-                {selectedProduct.title[lang]}
+                {selectedProduct.title[lang] || selectedProduct.title.bn || selectedProduct.title.en}
               </h1>
 
               <div className="mt-4 flex flex-wrap items-baseline gap-3 tabular-nums">
@@ -217,7 +217,12 @@ export const StorePage: React.FC<StorePageProps> = ({
               </div>
 
               <p className="mt-5 text-base leading-relaxed text-[#D8E1F5]">
-                {selectedProduct.description[lang] || selectedProduct.summary[lang]}
+                {selectedProduct.description[lang] ||
+                  selectedProduct.description.bn ||
+                  selectedProduct.description.en ||
+                  selectedProduct.summary[lang] ||
+                  selectedProduct.summary.bn ||
+                  selectedProduct.summary.en}
               </p>
 
               {highlightsList.length > 0 && (
@@ -390,8 +395,8 @@ export const StorePage: React.FC<StorePageProps> = ({
                 >
                   <ResilientImage
                     src={product.image}
-                    alt={product.title[lang]}
-                    fallbackTitle={product.title[lang]}
+                    alt={product.title[lang] || product.title.bn || product.title.en}
+                    fallbackTitle={product.title[lang] || product.title.bn || product.title.en}
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                 </div>
@@ -413,9 +418,11 @@ export const StorePage: React.FC<StorePageProps> = ({
                     onClick={() => onNavigate(`/store/${product.id}`)}
                     className="mt-2 cursor-pointer text-base font-semibold text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors"
                   >
-                    {product.title[lang]}
+                    {product.title[lang] || product.title.bn || product.title.en}
                   </h2>
-                  <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">{product.summary[lang]}</p>
+                  <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">
+                    {product.summary[lang] || product.summary.bn || product.summary.en}
+                  </p>
 
                   <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/10 pt-4">
                     <div className="flex items-baseline gap-2 tabular-nums">

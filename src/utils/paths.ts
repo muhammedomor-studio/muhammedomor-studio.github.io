@@ -1,12 +1,53 @@
 export const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+export const LIVE_COMMIT_SHA_KEY = 'omorLiveCommitSha';
+export const DEFAULT_PUBLIC_REPO = 'muhammedomor-studio/portfolio';
+export const DEFAULT_PUBLIC_BRANCH = 'main';
 
 export function assetUrl(relPath: string): string {
   if (!relPath) return '';
-  if (relPath.startsWith('http') || relPath.startsWith('data:')) {
+  if (relPath.startsWith('http') || relPath.startsWith('data:') || relPath.startsWith('blob:')) {
     return relPath;
   }
   const clean = relPath.replace(/^\/+/, '');
   return `${BASE_PATH}/${clean}`;
+}
+
+export function rawGithubAssetUrl(relPath: string, commitSha?: string): string {
+  if (!relPath) return '';
+  if (relPath.startsWith('http') || relPath.startsWith('data:') || relPath.startsWith('blob:')) {
+    return relPath;
+  }
+  let repo = DEFAULT_PUBLIC_REPO;
+  let branch = DEFAULT_PUBLIC_BRANCH;
+  try {
+    const raw = localStorage.getItem('omorAdminRepoSettings');
+    if (raw) {
+      const parsed = JSON.parse(raw) as { repo?: string; branch?: string };
+      if (parsed.repo) repo = parsed.repo;
+      if (parsed.branch) branch = parsed.branch;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  const clean = relPath.replace(/^\/+/, '');
+  const ref = commitSha || getCachedLiveCommitSha() || branch;
+  return `https://raw.githubusercontent.com/${repo}/${ref}/public/${clean}`;
+}
+
+export function getCachedLiveCommitSha(): string {
+  try {
+    return sessionStorage.getItem(LIVE_COMMIT_SHA_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setCachedLiveCommitSha(sha: string): void {
+  try {
+    if (sha) sessionStorage.setItem(LIVE_COMMIT_SHA_KEY, sha);
+  } catch {
+    // ignore storage restriction
+  }
 }
 
 export function appHref(routePath: string): string {

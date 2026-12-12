@@ -29,6 +29,7 @@ export const AdminImageField: React.FC<AdminImageFieldProps> = ({
 
   const [uploadName, setUploadName] = useState(suggestedBaseName);
   const [renameValue, setRenameValue] = useState(existingBase);
+  const [localPreview, setLocalPreview] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [doneMsg, setDoneMsg] = useState('');
 
@@ -40,16 +41,24 @@ export const AdminImageField: React.FC<AdminImageFieldProps> = ({
     );
   }, [currentPath, suggestedBaseName]);
 
+  useEffect(() => {
+    return () => {
+      if (localPreview) URL.revokeObjectURL(localPreview);
+    };
+  }, [localPreview]);
+
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const previewUrl = URL.createObjectURL(file);
+    setLocalPreview(previewUrl);
     setBusy(true);
     setDoneMsg('');
     try {
       const targetName = uploadName.trim() || file.name.replace(/\.[^.]+$/, '');
       const uploadedPath = await uploadImageToGitHub(cfg, file, targetName);
       onChangePath(uploadedPath);
-      setDoneMsg(lang === 'bn' ? 'আপলোড সম্পন্ন' : 'Uploaded');
+      setDoneMsg(lang === 'bn' ? 'আপলোড ও কমিট সম্পন্ন' : 'Uploaded & Committed');
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -65,13 +74,15 @@ export const AdminImageField: React.FC<AdminImageFieldProps> = ({
     try {
       const nextPath = await renameAssetInGitHub(cfg, currentPath, renameValue.trim());
       onChangePath(nextPath);
-      setDoneMsg(lang === 'bn' ? 'নাম পরিবর্তন হয়েছে' : 'Renamed');
+      setDoneMsg(lang === 'bn' ? 'নাম পরিবর্তন ও কমিট সম্পন্ন' : 'Renamed & Committed');
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
   };
+
+  const previewSrc = localPreview || currentPath;
 
   return (
     <div className="rounded-xl border border-white/10 bg-[#040C24] p-4">
@@ -92,7 +103,7 @@ export const AdminImageField: React.FC<AdminImageFieldProps> = ({
         <div className="sm:col-span-4">
           <div className="aspect-[16/10] w-full overflow-hidden rounded-lg border border-white/10 bg-[#071A4A]">
             <ResilientImage
-              src={currentPath}
+              src={previewSrc}
               alt={label}
               fallbackTitle={uploadName || 'IMG'}
               className="h-full w-full object-cover"
@@ -123,7 +134,7 @@ export const AdminImageField: React.FC<AdminImageFieldProps> = ({
               />
               <label className="inline-flex items-center gap-1.5 rounded-lg bg-[#F5B614] px-3.5 py-1.5 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer whitespace-nowrap">
                 <Upload className="h-3.5 w-3.5" />
-                <span>{busy ? '...' : lang === 'bn' ? 'আপলোড' : 'Upload'}</span>
+                <span>{busy ? '...' : lang === 'bn' ? 'ছবি আপলোড' : 'Upload'}</span>
                 <input
                   type="file"
                   accept="image/*"

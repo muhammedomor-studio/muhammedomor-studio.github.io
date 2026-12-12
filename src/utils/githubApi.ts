@@ -6,7 +6,14 @@ import {
   StoreProduct,
   WritingItem,
 } from '../types/portfolio';
-import { assetUrl } from './paths';
+import { assetUrl, setCachedLiveCommitSha } from './paths';
+import {
+  normalizeExtraPages,
+  normalizeProjects,
+  normalizeSiteConfig,
+  normalizeStore,
+  normalizeWritings,
+} from './dataLoader';
 
 export const ADMIN_TOKEN_KEY = 'omorAdminTokenSession';
 export const ADMIN_REPO_SETTINGS_KEY = 'omorAdminRepoSettings';
@@ -134,6 +141,7 @@ export async function githubFetch<T = GitHubResponse>(
 ): Promise<T> {
   const res = await fetch(`https://api.github.com${path}`, {
     ...opts,
+    cache: 'no-store',
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
@@ -198,11 +206,11 @@ export async function loadBundleFromGitHub(
 
   return {
     bundle: {
-      site: siteRes.data,
-      projects: projectsRes.data,
-      writings: writingsRes.data,
-      store: storeRes.data,
-      extraPages: pagesRes.data,
+      site: normalizeSiteConfig(siteRes.data),
+      projects: normalizeProjects(projectsRes.data),
+      writings: normalizeWritings(writingsRes.data),
+      store: normalizeStore(storeRes.data),
+      extraPages: normalizeExtraPages(pagesRes.data),
     },
     shas: {
       site: siteRes.sha,
@@ -239,6 +247,106 @@ export async function saveJsonFileToGitHub(
     }
   );
   return res.content.sha;
+}
+
+export async function commitBundleAtomically(
+  cfg: AdminSessionConfig,
+  bundle: PortfolioBundle,
+  commitMessage = 'Publish portfolio updates from Admin Studio'
+): Promise<string> {
+  const filesToCommit: Array<{ path: string; payload: unknown }> = [
+    { path: 'public/data/site.json', payload: bundle.site },
+    { path: 'public/data/projects.json', payload: bundle.projects },
+    { path: 'public/data/writings.json', payload: bundle.writings },
+    { path: 'public/data/store.json', payload: bundle.store },
+    { path: 'public/data/pages.json', payload: bundle.extraPages },
+  ];
+
+  const attemptCommit = async (): Promise<string> => {
+    const refData = await githubFetch<{ object: { sha: string } }>(
+      cfg.token,
+      `/repos/${cfg.repo}/git/ref/heads/${encodeURIComponent(cfg.branch)}`
+    );
+    const parentCommitSha = refData.object.sha;
+
+    const commitData = await githubFetch<{ tree: { sha: string } }>(
+      cfg.token,
+      `/repos/${cfg.repo}/git/commits/${parentCommitSha}`
+    );
+    const baseTreeSha = commitData.tree.sha;
+
+    const blobs = await Promise.all(
+      filesToCommit.map(async (file) => {
+        const blob = await githubFetch<{ sha: string }>(
+          cfg.token,
+          `/repos/${cfg.repo}/git/blobs`,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              content: b64EncodeUtf8(JSON.stringify(file.payload, null, 2) + '\n'),
+              encoding: 'base64',
+            }),
+          }
+        );
+        return {
+          path: file.path,
+          mode: '100644',
+          type: 'blob',
+          sha: blob.sha,
+        };
+      })
+    );
+
+    const newTree = await githubFetch<{ sha: string }>(
+      cfg.token,
+      `/repos/${cfg.repo}/git/trees`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          base_tree: baseTreeSha,
+          tree: blobs,
+        }),
+      }
+    );
+
+    const newCommit = await githubFetch<{ sha: string }>(
+      cfg.token,
+      `/repos/${cfg.repo}/git/commits`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          message: commitMessage,
+          tree: newTree.sha,
+          parents: [parentCommitSha],
+        }),
+      }
+    );
+
+    await githubFetch(
+      cfg.token,
+      `/repos/${cfg.repo}/git/refs/heads/${encodeURIComponent(cfg.branch)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          sha: newCommit.sha,
+          force: false,
+        }),
+      }
+    );
+
+    setCachedLiveCommitSha(newCommit.sha);
+    return newCommit.sha;
+  };
+
+  try {
+    return await attemptCommit();
+  } catch (err) {
+    // Retry once if another concurrent commit moved HEAD
+    if (err instanceof Error && (err.message.includes('422') || err.message.includes('409'))) {
+      return await attemptCommit();
+    }
+    throw err;
+  }
 }
 
 export function sanitizeSlug(raw: string): string {
@@ -290,15 +398,23 @@ export async function uploadImageToGitHub(
 
   const existing = await getExistingFileMeta(cfg, repoPath);
 
-  await githubFetch(cfg.token, `/repos/${cfg.repo}/contents/${repoPath}`, {
-    method: 'PUT',
-    body: JSON.stringify({
-      message: `Upload ${repoPath}`,
-      content: dataUrl.split(',')[1],
-      branch: cfg.branch,
-      ...(existing ? { sha: existing.sha } : {}),
-    }),
-  });
+  const uploadRes = await githubFetch<{ commit?: { sha?: string } }>(
+    cfg.token,
+    `/repos/${cfg.repo}/contents/${repoPath}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({
+        message: `Upload ${repoPath}`,
+        content: dataUrl.split(',')[1],
+        branch: cfg.branch,
+        ...(existing ? { sha: existing.sha } : {}),
+      }),
+    }
+  );
+
+  if (uploadRes.commit?.sha) {
+    setCachedLiveCommitSha(uploadRes.commit.sha);
+  }
 
   return `assets/${fileName}`;
 }
@@ -339,14 +455,22 @@ export async function renameAssetInGitHub(
   });
 
   // Delete old path
-  await githubFetch(cfg.token, `/repos/${cfg.repo}/contents/${oldRepoPath}`, {
-    method: 'DELETE',
-    body: JSON.stringify({
-      message: `Remove old asset ${normalizedOld}`,
-      sha: oldMeta.sha,
-      branch: cfg.branch,
-    }),
-  });
+  const delRes = await githubFetch<{ commit?: { sha?: string } }>(
+    cfg.token,
+    `/repos/${cfg.repo}/contents/${oldRepoPath}`,
+    {
+      method: 'DELETE',
+      body: JSON.stringify({
+        message: `Remove old asset ${normalizedOld}`,
+        sha: oldMeta.sha,
+        branch: cfg.branch,
+      }),
+    }
+  );
+
+  if (delRes.commit?.sha) {
+    setCachedLiveCommitSha(delRes.commit.sha);
+  }
 
   return newAssetPath;
 }

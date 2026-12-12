@@ -43,13 +43,13 @@ import {
 import {
   AdminSessionConfig,
   clearAdminSession,
+  commitBundleAtomically,
   getGateQuestion,
   getRepoSettings,
   getStoredAdminSession,
   loadBundleFromGitHub,
   RepoShas,
   sanitizeSlug,
-  saveJsonFileToGitHub,
   saveRepoSettings,
   storeAdminSession,
   verifyGateAnswer,
@@ -85,7 +85,10 @@ const ADMIN_COPY = {
     loadedGh: 'Loaded from GitHub',
     backup: 'Backup JSON',
     reload: 'Reload',
-    saveBtn: 'Save to GitHub',
+    saveBtn: 'Publish to Live',
+    saving: 'Publishing...',
+    publishInline: 'Save & Go Live',
+    viewLiveSite: 'Open Live Site',
     logout: 'Sign Out',
     tabs: {
       overview: 'Overview',
@@ -125,7 +128,10 @@ const ADMIN_COPY = {
     loadedGh: 'GitHub থেকে লোড হয়েছে',
     backup: 'ব্যাকআপ JSON',
     reload: 'রিলোড',
-    saveBtn: 'GitHub-এ সেভ করুন',
+    saveBtn: 'কমিট ও লাইভ করুন',
+    saving: 'লাইভ হচ্ছে...',
+    publishInline: 'সেভ ও লাইভ করুন',
+    viewLiveSite: 'লাইভ সাইট দেখুন',
     logout: 'লগআউট',
     tabs: {
       overview: 'ওভারভিউ',
@@ -180,7 +186,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
   // Content Data
   const [draft, setDraft] = useState<PortfolioBundle>(() => structuredClone(initialBundle));
-  const [shas, setShas] = useState<RepoShas>({});
+  const [, setShas] = useState<RepoShas>({});
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [statusText, setStatusText] = useState('');
@@ -212,7 +218,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   }, [dirty]);
 
   const mutateDraft = (updater: (prev: PortfolioBundle) => PortfolioBundle) => {
-    setDraft((prev) => updater(structuredClone(prev)));
+    setDraft((prev) => {
+      const next = updater(structuredClone(prev));
+      try {
+        localStorage.setItem('omorAdminDraftBackup', JSON.stringify(next));
+      } catch {
+        // ignore storage quota
+      }
+      return next;
+    });
     setDirty(true);
     setStatusText(txt.unsaved);
   };
@@ -340,6 +354,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       const loaded = await loadBundleFromGitHub(sessionCfg);
       setDraft(loaded.bundle);
       setShas(loaded.shas);
+      try {
+        localStorage.removeItem('omorAdminDraftBackup');
+      } catch {
+        // ignore
+      }
       setDirty(false);
       setStatusText(txt.loadedGh);
     } catch (err) {
@@ -352,62 +371,29 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
-  const handleSaveAll = async () => {
+  const handleSaveAll = async (customMessage?: string) => {
     setBannerMsg(null);
     setBusy(true);
     try {
-      const nextSiteSha = await saveJsonFileToGitHub(
+      const commitSha = await commitBundleAtomically(
         sessionCfg,
-        'public/data/site.json',
-        draft.site,
-        shas.site,
-        'Update site configuration'
+        draft,
+        customMessage || 'Publish portfolio updates from Admin Studio'
       );
-      const nextProjSha = await saveJsonFileToGitHub(
-        sessionCfg,
-        'public/data/projects.json',
-        draft.projects,
-        shas.projects,
-        'Update portfolio projects'
-      );
-      const nextWritSha = await saveJsonFileToGitHub(
-        sessionCfg,
-        'public/data/writings.json',
-        draft.writings,
-        shas.writings,
-        'Update writings archive'
-      );
-      const nextStoreSha = await saveJsonFileToGitHub(
-        sessionCfg,
-        'public/data/store.json',
-        draft.store,
-        shas.store,
-        'Update store catalog'
-      );
-      const nextPagesSha = await saveJsonFileToGitHub(
-        sessionCfg,
-        'public/data/pages.json',
-        draft.extraPages,
-        shas.extraPages,
-        'Update extra pages'
-      );
-
-      setShas({
-        site: nextSiteSha,
-        projects: nextProjSha,
-        writings: nextWritSha,
-        store: nextStoreSha,
-        extraPages: nextPagesSha,
-      });
       onBundleUpdated(draft);
+      try {
+        localStorage.removeItem('omorAdminDraftBackup');
+      } catch {
+        // ignore
+      }
       setDirty(false);
-      setStatusText(txt.savedGh);
+      setStatusText(`${txt.savedGh} (${commitSha.slice(0, 7)})`);
       setBannerMsg({
         type: 'ok',
         text:
           lang === 'bn'
-            ? 'সব তথ্য ও এক্সট্রা পেজ সফলভাবে GitHub-এ সেভ হয়েছে।'
-            : 'All content and extra pages saved successfully to GitHub.',
+            ? `সব পরিবর্তন ১টি কমিটে (${commitSha.slice(0, 7)}) সফলভাবে লাইভ হয়েছে!`
+            : `All changes committed (${commitSha.slice(0, 7)}) and published live!`,
       });
     } catch (err) {
       setBannerMsg({
@@ -711,13 +697,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             </button>
             <button
               type="button"
-              onClick={handleSaveAll}
+              onClick={() => handleSaveAll()}
               disabled={busy}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#F5B614] px-4 py-2 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer whitespace-nowrap"
             >
               <Save className="h-3.5 w-3.5" />
-              <span>{txt.saveBtn}</span>
+              <span>{busy ? txt.saving : txt.saveBtn}</span>
             </button>
+            <a
+              href={appHref('/')}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 px-3 py-2 text-xs font-medium text-[#FFE08A] hover:border-[#F5B614] whitespace-nowrap"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>{txt.viewLiveSite}</span>
+            </a>
             <button
               type="button"
               onClick={handleLogout}
@@ -731,13 +726,24 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
         {bannerMsg && (
           <div
-            className={`mt-4 rounded-xl border px-4 py-3 text-sm ${
+            className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-sm ${
               bannerMsg.type === 'ok'
                 ? 'border-emerald-500/40 bg-emerald-950/60 text-emerald-200'
                 : 'border-red-500/40 bg-red-950/60 text-red-200'
             }`}
           >
-            {bannerMsg.text}
+            <span>{bannerMsg.text}</span>
+            {bannerMsg.type === 'ok' && (
+              <a
+                href={appHref('/')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-semibold underline"
+              >
+                <span>{txt.viewLiveSite}</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
           </div>
         )}
 
@@ -888,18 +894,29 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
             {editingProject && editingProjectIdx >= 0 && (
               <div className="rounded-2xl border border-[#F5B614]/50 bg-[#071A4A] p-6">
-                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                   <strong className="text-base text-[#FFE08A]">
                     {editingProject.title || 'Project Editor'}
                   </strong>
-                  <button
-                    type="button"
-                    onClick={() => setEditingProjectId(null)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/20 px-3 py-1 text-xs text-[#F4F6FB] cursor-pointer"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    <span>{txt.closeEditor}</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleSaveAll(`Update project: ${editingProject.title}`)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614] px-3 py-1 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      <span>{busy ? txt.saving : txt.publishInline}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingProjectId(null)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/20 px-3 py-1 text-xs text-[#F4F6FB] cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span>{txt.closeEditor}</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1175,7 +1192,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
             {editingWriting && editingWritingIdx >= 0 && (
               <div className="rounded-2xl border border-[#F5B614]/50 bg-[#071A4A] p-6">
-                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                   <div>
                     <strong className="text-base text-[#FFE08A]">
                       {editingWriting.title[lang] || editingWriting.title.bn || editingWriting.title.en}
@@ -1184,14 +1201,27 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       ~{estimateReadingTime(editingWriting.content[lang] || '')} min read
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setEditingWritingId(null)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/20 px-3 py-1 text-xs text-[#F4F6FB] cursor-pointer"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    <span>{txt.closeEditor}</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        handleSaveAll(`Update writing: ${editingWriting.title.en || editingWriting.id}`)
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614] px-3 py-1 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      <span>{busy ? txt.saving : txt.publishInline}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingWritingId(null)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/20 px-3 py-1 text-xs text-[#F4F6FB] cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span>{txt.closeEditor}</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
@@ -1507,18 +1537,31 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
             {editingProduct && editingProductIdx >= 0 && (
               <div className="rounded-2xl border border-[#F5B614]/50 bg-[#071A4A] p-6">
-                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                   <strong className="text-base text-[#FFE08A]">
-                    {editingProduct.title[lang]} · ৳{editingProduct.priceBDT}
+                    {editingProduct.title[lang] || editingProduct.title.bn || editingProduct.title.en} · ৳{editingProduct.priceBDT}
                   </strong>
-                  <button
-                    type="button"
-                    onClick={() => setEditingProductId(null)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/20 px-3 py-1 text-xs text-[#F4F6FB] cursor-pointer"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    <span>{txt.closeEditor}</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        handleSaveAll(`Update store product: ${editingProduct.title.en || editingProduct.id}`)
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614] px-3 py-1 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      <span>{busy ? txt.saving : txt.publishInline}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingProductId(null)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/20 px-3 py-1 text-xs text-[#F4F6FB] cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span>{txt.closeEditor}</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1925,14 +1968,27 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       URL: {appHref(`/p/${editingExtraPage.slug}`)}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setEditingExtraPageId(null)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/20 px-3 py-1 text-xs text-[#F4F6FB] cursor-pointer"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    <span>{txt.closeEditor}</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        handleSaveAll(`Update extra page: ${editingExtraPage.slug}`)
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614] px-3 py-1 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      <span>{busy ? txt.saving : txt.publishInline}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingExtraPageId(null)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/20 px-3 py-1 text-xs text-[#F4F6FB] cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span>{txt.closeEditor}</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -2689,6 +2745,41 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={labelCls}>Footer Copyright (English)</label>
+                  <input
+                    className={inputCls}
+                    value={draft.site.footerNote?.en || ''}
+                    onChange={(e) =>
+                      mutateDraft((p) => {
+                        p.site.footerNote = {
+                          en: e.target.value,
+                          bn: p.site.footerNote?.bn || '',
+                        };
+                        return p;
+                      })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>ফুটার কপিরাইট লেখা (বাংলা)</label>
+                  <input
+                    className={inputCls}
+                    value={draft.site.footerNote?.bn || ''}
+                    onChange={(e) =>
+                      mutateDraft((p) => {
+                        p.site.footerNote = {
+                          en: p.site.footerNote?.en || '',
+                          bn: e.target.value,
+                        };
+                        return p;
+                      })
+                    }
+                  />
+                </div>
+              </div>
+
               <AdminImageField
                 cfg={sessionCfg}
                 lang={lang}
@@ -2722,6 +2813,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
         )}
       </div>
+
+      {dirty && (
+        <div className="fixed bottom-5 right-5 z-40 flex items-center gap-3 rounded-2xl border border-[#F5B614]/60 bg-[#071A4A]/95 px-4 py-3 shadow-2xl backdrop-blur-md">
+          <span className="text-xs font-medium text-[#FFE08A]">{txt.unsaved}</span>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handleSaveAll()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#F5B614] px-4 py-2 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>{busy ? txt.saving : txt.saveBtn}</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 };

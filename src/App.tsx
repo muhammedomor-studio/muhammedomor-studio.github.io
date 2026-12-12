@@ -15,6 +15,40 @@ import { loadExtraPagesOnly, loadPortfolioBundle } from './utils/dataLoader';
 import { UI_TEXT } from './utils/i18n';
 import { appHref, stripBasePath } from './utils/paths';
 
+class AppErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-[#040C24] px-4 text-center text-[#F4F6FB]">
+          <div className="max-w-md rounded-2xl border border-[#F5B614]/40 bg-[#071A4A] p-8">
+            <p className="font-display text-2xl font-bold text-[#FFE08A]">Something went wrong</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-5 rounded-lg bg-[#F5B614] px-5 py-2.5 text-sm font-semibold text-[#040C24] cursor-pointer"
+            >
+              Reload Page
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const SALAM_SESSION_KEY = 'omorSalamShown';
 const LANG_PREF_KEY = 'omorLangPref';
 
@@ -311,4 +345,10 @@ export const App: React.FC = () => {
   );
 };
 
-export default App;
+export const WrappedApp: React.FC = () => (
+  <AppErrorBoundary>
+    <App />
+  </AppErrorBoundary>
+);
+
+export default WrappedApp;
