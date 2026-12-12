@@ -53,10 +53,10 @@
     "category": "Android App",
     "featured": true,
     "status": "available",
-    "priceBDT": 490,
-    "originalPriceBDT": 750,
+    "priceBDT": 250,
+    "originalPriceBDT": 250,
     "priceUSD": 7,
-    "image": "assets/store-app.jpg",
+    "image": "assets/store-deepfocus-pro-lifetime-license.png",
     "summary": {
       "en": "Unlock advanced focus schedules, prayer-time quiet mode, and custom distraction rules.",
       "bn": "উন্নত ফোকাস শিডিউল, নামাজের সময় নীরব মোড এবং কাস্টম ডিস্ট্র্যাকশন ব্লকার আনলক করুন।"
@@ -81,7 +81,7 @@
       "whatsapp": true,
       "whatsappMessage": "Assalamu Alaikum, I want to purchase DeepFocus Pro Lifetime License.",
       "directLink": true,
-      "directUrl": "https://github.com/muhammedomor-studio",
+      "directUrl": "https://www.supportkori.com/muhammedomor/extras/deepfocus-app-ts3g",
       "directLabel": {
         "en": "Download & Info",
         "bn": "ডাউনলোড ও তথ্য"
