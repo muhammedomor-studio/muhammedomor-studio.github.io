@@ -56,6 +56,7 @@ import {
   verifyRepoWriteAccess,
 } from '../utils/githubApi';
 import { estimateReadingTime } from '../utils/i18n';
+import { appHref } from '../utils/paths';
 
 type AdminTab = 'overview' | 'projects' | 'writings' | 'store' | 'pages' | 'about' | 'settings';
 
@@ -1881,7 +1882,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                   <div>
                     <strong className="text-base text-[#FFE08A]">{editingExtraPage.title}</strong>
-                    <p className="text-xs text-[#A9B7D6]">URL: /p/{editingExtraPage.slug}</p>
+                    <p className="text-xs text-[#A9B7D6]">
+                      URL: {appHref(`/p/${editingExtraPage.slug}`)}
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -2101,7 +2104,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       ) : (
                         folderPages.map((pg) => {
                           const pIdx = draft.extraPages.pages.findIndex((item) => item.id === pg.id);
-                          const liveUrl = `${window.location.origin}/p/${pg.slug}`;
+                          const pageRouteHref = appHref(`/p/${pg.slug}`);
+                          const liveUrl = `${window.location.origin}${pageRouteHref}`;
                           return (
                             <div
                               key={pg.id}
@@ -2110,7 +2114,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               <div>
                                 <p className="text-sm font-semibold text-[#F4F6FB]">{pg.title}</p>
                                 <p className="text-xs text-[#A9B7D6]">
-                                  /p/{pg.slug} · {pg.status}
+                                  {pageRouteHref} · {pg.status}
                                 </p>
                               </div>
 
@@ -2133,7 +2137,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                 </button>
 
                                 <a
-                                  href={`/p/${pg.slug}`}
+                                  href={pageRouteHref}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs text-[#FFE08A] hover:border-[#F5B614]"

@@ -12,13 +12,16 @@ import { WritingsPage } from './pages/WritingsPage';
 import { Lang, PortfolioBundle } from './types/portfolio';
 import { loadPortfolioBundle } from './utils/dataLoader';
 import { UI_TEXT } from './utils/i18n';
+import { appHref, stripBasePath } from './utils/paths';
 
 const SALAM_SESSION_KEY = 'omorSalamShown';
 const LANG_PREF_KEY = 'omorLangPref';
 
 function parseRoute(): RoutePath {
   const hashClean = window.location.hash.replace(/^#/, '');
-  const rawPath = hashClean.startsWith('/') ? hashClean : window.location.pathname;
+  const rawPath = hashClean.startsWith('/')
+    ? hashClean
+    : stripBasePath(window.location.pathname);
   const cleanPath = rawPath.replace(/\/+$/, '') || '/';
   const parts = cleanPath.split('/').filter(Boolean);
 
@@ -99,11 +102,12 @@ export const App: React.FC = () => {
   const handleNavigate = useCallback((targetPath: string) => {
     const clean = targetPath.startsWith('#') ? targetPath.slice(1) : targetPath;
     const normalized = clean.startsWith('/') ? clean : `/${clean}`;
-    if (window.location.pathname === normalized && !window.location.hash) {
+    const targetHref = appHref(normalized);
+    if (window.location.pathname === targetHref && !window.location.hash) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    window.history.pushState(null, '', normalized);
+    window.history.pushState(null, '', targetHref);
     setRoute(parseRoute());
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);

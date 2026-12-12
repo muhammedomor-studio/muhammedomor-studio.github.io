@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight, BookOpen, ShoppingBag, Sparkles } from 'lucide-react';
 import { Lang, PortfolioBundle } from '../types/portfolio';
 import { estimateReadingTime, formatBDT, UI_TEXT } from '../utils/i18n';
+import { assetUrl } from '../utils/paths';
 import {
   AnimatedCounter,
   EditorialMarquee,
@@ -40,11 +41,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const featuredStore = visibleProducts.filter((item) => item.featured).slice(0, 3);
   const displayStore = featuredStore.length ? featuredStore : visibleProducts.slice(0, 3);
 
-  const bgPath = site.heroBackground
-    ? site.heroBackground.startsWith('/') || site.heroBackground.startsWith('http')
-      ? site.heroBackground
-      : `/${site.heroBackground}`
-    : '/assets/background.png';
+  const bgPath = assetUrl(site.heroBackground || 'assets/background.png');
 
   return (
     <div>

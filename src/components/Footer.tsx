@@ -1,6 +1,7 @@
 import React from 'react';
 import { Lang, SiteConfig } from '../types/portfolio';
 import { UI_TEXT } from '../utils/i18n';
+import { appHref } from '../utils/paths';
 import { IslamicDivider } from './MotionPrimitives';
 
 interface FooterProps {
@@ -30,7 +31,7 @@ export const Footer: React.FC<FooterProps> = ({ site, lang, onNavigate }) => {
           <div className="flex flex-wrap items-center justify-center gap-6 text-xs">
             {site.sections.projectsEnabled && (
               <a
-                href="/projects"
+                href={appHref('/projects')}
                 onClick={(e) => {
                   e.preventDefault();
                   onNavigate('/projects');
@@ -42,7 +43,7 @@ export const Footer: React.FC<FooterProps> = ({ site, lang, onNavigate }) => {
             )}
             {site.sections.writingsEnabled && (
               <a
-                href="/writings"
+                href={appHref('/writings')}
                 onClick={(e) => {
                   e.preventDefault();
                   onNavigate('/writings');
@@ -54,7 +55,7 @@ export const Footer: React.FC<FooterProps> = ({ site, lang, onNavigate }) => {
             )}
             {site.sections.storeEnabled && (
               <a
-                href="/store"
+                href={appHref('/store')}
                 onClick={(e) => {
                   e.preventDefault();
                   onNavigate('/store');
@@ -66,7 +67,7 @@ export const Footer: React.FC<FooterProps> = ({ site, lang, onNavigate }) => {
             )}
             {site.sections.aboutEnabled && (
               <a
-                href="/about"
+                href={appHref('/about')}
                 onClick={(e) => {
                   e.preventDefault();
                   onNavigate('/about');
@@ -78,7 +79,7 @@ export const Footer: React.FC<FooterProps> = ({ site, lang, onNavigate }) => {
             )}
             {site.sections.contactEnabled && (
               <a
-                href="/contact"
+                href={appHref('/contact')}
                 onClick={(e) => {
                   e.preventDefault();
                   onNavigate('/contact');

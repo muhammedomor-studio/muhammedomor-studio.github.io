@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { Lang, SiteConfig } from '../types/portfolio';
 import { UI_TEXT } from '../utils/i18n';
+import { appHref } from '../utils/paths';
 
 export type RoutePath =
   | { view: 'home' }
@@ -50,7 +51,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
         {/* Zone 1: Single-element Brand wordmark */}
         <a
-          href="/"
+          href={appHref('/')}
           onClick={(e) => {
             e.preventDefault();
             handleNav('/');
@@ -67,7 +68,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             return (
               <a
                 key={item.key}
-                href={item.path}
+                href={appHref(item.path)}
                 onClick={(e) => {
                   e.preventDefault();
                   handleNav(item.path);
@@ -114,7 +115,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="border-t border-white/10 bg-[#050F2B] px-4 py-4 md:hidden animate-page-enter">
           <nav className="flex flex-col gap-1" aria-label="Mobile Navigation">
             <a
-              href="/"
+              href={appHref('/')}
               onClick={(e) => {
                 e.preventDefault();
                 handleNav('/');
@@ -128,7 +129,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {navItems.map((item) => (
               <a
                 key={item.key}
-                href={item.path}
+                href={appHref(item.path)}
                 onClick={(e) => {
                   e.preventDefault();
                   handleNav(item.path);

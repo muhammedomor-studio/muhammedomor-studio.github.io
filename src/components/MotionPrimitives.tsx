@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimationLevel, BilingualText, Lang, SalamSettings } from '../types/portfolio';
 import { UI_TEXT } from '../utils/i18n';
+import { assetUrl } from '../utils/paths';
 
 interface SalamSplashProps {
   salam: SalamSettings;
@@ -13,6 +14,8 @@ export const SalamSplash: React.FC<SalamSplashProps> = ({ salam, lang, onComplet
   const [typedLength, setTypedLength] = useState(0);
   const [progress, setProgress] = useState(0);
   const subtitle = lang === 'bn' ? salam.bengaliText : salam.englishText;
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   useEffect(() => {
     setTypedLength(0);
@@ -44,7 +47,7 @@ export const SalamSplash: React.FC<SalamSplashProps> = ({ salam, lang, onComplet
     }, totalMs);
 
     const doneTimer = window.setTimeout(() => {
-      onComplete();
+      onCompleteRef.current();
     }, totalMs + 750);
 
     return () => {
@@ -53,19 +56,21 @@ export const SalamSplash: React.FC<SalamSplashProps> = ({ salam, lang, onComplet
       window.clearTimeout(curtainTimer);
       window.clearTimeout(doneTimer);
     };
-  }, [salam.durationMs, subtitle, onComplete]);
+  }, [salam.durationMs, subtitle]);
 
   const handleEnter = () => {
     if (phase === 'curtain') return;
     setPhase('curtain');
-    window.setTimeout(onComplete, 700);
+    window.setTimeout(() => onCompleteRef.current(), 700);
   };
 
   const isCurtain = phase === 'curtain';
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden"
+      className={`fixed inset-0 z-50 flex items-center justify-center overflow-hidden ${
+        isCurtain ? 'pointer-events-none' : ''
+      }`}
       role="dialog"
       aria-label="Islamic Greeting"
     >
@@ -452,8 +457,7 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
     );
   }
 
-  const normalizedSrc =
-    src.startsWith('http') || src.startsWith('/') || src.startsWith('data:') ? src : `/${src}`;
+  const normalizedSrc = assetUrl(src);
 
   return (
     <img

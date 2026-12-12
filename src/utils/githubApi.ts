@@ -6,6 +6,7 @@ import {
   StoreProduct,
   WritingItem,
 } from '../types/portfolio';
+import { assetUrl } from './paths';
 
 export const ADMIN_TOKEN_KEY = 'omorAdminTokenSession';
 export const ADMIN_REPO_SETTINGS_KEY = 'omorAdminRepoSettings';
@@ -188,11 +189,11 @@ export async function loadBundleFromGitHub(
   cfg: AdminSessionConfig
 ): Promise<{ bundle: PortfolioBundle; shas: RepoShas }> {
   const [siteRes, projectsRes, writingsRes, storeRes, pagesRes] = await Promise.all([
-    readRepoJsonOrFallback<SiteConfig>(cfg, 'public/data/site.json', '/data/site.json'),
-    readRepoJsonOrFallback<ProjectItem[]>(cfg, 'public/data/projects.json', '/data/projects.json'),
-    readRepoJsonOrFallback<WritingItem[]>(cfg, 'public/data/writings.json', '/data/writings.json'),
-    readRepoJsonOrFallback<StoreProduct[]>(cfg, 'public/data/store.json', '/data/store.json'),
-    readRepoJsonOrFallback<ExtraPagesData>(cfg, 'public/data/pages.json', '/data/pages.json'),
+    readRepoJsonOrFallback<SiteConfig>(cfg, 'public/data/site.json', assetUrl('data/site.json')),
+    readRepoJsonOrFallback<ProjectItem[]>(cfg, 'public/data/projects.json', assetUrl('data/projects.json')),
+    readRepoJsonOrFallback<WritingItem[]>(cfg, 'public/data/writings.json', assetUrl('data/writings.json')),
+    readRepoJsonOrFallback<StoreProduct[]>(cfg, 'public/data/store.json', assetUrl('data/store.json')),
+    readRepoJsonOrFallback<ExtraPagesData>(cfg, 'public/data/pages.json', assetUrl('data/pages.json')),
   ]);
 
   return {
