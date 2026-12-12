@@ -34,9 +34,19 @@ export function rawGithubAssetUrl(relPath: string, commitSha?: string): string {
   return `https://raw.githubusercontent.com/${repo}/${ref}/public/${clean}`;
 }
 
-export function getCachedLiveCommitSha(): string {
+export function getCachedLiveCommitSha(maxAgeMs?: number): string {
   try {
-    return sessionStorage.getItem(LIVE_COMMIT_SHA_KEY) || '';
+    const raw = sessionStorage.getItem(LIVE_COMMIT_SHA_KEY) || '';
+    if (!raw) return '';
+    if (raw.startsWith('{')) {
+      const parsed = JSON.parse(raw) as { sha?: string; ts?: number };
+      if (!parsed.sha) return '';
+      if (maxAgeMs && parsed.ts && Date.now() - parsed.ts > maxAgeMs) {
+        return '';
+      }
+      return parsed.sha;
+    }
+    return maxAgeMs ? '' : raw;
   } catch {
     return '';
   }
@@ -44,7 +54,9 @@ export function getCachedLiveCommitSha(): string {
 
 export function setCachedLiveCommitSha(sha: string): void {
   try {
-    if (sha) sessionStorage.setItem(LIVE_COMMIT_SHA_KEY, sha);
+    if (sha) {
+      sessionStorage.setItem(LIVE_COMMIT_SHA_KEY, JSON.stringify({ sha, ts: Date.now() }));
+    }
   } catch {
     // ignore storage restriction
   }

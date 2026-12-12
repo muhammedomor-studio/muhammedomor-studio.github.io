@@ -9,6 +9,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write
 
 concurrency:
   group: "pages"
@@ -18,6 +19,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Switch Pages to GitHub Actions & cancel legacy branch deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X PUT "repos/${{ github.repository }}/pages" -f build_type="workflow" >/dev/null 2>&1 || true
+          LEGACY_IDS=$(gh api "repos/${{ github.repository }}/actions/runs?per_page=15" --jq '.workflow_runs[] | select((.event=="dynamic" or .name=="pages build and deployment") and .status!="completed") | .id' 2>/dev/null || true)
+          for id in $LEGACY_IDS; do
+            gh api -X POST "repos/${{ github.repository }}/actions/runs/${id}/cancel" >/dev/null 2>&1 || true
+          done
       - name: Checkout
         uses: actions/checkout@v4
       - name: Setup Node
@@ -51,6 +61,15 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     steps:
+      - name: Cancel any competing legacy Pages build before final deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X PUT "repos/${{ github.repository }}/pages" -f build_type="workflow" >/dev/null 2>&1 || true
+          LEGACY_IDS=$(gh api "repos/${{ github.repository }}/actions/runs?per_page=15" --jq '.workflow_runs[] | select((.event=="dynamic" or .name=="pages build and deployment") and .status!="completed") | .id' 2>/dev/null || true)
+          for id in $LEGACY_IDS; do
+            gh api -X POST "repos/${{ github.repository }}/actions/runs/${id}/cancel" >/dev/null 2>&1 || true
+          done
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

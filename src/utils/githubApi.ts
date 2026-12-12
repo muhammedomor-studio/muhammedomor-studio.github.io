@@ -159,7 +159,64 @@ export async function githubFetch<T = GitHubResponse>(
     }
     throw new Error(`GitHub ${res.status}${detail ? `: ${detail}` : ''}`);
   }
-  return res.json() as Promise<T>;
+  const text = await res.text();
+  return (text ? JSON.parse(text) : {}) as T;
+}
+
+export type PagesBuildType = 'workflow' | 'legacy' | 'unknown';
+
+export async function ensurePagesWorkflowMode(cfg: AdminSessionConfig): Promise<{
+  ok: boolean;
+  buildType: PagesBuildType;
+  switched: boolean;
+}> {
+  let detected: PagesBuildType = 'unknown';
+  try {
+    const info = await githubFetch<{ build_type?: string }>(cfg.token, `/repos/${cfg.repo}/pages`);
+    if (info.build_type === 'workflow') {
+      return { ok: true, buildType: 'workflow', switched: false };
+    }
+    if (info.build_type === 'legacy') {
+      detected = 'legacy';
+    }
+    await githubFetch(cfg.token, `/repos/${cfg.repo}/pages`, {
+      method: 'PUT',
+      body: JSON.stringify({ build_type: 'workflow' }),
+    });
+    return { ok: true, buildType: 'workflow', switched: true };
+  } catch {
+    return { ok: false, buildType: detected, switched: false };
+  }
+}
+
+export async function cancelLegacyPagesBuilds(cfg: AdminSessionConfig): Promise<number> {
+  try {
+    const runsRes = await githubFetch<{
+      workflow_runs?: Array<{ id: number; name?: string; event?: string; status?: string }>;
+    }>(cfg.token, `/repos/${cfg.repo}/actions/runs?per_page=10`);
+    const legacyRuns = (runsRes.workflow_runs || []).filter(
+      (r) =>
+        (r.event === 'dynamic' || r.name === 'pages build and deployment') &&
+        r.status !== 'completed'
+    );
+    await Promise.all(
+      legacyRuns.map((r) =>
+        githubFetch(cfg.token, `/repos/${cfg.repo}/actions/runs/${r.id}/cancel`, {
+          method: 'POST',
+        }).catch(() => undefined)
+      )
+    );
+    return legacyRuns.length;
+  } catch {
+    return 0;
+  }
+}
+
+function scheduleLegacyPagesCleanup(cfg: AdminSessionConfig): void {
+  void cancelLegacyPagesBuilds(cfg);
+  window.setTimeout(() => {
+    void cancelLegacyPagesBuilds(cfg);
+  }, 2500);
 }
 
 export async function verifyRepoWriteAccess(cfg: AdminSessionConfig): Promise<void> {
@@ -172,12 +229,14 @@ export async function verifyRepoWriteAccess(cfg: AdminSessionConfig): Promise<vo
 async function readRepoJsonOrFallback<T>(
   cfg: AdminSessionConfig,
   repoPath: string,
-  fallbackUrl: string
+  fallbackUrl: string,
+  refOverride?: string
 ): Promise<{ data: T; sha?: string }> {
+  const targetRef = refOverride || cfg.branch;
   try {
     const file = await githubFetch<{ sha: string; content: string }>(
       cfg.token,
-      `/repos/${cfg.repo}/contents/${repoPath}?ref=${encodeURIComponent(cfg.branch)}`
+      `/repos/${cfg.repo}/contents/${repoPath}?ref=${encodeURIComponent(targetRef)}`
     );
     return {
       data: JSON.parse(b64DecodeUtf8(file.content)) as T,
@@ -196,12 +255,27 @@ async function readRepoJsonOrFallback<T>(
 export async function loadBundleFromGitHub(
   cfg: AdminSessionConfig
 ): Promise<{ bundle: PortfolioBundle; shas: RepoShas }> {
+  let latestSha = '';
+  try {
+    const refData = await githubFetch<{ object?: { sha?: string } }>(
+      cfg.token,
+      `/repos/${cfg.repo}/git/ref/heads/${encodeURIComponent(cfg.branch)}?_t=${Date.now()}`
+    );
+    if (refData.object?.sha) {
+      latestSha = refData.object.sha;
+      setCachedLiveCommitSha(latestSha);
+    }
+  } catch {
+    // fall back to branch ref if ref lookup fails
+  }
+
+  const refToUse = latestSha || cfg.branch;
   const [siteRes, projectsRes, writingsRes, storeRes, pagesRes] = await Promise.all([
-    readRepoJsonOrFallback<SiteConfig>(cfg, 'public/data/site.json', assetUrl('data/site.json')),
-    readRepoJsonOrFallback<ProjectItem[]>(cfg, 'public/data/projects.json', assetUrl('data/projects.json')),
-    readRepoJsonOrFallback<WritingItem[]>(cfg, 'public/data/writings.json', assetUrl('data/writings.json')),
-    readRepoJsonOrFallback<StoreProduct[]>(cfg, 'public/data/store.json', assetUrl('data/store.json')),
-    readRepoJsonOrFallback<ExtraPagesData>(cfg, 'public/data/pages.json', assetUrl('data/pages.json')),
+    readRepoJsonOrFallback<SiteConfig>(cfg, 'public/data/site.json', assetUrl('data/site.json'), refToUse),
+    readRepoJsonOrFallback<ProjectItem[]>(cfg, 'public/data/projects.json', assetUrl('data/projects.json'), refToUse),
+    readRepoJsonOrFallback<WritingItem[]>(cfg, 'public/data/writings.json', assetUrl('data/writings.json'), refToUse),
+    readRepoJsonOrFallback<StoreProduct[]>(cfg, 'public/data/store.json', assetUrl('data/store.json'), refToUse),
+    readRepoJsonOrFallback<ExtraPagesData>(cfg, 'public/data/pages.json', assetUrl('data/pages.json'), refToUse),
   ]);
 
   return {
@@ -335,6 +409,7 @@ export async function commitBundleAtomically(
     );
 
     setCachedLiveCommitSha(newCommit.sha);
+    scheduleLegacyPagesCleanup(cfg);
     return newCommit.sha;
   };
 
@@ -415,6 +490,7 @@ export async function uploadImageToGitHub(
   if (uploadRes.commit?.sha) {
     setCachedLiveCommitSha(uploadRes.commit.sha);
   }
+  scheduleLegacyPagesCleanup(cfg);
 
   return `assets/${fileName}`;
 }
@@ -471,6 +547,7 @@ export async function renameAssetInGitHub(
   if (delRes.commit?.sha) {
     setCachedLiveCommitSha(delRes.commit.sha);
   }
+  scheduleLegacyPagesCleanup(cfg);
 
   return newAssetPath;
 }

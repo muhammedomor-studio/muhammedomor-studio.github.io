@@ -175,9 +175,10 @@ function isLocalDevHost(): boolean {
 }
 
 async function resolveLatestCommitSha(): Promise<string> {
-  const cached = getCachedLiveCommitSha();
-  if (cached) return cached;
+  const freshCached = getCachedLiveCommitSha(15_000);
+  if (freshCached) return freshCached;
 
+  const fallbackCached = getCachedLiveCommitSha();
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), 2200);
   try {
@@ -189,15 +190,15 @@ async function resolveLatestCommitSha(): Promise<string> {
         signal: ctrl.signal,
       }
     );
-    if (!res.ok) return '';
+    if (!res.ok) return fallbackCached;
     const sha = (await res.text()).trim();
     if (/^[0-9a-f]{40}$/i.test(sha)) {
       setCachedLiveCommitSha(sha);
       return sha;
     }
-    return '';
+    return fallbackCached;
   } catch {
-    return '';
+    return fallbackCached;
   } finally {
     window.clearTimeout(timer);
   }

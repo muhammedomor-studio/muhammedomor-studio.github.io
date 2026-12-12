@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   BookOpen,
@@ -44,10 +45,12 @@ import {
   AdminSessionConfig,
   clearAdminSession,
   commitBundleAtomically,
+  ensurePagesWorkflowMode,
   getGateQuestion,
   getRepoSettings,
   getStoredAdminSession,
   loadBundleFromGitHub,
+  PagesBuildType,
   RepoShas,
   sanitizeSlug,
   saveRepoSettings,
@@ -191,6 +194,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [busy, setBusy] = useState(false);
   const [statusText, setStatusText] = useState('');
   const [bannerMsg, setBannerMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [pagesMode, setPagesMode] = useState<PagesBuildType>('unknown');
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
 
   // Folder collapse & single-item focused editors
@@ -254,9 +258,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       setLoginBusy(true);
       try {
         await verifyRepoWriteAccess(saved);
-        const loaded = await loadBundleFromGitHub(saved);
+        const [loaded, pagesStatus] = await Promise.all([
+          loadBundleFromGitHub(saved),
+          ensurePagesWorkflowMode(saved),
+        ]);
         setDraft(loaded.bundle);
         setShas(loaded.shas);
+        setPagesMode(pagesStatus.buildType);
+        if (pagesStatus.switched) {
+          setBannerMsg({
+            type: 'ok',
+            text:
+              lang === 'bn'
+                ? 'GitHub Pages স্বয়ংক্রিয়ভাবে Actions মোডে সেট করা হয়েছে—এখন আপডেট করলে মূল সাইট আর হারাবে না!'
+                : 'GitHub Pages Source automatically switched to GitHub Actions so live updates never break the site!',
+          });
+        }
         setAuthenticated(true);
         setDirty(false);
         setStatusText(txt.loadedGh);
@@ -284,9 +301,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       await verifyRepoWriteAccess(nextCfg);
       storeAdminSession(nextCfg);
       setSessionCfg(nextCfg);
-      const loaded = await loadBundleFromGitHub(nextCfg);
+      const [loaded, pagesStatus] = await Promise.all([
+        loadBundleFromGitHub(nextCfg),
+        ensurePagesWorkflowMode(nextCfg),
+      ]);
       setDraft(loaded.bundle);
       setShas(loaded.shas);
+      setPagesMode(pagesStatus.buildType);
+      if (pagesStatus.switched) {
+        setBannerMsg({
+          type: 'ok',
+          text:
+            lang === 'bn'
+              ? 'GitHub Pages স্বয়ংক্রিয়ভাবে Actions মোডে সেট করা হয়েছে—এখন আপডেট করলে মূল সাইট আর হারাবে না!'
+              : 'GitHub Pages Source automatically switched to GitHub Actions so live updates never break the site!',
+        });
+      }
       setAuthenticated(true);
       setDirty(false);
       setStatusText(txt.loadedGh);
@@ -375,6 +405,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     setBannerMsg(null);
     setBusy(true);
     try {
+      if (pagesMode !== 'workflow') {
+        const pagesStatus = await ensurePagesWorkflowMode(sessionCfg);
+        setPagesMode(pagesStatus.buildType);
+      }
       const commitSha = await commitBundleAtomically(
         sessionCfg,
         draft,
@@ -723,6 +757,49 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             </button>
           </div>
         </div>
+
+        {pagesMode === 'legacy' && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/50 bg-amber-950/50 px-4 py-3 text-xs text-amber-100">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+              <p>
+                {lang === 'bn'
+                  ? 'আপনার GitHub রিপোতে Pages Source এখনো Branch মোডে আছে। একবার Settings → Pages → Source থেকে "GitHub Actions" সিলেক্ট করে দিলে আপডেটের পর মূল সাইট আর কখনো হারাবে না।'
+                  : 'Your repository Pages Source is currently set to Branch deploy. Switch Source to "GitHub Actions" once so updates never overwrite the built site.'}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={`https://github.com/${sessionCfg.repo}/settings/pages`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-3 py-1.5 font-semibold text-[#040C24] hover:bg-amber-300"
+              >
+                <span>{lang === 'bn' ? 'Pages সেটিংস খুলুন' : 'Open Pages Settings'}</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await ensurePagesWorkflowMode(sessionCfg);
+                  setPagesMode(res.buildType);
+                  if (res.buildType === 'workflow') {
+                    setBannerMsg({
+                      type: 'ok',
+                      text:
+                        lang === 'bn'
+                          ? 'GitHub Pages এখন GitHub Actions মোডে চালু হয়েছে!'
+                          : 'GitHub Pages is now running in GitHub Actions mode!',
+                    });
+                  }
+                }}
+                className="rounded-lg border border-amber-300/40 px-3 py-1.5 font-medium text-amber-100 hover:bg-amber-900/40 cursor-pointer"
+              >
+                {lang === 'bn' ? 'পুনরায় যাচাই করুন' : 'Re-check'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {bannerMsg && (
           <div
