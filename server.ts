@@ -2,30 +2,146 @@ import express from 'express';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import React from 'react';
+import { renderToString } from 'react-dom/server';
+import type { PortfolioBundle, SiteConfig } from './src/types/portfolio';
+import {
+  normalizeExtraPages,
+  normalizeProjects,
+  normalizeSiteConfig,
+  normalizeStore,
+  normalizeWritings,
+} from './src/utils/dataLoader';
+import { renderDocumentHtml } from './src/utils/htmlRender';
+import { buildPageMeta } from './src/utils/seo';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+async function loadDiskBundle(): Promise<PortfolioBundle> {
+  const dataDir = path.resolve(__dirname, 'public/data');
+  const readJson = async (file: string, fallback: unknown) => {
+    try {
+      const txt = await fs.readFile(path.join(dataDir, file), 'utf-8');
+      return JSON.parse(txt) as unknown;
+    } catch {
+      return fallback;
+    }
+  };
+  const [rawSite, rawProjects, rawWritings, rawStore, rawPages] = await Promise.all([
+    readJson('site.json', {}),
+    readJson('projects.json', []),
+    readJson('writings.json', []),
+    readJson('store.json', []),
+    readJson('pages.json', { folders: [], pages: [] }),
+  ]);
+  return {
+    site: normalizeSiteConfig(rawSite as Partial<SiteConfig>),
+    projects: normalizeProjects(rawProjects),
+    writings: normalizeWritings(rawWritings),
+    store: normalizeStore(rawStore),
+    extraPages: normalizeExtraPages(rawPages),
+  };
+}
+
+function getLegacyRedirectTarget(reqPath: string): string | null {
+  const clean = reqPath.replace(/\/+$/, '') || '/';
+  if (/^\/portfolio(\/|$)/i.test(clean)) {
+    return clean.replace(/^\/portfolio/i, '') || '/';
+  }
+  if (/^\/en(\/|$)/i.test(clean)) {
+    const rest = clean.slice(3) || '/';
+    return rest === '/' ? '/' : `${rest.replace(/\/+$/, '')}/`;
+  }
+  if (clean === '/bn/writings/writing-mxlely5e') {
+    return '/bn/writings/the-light-on-nurul-haques-veranda/';
+  }
+  if (clean === '/writings/writing-mxlely5e') {
+    return '/writings/the-light-on-nurul-haques-veranda/';
+  }
+  if (clean === '/projects') {
+    return '/apps/';
+  }
+  if (clean.startsWith('/projects/')) {
+    return `/apps/${clean.slice('/projects/'.length)}/`;
+  }
+  if (clean === '/bn/projects') {
+    return '/bn/apps/';
+  }
+  if (clean.startsWith('/bn/projects/')) {
+    return `/bn/apps/${clean.slice('/bn/projects/'.length)}/`;
+  }
+  return null;
+}
 
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
   const isProd = process.env.NODE_ENV === 'production';
 
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const redirectTarget = getLegacyRedirectTarget(req.path);
+    if (redirectTarget) {
+      const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+      return res.redirect(301, `${redirectTarget}${qs}`);
+    }
+    next();
+  });
+
   if (!isProd) {
     const { createServer } = await import('vite');
     const vite = await createServer({
       server: { middlewareMode: true },
-      appType: 'spa',
+      appType: 'custom',
     });
     app.use(vite.middlewares);
 
     app.use(async (req, res, next) => {
-      if (req.method !== 'GET') return next();
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
       try {
         const templatePath = path.resolve(__dirname, 'index.html');
         const rawHtml = await fs.readFile(templatePath, 'utf-8');
-        const html = await vite.transformIndexHtml(req.originalUrl, rawHtml);
-        res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
+        const transformed = await vite.transformIndexHtml(req.originalUrl, rawHtml);
+
+        const mod = (await vite.ssrLoadModule('/src/PortfolioShell.tsx')) as {
+          parseRouteFromLocation: typeof import('./src/PortfolioShell').parseRouteFromLocation;
+          PortfolioShell: typeof import('./src/PortfolioShell').PortfolioShell;
+        };
+
+        const parsed = mod.parseRouteFromLocation(req.path);
+        if (parsed.route.view === 'admin' || parsed.route.view === 'extra') {
+          if (req.method === 'HEAD') {
+            return res.status(200).set({ 'Content-Type': 'text/html' }).end();
+          }
+          return res.status(200).set({ 'Content-Type': 'text/html' }).end(transformed);
+        }
+
+        const bundle = await loadDiskBundle();
+        const origin = `${req.protocol}://${req.get('host') || 'localhost:3000'}`;
+        const meta = buildPageMeta(parsed.route, parsed.canonicalPath, parsed.lang, bundle, origin);
+        const bodyHtml = renderToString(
+          React.createElement(mod.PortfolioShell, {
+            bundle,
+            lang: parsed.lang,
+            route: parsed.route,
+            canonicalPath: parsed.canonicalPath,
+          })
+        );
+        const finalHtml = renderDocumentHtml({
+          templateHtml: transformed,
+          lang: parsed.lang,
+          siteName: bundle.site.name,
+          meta,
+          bodyHtml,
+          bundle,
+        });
+
+        const status = parsed.route.view === 'not-found' ? 404 : 200;
+        if (req.method === 'HEAD') {
+          return res.status(status).set({ 'Content-Type': 'text/html' }).end();
+        }
+        res.status(status).set({ 'Content-Type': 'text/html' }).end(finalHtml);
       } catch (err) {
         next(err);
       }
@@ -34,8 +150,11 @@ async function startServer() {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
     app.use((req, res, next) => {
-      if (req.method !== 'GET') return next();
-      res.sendFile(path.join(distDir, 'index.html'));
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+      if (req.method === 'HEAD') {
+        return res.status(404).set({ 'Content-Type': 'text/html' }).end();
+      }
+      res.status(404).sendFile(path.join(distDir, '404.html'));
     });
   }
 

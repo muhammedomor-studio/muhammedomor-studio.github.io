@@ -1,10 +1,19 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import './index.css';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+const rootEl = document.getElementById('root')!;
+const hasSsrPayload =
+  rootEl.hasChildNodes() && Boolean(document.getElementById('__PORTFOLIO_DATA__'));
+
+const tree = (
   <React.StrictMode>
     <App />
   </React.StrictMode>
 );
+
+if (hasSsrPayload) {
+  ReactDOM.hydrateRoot(rootEl, tree);
+} else {
+  ReactDOM.createRoot(rootEl).render(tree);
+}

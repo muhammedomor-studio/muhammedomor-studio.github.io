@@ -1,6 +1,8 @@
 [
   {
-    "id": "writing-mxlely5e",
+    "id": "the-light-on-nurul-haques-veranda",
+    "slug": "the-light-on-nurul-haques-veranda",
+    "legacyIds": ["writing-mxlely5e"],
     "title": {
       "en": "The Light on Nurul Haque's Veranda",
       "bn": "নুরুল হকের বারান্দার আলো"
@@ -12,10 +14,10 @@
     "featured": true,
     "coverImage": "assets/the-light-on-nurul-haque-s-veranda.png",
     "publishedAt": "2026-12-13",
-    "tags": [],
+    "tags": ["Storytelling", "Education", "Village Life"],
     "excerpt": {
-      "en": "",
-      "bn": ""
+      "en": "A quiet reflection on Nurul Haque, a lone village schoolteacher whose kerosene lamp and endless patience kept learning alive through floods and neglect.",
+      "bn": "নদীর ধারের এক মাটির স্কুলে একা শিক্ষক নুরুল হকের ধৈর্য, কুপির আলো আর শিক্ষার প্রতি অবিচল ভালোবাসার গল্প।"
     },
     "content": {
       "en": "\nI won't name the village. It sat on the bank of a river, where in monsoon the water rose to the courtyards, and in winter the fog came down so thick that you could not tell the morning fields apart. There, in a school with mud walls, the rain on the tin roof would drown out the lessons, and still the children came.\n\nNurul Haque was the school's only teacher, though the register carried three names. One had left for a job in town long ago. The other had stopped coming for months at a time. So Nurul Haque rang the morning bell himself. It was a piece of old railway iron, hung from a branch of a tree.\n\nOne day Rahim walked into the class. He was twelve, with a look in his eyes as though he were always calculating something. Nurul Haque asked him why he wanted to study. Rahim was quiet for a while, then said, my father says that if I can read, I'll be able to read the letters at the market across the river. Nurul Haque smiled. There was no lecture in that smile, only a little tenderness.\n\nAfter that, every evening Rahim sat alone on Nurul Haque's veranda. A kerosene lamp burned, and the teacher showed him the letters one at a time. Ka for kalam, the pen. Kha for khar, the reed. Rahim made mistakes, and the teacher did not scold him. He only said, again. Again, again, again. That one word seemed to become the greatest lesson the whole village ever had.\n\nA year later, the monsoon came with more water than ever before. Half the school's wall collapsed. The children grew frightened, and no one wanted to come anymore. So Nurul Haque raised a small room himself, out of bamboo and jute sacks. From the outside it was hard to call it a room, but step inside and you felt that something was happening there. Rahim was the first to arrive and sit down. Four more followed behind him.\n\nOnce, a man from town came, from an NGO. He said, there's nothing here, everyone leaves. Nurul Haque looked out the window toward the river and said, on the day no one comes, I'll know my work is done. That day has not yet come.\n\nRahim now studies at a college in the city. When he returns to the village, he goes straight to that bamboo room. The walls are concrete now, and the roof has tiles instead of tin. But step inside and you can still smell the kerosene lamp, and in one corner the old railway iron still hangs.\n\nPerhaps development does not always happen through great bridges and roads. Sometimes it happens through the patience of one person who keeps saying, again.",

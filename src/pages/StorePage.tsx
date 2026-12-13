@@ -15,8 +15,8 @@ import {
 } from 'lucide-react';
 import { Lang, SiteConfig, StoreProduct } from '../types/portfolio';
 import { formatBDT, UI_TEXT } from '../utils/i18n';
-import { fullShareUrl } from '../utils/paths';
-import { ResilientImage, ScrollReveal, StaggeredHeadline } from '../components/MotionPrimitives';
+import { fullShareUrl, localizedHref } from '../utils/paths';
+import { Breadcrumb, ResilientImage, ScrollReveal, StaggeredHeadline } from '../components/MotionPrimitives';
 
 interface BagEntry {
   product: StoreProduct;
@@ -28,7 +28,6 @@ interface StorePageProps {
   site: SiteConfig;
   lang: Lang;
   selectedId?: string;
-  onNavigate: (path: string) => void;
 }
 
 function getHighlights(highlights: StoreProduct['highlights'], lang: Lang): string[] {
@@ -41,9 +40,9 @@ export const StorePage: React.FC<StorePageProps> = ({
   site,
   lang,
   selectedId,
-  onNavigate,
 }) => {
   const t = UI_TEXT[lang].store;
+  const nav = UI_TEXT[lang].nav;
   const anim = site.animationLevel;
 
   const [category, setCategory] = useState('all');
@@ -53,7 +52,11 @@ export const StorePage: React.FC<StorePageProps> = ({
   const [bag, setBag] = useState<Record<string, number>>({});
   const [receiptCopied, setReceiptCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
-  const [orderRef] = useState(() => `ORD-${Date.now().toString(36).slice(-5).toUpperCase()}`);
+  const [orderRef, setOrderRef] = useState('ORD-STUDIO');
+
+  React.useEffect(() => {
+    setOrderRef(`ORD-${Date.now().toString(36).slice(-5).toUpperCase()}`);
+  }, []);
 
   const visibleProducts = useMemo(
     () => products.filter((p) => p.status !== 'hidden'),
@@ -149,21 +152,19 @@ export const StorePage: React.FC<StorePageProps> = ({
               : 'This product link could not be found or is currently unavailable.'}
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => onNavigate('/store')}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#F5B614] px-5 py-2.5 text-sm font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer"
+            <a
+              href={localizedHref('/store', lang)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#F5B614] px-5 py-2.5 text-sm font-semibold text-[#040C24] hover:bg-[#FFE08A]"
             >
               <ArrowLeft className="h-4 w-4" />
               <span>{t.backToStore}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('/')}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-white/20 px-5 py-2.5 text-sm font-medium text-[#F4F6FB] hover:border-[#F5B614] cursor-pointer"
+            </a>
+            <a
+              href={localizedHref('/', lang)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-white/20 px-5 py-2.5 text-sm font-medium text-[#F4F6FB] hover:border-[#F5B614]"
             >
-              <span>{lang === 'bn' ? 'হোম পেজ' : 'Home'}</span>
-            </button>
+              <span>{nav.home}</span>
+            </a>
           </div>
         </div>
       </div>
@@ -203,14 +204,21 @@ export const StorePage: React.FC<StorePageProps> = ({
 
     return (
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-        <button
-          type="button"
-          onClick={() => onNavigate('/store')}
-          className="mb-8 inline-flex items-center gap-2 text-sm font-medium text-[#FFE08A] hover:text-[#F5B614] cursor-pointer"
+        <Breadcrumb
+          items={[
+            { label: nav.home, href: localizedHref('/', lang) },
+            { label: nav.store, href: localizedHref('/store', lang) },
+            { label: selectedProduct.title[lang] || selectedProduct.title.bn || selectedProduct.title.en },
+          ]}
+        />
+
+        <a
+          href={localizedHref('/store', lang)}
+          className="mb-8 inline-flex items-center gap-2 text-sm font-medium text-[#FFE08A] hover:text-[#F5B614]"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>{t.backToStore}</span>
-        </button>
+        </a>
 
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
           <div className="lg:col-span-6">
@@ -220,6 +228,9 @@ export const StorePage: React.FC<StorePageProps> = ({
                   src={selectedProduct.image}
                   alt={selectedProduct.title[lang] || selectedProduct.title.bn || selectedProduct.title.en}
                   fallbackTitle={selectedProduct.title[lang] || selectedProduct.title.bn || selectedProduct.title.en}
+                  width={1200}
+                  height={900}
+                  loading="lazy"
                   className="h-full w-full object-cover"
                 />
               </div>
@@ -391,6 +402,12 @@ export const StorePage: React.FC<StorePageProps> = ({
   // Store Grid View
   return (
     <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+      <Breadcrumb
+        items={[
+          { label: nav.home, href: localizedHref('/', lang) },
+          { label: nav.store },
+        ]}
+      />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
           <h1 className="font-display text-4xl font-bold text-[#F4F6FB] sm:text-5xl">
@@ -453,17 +470,20 @@ export const StorePage: React.FC<StorePageProps> = ({
           {filtered.map((product, idx) => (
             <ScrollReveal key={product.id} delayMs={idx * 55} animationLevel={anim}>
               <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#071A4A]/80 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55">
-                <div
-                  onClick={() => onNavigate(`/store/${product.id}`)}
-                  className="aspect-[4/3] w-full cursor-pointer overflow-hidden bg-[#040C24]"
+                <a
+                  href={localizedHref(`/store/${product.id}`, lang)}
+                  className="aspect-[4/3] block w-full overflow-hidden bg-[#040C24]"
                 >
                   <ResilientImage
                     src={product.image}
                     alt={product.title[lang] || product.title.bn || product.title.en}
                     fallbackTitle={product.title[lang] || product.title.bn || product.title.en}
+                    width={1200}
+                    height={900}
+                    loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
-                </div>
+                </a>
 
                 <div className="flex flex-1 flex-col p-5">
                   <div className="flex items-center gap-2 text-xs text-[#A9B7D6]">
@@ -478,11 +498,10 @@ export const StorePage: React.FC<StorePageProps> = ({
                     </span>
                   </div>
 
-                  <h2
-                    onClick={() => onNavigate(`/store/${product.id}`)}
-                    className="mt-2 cursor-pointer text-base font-semibold text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors"
-                  >
-                    {product.title[lang] || product.title.bn || product.title.en}
+                  <h2 className="mt-2 text-base font-semibold text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
+                    <a href={localizedHref(`/store/${product.id}`, lang)}>
+                      {product.title[lang] || product.title.bn || product.title.en}
+                    </a>
                   </h2>
                   <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">
                     {product.summary[lang] || product.summary.bn || product.summary.en}
@@ -513,13 +532,12 @@ export const StorePage: React.FC<StorePageProps> = ({
                             + {t.bagTitle}
                           </button>
                         )}
-                      <button
-                        type="button"
-                        onClick={() => onNavigate(`/store/${product.id}`)}
-                        className="rounded-lg bg-[#F5B614] px-3.5 py-1.5 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer whitespace-nowrap"
+                      <a
+                        href={localizedHref(`/store/${product.id}`, lang)}
+                        className="rounded-lg bg-[#F5B614] px-3.5 py-1.5 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] whitespace-nowrap"
                       >
                         {lang === 'bn' ? 'বিস্তারিত' : 'Details'}
-                      </button>
+                      </a>
                     </div>
                   </div>
                 </div>

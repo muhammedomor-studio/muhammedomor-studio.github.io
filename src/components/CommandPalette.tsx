@@ -2,13 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, BookOpen, FolderKanban, Search, ShoppingBag, X } from 'lucide-react';
 import { Lang, PortfolioBundle } from '../types/portfolio';
 import { formatBDT, UI_TEXT } from '../utils/i18n';
+import { localizedHref } from '../utils/paths';
 
 interface CommandPaletteProps {
   open: boolean;
   bundle: PortfolioBundle;
   lang: Lang;
   onClose: () => void;
-  onNavigate: (path: string) => void;
 }
 
 interface SearchHit {
@@ -24,7 +24,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   bundle,
   lang,
   onClose,
-  onNavigate,
 }) => {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -43,7 +42,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             group: 'project',
             title: p.title,
             subtitle: `${p.category.toUpperCase()} · ${(p.desc[lang] || p.desc.bn || p.desc.en).slice(0, 65)}`,
-            path: `/projects/${p.id}`,
+            path: localizedHref(`/apps/${p.slug || p.id}`, lang),
           });
         }
       });
@@ -60,7 +59,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               group: 'writing',
               title: w.title[lang] || w.title.bn || w.title.en,
               subtitle: w.excerpt[lang].slice(0, 70),
-              path: `/writings/${w.id}`,
+              path: localizedHref(`/writings/${w.slug || w.id}`, lang),
             });
           }
         });
@@ -77,7 +76,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               group: 'store',
               title: item.title[lang],
               subtitle: `${formatBDT(item.priceBDT)} · ${item.category}`,
-              path: `/store/${item.id}`,
+              path: localizedHref(`/store/${item.id}`, lang),
             });
           }
         });
@@ -104,13 +103,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         setActiveIndex((prev) => (hits.length ? (prev - 1 + hits.length) % hits.length : 0));
       } else if (e.key === 'Enter' && hits[activeIndex]) {
         e.preventDefault();
-        onNavigate(hits[activeIndex].path);
         onClose();
+        window.location.href = hits[activeIndex].path;
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, hits, activeIndex, onClose, onNavigate]);
+  }, [open, hits, activeIndex, onClose]);
 
   if (!open) return null;
 
@@ -163,15 +162,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             <p className="py-10 text-center text-sm text-[#A9B7D6]">{t.noResults}</p>
           ) : (
             hits.map((hit, idx) => (
-              <button
+              <a
                 key={hit.id}
-                type="button"
-                onClick={() => {
-                  onNavigate(hit.path);
-                  onClose();
-                }}
+                href={hit.path}
+                onClick={onClose}
                 onMouseEnter={() => setActiveIndex(idx)}
-                className={`flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
+                className={`flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left transition-colors ${
                   idx === activeIndex ? 'bg-[#0B2158] text-[#F4F6FB]' : 'text-[#D8E1F5] hover:bg-white/5'
                 }`}
               >
@@ -190,7 +186,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 text-[#A9B7D6]" />
                 </div>
-              </button>
+              </a>
             ))
           )}
         </div>

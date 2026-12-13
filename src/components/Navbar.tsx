@@ -19,8 +19,7 @@ interface NavbarProps {
   site: SiteConfig;
   lang: Lang;
   currentRoute: RoutePath;
-  onNavigate: (path: string) => void;
-  onToggleLang: () => void;
+  canonicalPath: string;
   onOpenSearch: () => void;
 }
 
@@ -28,15 +27,19 @@ export const Navbar: React.FC<NavbarProps> = ({
   site,
   lang,
   currentRoute,
-  onNavigate,
-  onToggleLang,
+  canonicalPath,
   onOpenSearch,
 }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const t = UI_TEXT[lang];
+  const targetLang: Lang = lang === 'en' ? 'bn' : 'en';
+  const langSwitchHref = localizedHref(
+    currentRoute.view === 'not-found' ? '/' : canonicalPath || '/',
+    targetLang
+  );
 
   const rawNavItems: Array<{ key: RoutePath['view']; label: string; path: string; enabled: boolean }> = [
-    { key: 'projects', label: t.nav.projects, path: '/projects', enabled: site.sections.projectsEnabled },
+    { key: 'projects', label: t.nav.projects, path: '/apps', enabled: site.sections.projectsEnabled },
     { key: 'writings', label: t.nav.writings, path: '/writings', enabled: site.sections.writingsEnabled },
     { key: 'store', label: t.nav.store, path: '/store', enabled: site.sections.storeEnabled },
     { key: 'about', label: t.nav.about, path: '/about', enabled: site.sections.aboutEnabled },
@@ -44,21 +47,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   ];
   const navItems = rawNavItems.filter((item) => item.enabled);
 
-  const handleNav = (path: string) => {
-    setMobileOpen(false);
-    onNavigate(path);
-  };
-
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-[#040C24]/92 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
         {/* Zone 1: Single-element Brand wordmark */}
         <a
           href={localizedHref('/', lang)}
-          onClick={(e) => {
-            e.preventDefault();
-            handleNav('/');
-          }}
           className="font-display text-2xl font-bold tracking-tight text-[#F4F6FB] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#F5B614]"
         >
           {site.brandMark}
@@ -72,10 +66,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <a
                 key={item.key}
                 href={localizedHref(item.path, lang)}
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleNav(item.path);
-                }}
+                aria-current={active ? 'page' : undefined}
                 className={`relative py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                   active ? 'text-[#F5B614]' : 'text-[#A9B7D6] hover:text-[#F4F6FB]'
                 }`}
@@ -92,7 +83,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           })}
         </nav>
 
-        {/* Zone 3: Quick Search + Language toggle + mobile menu trigger */}
+        {/* Zone 3: Quick Search + Language link + mobile menu trigger */}
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
@@ -104,13 +95,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             <Search className="h-4 w-4" />
           </button>
 
-          <button
-            type="button"
-            onClick={onToggleLang}
-            className="rounded-lg border border-[#F5B614]/45 bg-[#071A4A] px-4 py-2 text-xs font-semibold text-[#FFE08A] transition-colors hover:bg-[#F5B614] hover:text-[#040C24] whitespace-nowrap shrink-0 cursor-pointer"
+          <a
+            href={langSwitchHref}
+            hrefLang={targetLang}
+            lang={targetLang}
+            className="rounded-lg border border-[#F5B614]/45 bg-[#071A4A] px-4 py-2 text-xs font-semibold text-[#FFE08A] transition-colors hover:bg-[#F5B614] hover:text-[#040C24] whitespace-nowrap shrink-0"
           >
             {t.switchLang}
-          </button>
+          </a>
 
           <button
             type="button"
@@ -129,10 +121,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <nav className="flex flex-col gap-1" aria-label="Mobile Navigation">
             <a
               href={localizedHref('/', lang)}
-              onClick={(e) => {
-                e.preventDefault();
-                handleNav('/');
-              }}
+              onClick={() => setMobileOpen(false)}
               className={`rounded-lg px-3 py-2.5 text-sm font-medium ${
                 currentRoute.view === 'home' ? 'bg-[#0B2158] text-[#F5B614]' : 'text-[#F4F6FB]'
               }`}
@@ -143,10 +132,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <a
                 key={item.key}
                 href={localizedHref(item.path, lang)}
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleNav(item.path);
-                }}
+                onClick={() => setMobileOpen(false)}
                 className={`rounded-lg px-3 py-2.5 text-sm font-medium ${
                   currentRoute.view === item.key ? 'bg-[#0B2158] text-[#F5B614]' : 'text-[#F4F6FB]'
                 }`}

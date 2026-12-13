@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, BookOpen, ShoppingBag, Sparkles } from 'lucide-react';
 import { Lang, PortfolioBundle } from '../types/portfolio';
 import { estimateReadingTime, formatBDT, UI_TEXT } from '../utils/i18n';
-import { assetUrl } from '../utils/paths';
+import { assetUrl, localizedHref } from '../utils/paths';
 import {
   AnimatedCounter,
   EditorialMarquee,
@@ -17,14 +17,12 @@ import {
 interface HomePageProps {
   bundle: PortfolioBundle;
   lang: Lang;
-  onNavigate: (path: string) => void;
   onReplaySalam: () => void;
 }
 
 export const HomePage: React.FC<HomePageProps> = ({
   bundle,
   lang,
-  onNavigate,
   onReplaySalam,
 }) => {
   const { site, projects, writings, store } = bundle;
@@ -119,36 +117,33 @@ export const HomePage: React.FC<HomePageProps> = ({
 
               <div className="mt-8 flex flex-wrap items-center gap-4">
                 {site.sections.projectsEnabled && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('/projects')}
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#F5B614] px-6 py-3 text-sm font-semibold text-[#040C24] transition-transform hover:-translate-y-0.5 hover:bg-[#FFE08A] whitespace-nowrap shrink-0 cursor-pointer"
+                  <a
+                    href={localizedHref('/apps', lang)}
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#F5B614] px-6 py-3 text-sm font-semibold text-[#040C24] transition-transform hover:-translate-y-0.5 hover:bg-[#FFE08A] whitespace-nowrap shrink-0"
                   >
                     <span>{t.hero.exploreWork}</span>
                     <ArrowRight className="h-4 w-4" />
-                  </button>
+                  </a>
                 )}
 
                 {site.sections.writingsEnabled && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('/writings')}
-                    className="inline-flex items-center gap-2 rounded-lg border border-white/25 bg-[#040C24]/55 px-6 py-3 text-sm font-semibold text-[#F4F6FB] transition-colors hover:border-[#F5B614] hover:text-[#F5B614] whitespace-nowrap shrink-0 cursor-pointer"
+                  <a
+                    href={localizedHref('/writings', lang)}
+                    className="inline-flex items-center gap-2 rounded-lg border border-white/25 bg-[#040C24]/55 px-6 py-3 text-sm font-semibold text-[#F4F6FB] transition-colors hover:border-[#F5B614] hover:text-[#F5B614] whitespace-nowrap shrink-0"
                   >
                     <BookOpen className="h-4 w-4" />
                     <span>{t.hero.readWritings}</span>
-                  </button>
+                  </a>
                 )}
 
                 {site.sections.storeEnabled && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('/store')}
-                    className="inline-flex items-center gap-2 rounded-lg border border-[#F5B614]/35 px-5 py-3 text-sm font-semibold text-[#FFE08A] transition-colors hover:bg-[#F5B614]/15 whitespace-nowrap shrink-0 cursor-pointer"
+                  <a
+                    href={localizedHref('/store', lang)}
+                    className="inline-flex items-center gap-2 rounded-lg border border-[#F5B614]/35 px-5 py-3 text-sm font-semibold text-[#FFE08A] transition-colors hover:bg-[#F5B614]/15 whitespace-nowrap shrink-0"
                   >
                     <ShoppingBag className="h-4 w-4" />
                     <span>{t.hero.visitStore}</span>
-                  </button>
+                  </a>
                 )}
               </div>
 
@@ -209,6 +204,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                       src={site.photo}
                       alt={site.name}
                       fallbackTitle={site.name}
+                      width={1254}
+                      height={1254}
+                      loading="lazy"
                       className="h-full w-full object-cover object-top transition-transform duration-700 hover:scale-105"
                     />
                   </div>
@@ -262,7 +260,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         }
       />
 
-      {/* FEATURED PROJECTS */}
+      {/* FEATURED APPS */}
       {site.sections.projectsEnabled && displayProjects.length > 0 && (
         <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -272,14 +270,13 @@ export const HomePage: React.FC<HomePageProps> = ({
               </h2>
               <p className="mt-1 text-sm text-[#A9B7D6]">{t.sections.featuredProjectsSub}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('/projects')}
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F5B614] hover:text-[#FFE08A] cursor-pointer whitespace-nowrap"
+            <a
+              href={localizedHref('/apps', lang)}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F5B614] hover:text-[#FFE08A] whitespace-nowrap"
             >
               <span>{t.sections.viewAll}</span>
               <ArrowRight className="h-4 w-4" />
-            </button>
+            </a>
           </div>
 
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
@@ -287,37 +284,44 @@ export const HomePage: React.FC<HomePageProps> = ({
               <ScrollReveal key={project.id} delayMs={idx * 85} animationLevel={anim}>
                 <SpotlightCard
                   animationLevel={anim}
-                  onClick={() => onNavigate(`/projects/${project.id}`)}
-                  className="group flex h-full cursor-pointer flex-col rounded-xl border border-white/10 bg-[#071A4A]/80 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55"
+                  className="group flex h-full flex-col rounded-xl border border-white/10 bg-[#071A4A]/80 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55"
                 >
-                  <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
-                    <ResilientImage
-                      src={project.image}
-                      alt={project.title}
-                      fallbackTitle={project.title}
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                  </div>
-                  <div className="flex flex-1 flex-col p-5">
-                    <div className="flex items-center gap-2 text-xs text-[#FFE08A]">
-                      <span>{project.category.toUpperCase()}</span>
-                      {project.year && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="tabular-nums text-[#A9B7D6]">{project.year}</span>
-                        </>
-                      )}
+                  <a
+                    href={localizedHref(`/apps/${project.slug || project.id}`, lang)}
+                    className="flex h-full flex-col"
+                  >
+                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
+                      <ResilientImage
+                        src={project.image}
+                        alt={project.title}
+                        fallbackTitle={project.title}
+                        width={1200}
+                        height={900}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
                     </div>
-                    <h3 className="mt-2 text-lg font-semibold text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
-                      {project.title}
-                    </h3>
-                    <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">
-                      {project.desc[lang] || project.desc.bn || project.desc.en}
-                    </p>
-                    <p className="mt-4 text-xs text-[#A9B7D6]/85">
-                      {project.tags.join(' · ')}
-                    </p>
-                  </div>
+                    <div className="flex flex-1 flex-col p-5">
+                      <div className="flex items-center gap-2 text-xs text-[#FFE08A]">
+                        <span>{project.category.toUpperCase()}</span>
+                        {project.year && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="tabular-nums text-[#A9B7D6]">{project.year}</span>
+                          </>
+                        )}
+                      </div>
+                      <h3 className="mt-2 text-lg font-semibold text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
+                        {project.title}
+                      </h3>
+                      <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">
+                        {project.desc[lang] || project.desc.bn || project.desc.en}
+                      </p>
+                      <p className="mt-4 text-xs text-[#A9B7D6]/85">
+                        {project.tags.join(' · ')}
+                      </p>
+                    </div>
+                  </a>
                 </SpotlightCard>
               </ScrollReveal>
             ))}
@@ -336,14 +340,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </h2>
                 <p className="mt-1 text-sm text-[#A9B7D6]">{t.sections.latestWritingsSub}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('/writings')}
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F5B614] hover:text-[#FFE08A] cursor-pointer whitespace-nowrap"
+              <a
+                href={localizedHref('/writings', lang)}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F5B614] hover:text-[#FFE08A] whitespace-nowrap"
               >
                 <span>{t.sections.viewAll}</span>
                 <ArrowRight className="h-4 w-4" />
-              </button>
+              </a>
             </div>
 
             <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
@@ -352,38 +355,43 @@ export const HomePage: React.FC<HomePageProps> = ({
                 const catLabel = t.writings[item.category];
                 return (
                   <ScrollReveal key={item.id} delayMs={idx * 85} animationLevel={anim}>
-                    <article
-                      onClick={() => onNavigate(`/writings/${item.id}`)}
-                      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-white/10 bg-[#071A4A]/70 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55"
-                    >
-                      <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
-                        <ResilientImage
-                          src={item.coverImage}
-                          alt={item.title[lang] || item.title.bn || item.title.en}
-                          fallbackTitle={item.title[lang] || item.title.bn || item.title.en}
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        />
-                      </div>
-                      <div className="flex flex-1 flex-col p-5">
-                        <div className="flex items-center gap-2 text-xs text-[#A9B7D6]">
-                          <span className="text-[#FFE08A]">{catLabel}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="tabular-nums">{item.publishedAt}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="tabular-nums">
-                            {readMin} {t.writings.minRead}
+                    <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#071A4A]/70 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55">
+                      <a
+                        href={localizedHref(`/writings/${item.slug || item.id}`, lang)}
+                        className="flex h-full flex-col"
+                      >
+                        <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
+                          <ResilientImage
+                            src={item.coverImage}
+                            alt={item.title[lang] || item.title.bn || item.title.en}
+                            fallbackTitle={item.title[lang] || item.title.bn || item.title.en}
+                            width={1200}
+                            height={900}
+                            loading="lazy"
+                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          />
+                        </div>
+                        <div className="flex flex-1 flex-col p-5">
+                          <div className="flex items-center gap-2 text-xs text-[#A9B7D6]">
+                            <span className="text-[#FFE08A]">{catLabel}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="tabular-nums">{item.publishedAt}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="tabular-nums">
+                              {readMin} {t.writings.minRead}
+                            </span>
+                          </div>
+                          <h3 className="font-display mt-2 text-2xl font-bold leading-snug text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
+                            {item.title[lang] || item.title.bn || item.title.en}
+                          </h3>
+                          <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">
+                            {item.excerpt[lang] || item.excerpt.bn || item.excerpt.en}
+                          </p>
+                          <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#F5B614]">
+                            {t.writings.readMore} <ArrowRight className="h-3.5 w-3.5" />
                           </span>
                         </div>
-                        <h3 className="font-display mt-2 text-2xl font-bold leading-snug text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
-                          {item.title[lang] || item.title.bn || item.title.en}
-                        </h3>
-                        <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">
-                          {item.excerpt[lang] || item.excerpt.bn || item.excerpt.en}
-                        </p>
-                        <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#F5B614]">
-                          {t.writings.readMore} <ArrowRight className="h-3.5 w-3.5" />
-                        </span>
-                      </div>
+                      </a>
                     </article>
                   </ScrollReveal>
                 );
@@ -405,60 +413,64 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </h2>
                 <p className="mt-1 text-sm text-[#A9B7D6]">{t.sections.featuredStoreSub}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('/store')}
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F5B614] hover:text-[#FFE08A] cursor-pointer whitespace-nowrap"
+              <a
+                href={localizedHref('/store', lang)}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F5B614] hover:text-[#FFE08A] whitespace-nowrap"
               >
                 <span>{t.sections.viewAll}</span>
                 <ArrowRight className="h-4 w-4" />
-              </button>
+              </a>
             </div>
 
             <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
               {displayStore.map((product, idx) => (
                 <ScrollReveal key={product.id} delayMs={idx * 85} animationLevel={anim}>
-                  <article
-                    onClick={() => onNavigate(`/store/${product.id}`)}
-                    className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-white/10 bg-[#071A4A]/75 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55"
-                  >
-                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
-                      <ResilientImage
-                        src={product.image}
-                        alt={product.title[lang] || product.title.bn || product.title.en}
-                        fallbackTitle={product.title[lang] || product.title.bn || product.title.en}
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                    </div>
-                    <div className="flex flex-1 flex-col p-5">
-                      <div className="flex items-center gap-2 text-xs text-[#A9B7D6]">
-                        <span className="text-[#FFE08A]">{product.category}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>
-                          {product.status === 'available'
-                            ? t.store.available
-                            : product.status === 'coming_soon'
-                              ? t.store.comingSoon
-                              : t.store.soldOut}
-                        </span>
+                  <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#071A4A]/75 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55">
+                    <a
+                      href={localizedHref(`/store/${product.id}`, lang)}
+                      className="flex h-full flex-col"
+                    >
+                      <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
+                        <ResilientImage
+                          src={product.image}
+                          alt={product.title[lang] || product.title.bn || product.title.en}
+                          fallbackTitle={product.title[lang] || product.title.bn || product.title.en}
+                          width={1200}
+                          height={900}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
                       </div>
-                      <h3 className="mt-2 text-base font-semibold text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
-                        {product.title[lang] || product.title.bn || product.title.en}
-                      </h3>
-                      <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">
-                        {product.summary[lang] || product.summary.bn || product.summary.en}
-                      </p>
-                      <div className="mt-4 flex items-baseline gap-2.5 tabular-nums">
-                        <span className="text-lg font-bold text-[#F5B614]">
-                          {formatBDT(product.priceBDT)}
-                        </span>
-                        {product.originalPriceBDT && product.originalPriceBDT > product.priceBDT && (
-                          <span className="text-xs text-[#A9B7D6] line-through">
-                            {formatBDT(product.originalPriceBDT)}
+                      <div className="flex flex-1 flex-col p-5">
+                        <div className="flex items-center gap-2 text-xs text-[#A9B7D6]">
+                          <span className="text-[#FFE08A]">{product.category}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            {product.status === 'available'
+                              ? t.store.available
+                              : product.status === 'coming_soon'
+                                ? t.store.comingSoon
+                                : t.store.soldOut}
                           </span>
-                        )}
+                        </div>
+                        <h3 className="mt-2 text-base font-semibold text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
+                          {product.title[lang] || product.title.bn || product.title.en}
+                        </h3>
+                        <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">
+                          {product.summary[lang] || product.summary.bn || product.summary.en}
+                        </p>
+                        <div className="mt-4 flex items-baseline gap-2.5 tabular-nums">
+                          <span className="text-lg font-bold text-[#F5B614]">
+                            {formatBDT(product.priceBDT)}
+                          </span>
+                          {product.originalPriceBDT && product.originalPriceBDT > product.priceBDT && (
+                            <span className="text-xs text-[#A9B7D6] line-through">
+                              {formatBDT(product.originalPriceBDT)}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
+                    </a>
                   </article>
                 </ScrollReveal>
               ))}

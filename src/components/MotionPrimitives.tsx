@@ -311,6 +311,37 @@ export const KineticRoleRotator: React.FC<KineticRoleRotatorProps> = ({
   );
 };
 
+export interface BreadcrumbItem {
+  label: string;
+  href?: string;
+}
+
+export const Breadcrumb: React.FC<{ items: BreadcrumbItem[] }> = ({ items }) => (
+  <nav aria-label="Breadcrumb" className="mb-6 flex flex-wrap items-center gap-2 text-xs text-[#A9B7D6]">
+    {items.map((item, idx) => {
+      const isLast = idx === items.length - 1;
+      return (
+        <React.Fragment key={`${item.label}-${idx}`}>
+          {idx > 0 && (
+            <span aria-hidden="true" className="text-[#F5B614]/60">
+              ›
+            </span>
+          )}
+          {isLast || !item.href ? (
+            <span aria-current={isLast ? 'page' : undefined} className="font-medium text-[#FFE08A]">
+              {item.label}
+            </span>
+          ) : (
+            <a href={item.href} className="transition-colors hover:text-[#F5B614]">
+              {item.label}
+            </a>
+          )}
+        </React.Fragment>
+      );
+    })}
+  </nav>
+);
+
 interface ScrollRevealProps {
   children: React.ReactNode;
   delayMs?: number;
@@ -325,42 +356,15 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
   animationLevel,
 }) => {
   const ref = useRef<HTMLDivElement | null>(null);
-  const [shown, setShown] = useState(animationLevel === 'off');
-
-  useEffect(() => {
-    if (animationLevel === 'off') {
-      setShown(true);
-      return;
-    }
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === 'undefined') {
-      setShown(true);
-      return;
-    }
-    const obs = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setShown(true);
-            obs.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.08 }
-    );
-    obs.observe(el);
-    const fallback = window.setTimeout(() => setShown(true), 600);
-    return () => {
-      obs.disconnect();
-      window.clearTimeout(fallback);
-    };
-  }, [animationLevel]);
+  const [shown] = useState(true);
 
   return (
     <div
       ref={ref}
       className={`${className} transition-all ease-[cubic-bezier(0.22,1,0.36,1)] ${
-        shown ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-6 scale-[0.98]'
+        shown || animationLevel === 'off'
+          ? 'opacity-100 translate-y-0 scale-100'
+          : 'opacity-0 translate-y-6 scale-[0.98]'
       }`}
       style={{
         transitionDelay: `${delayMs}ms`,
@@ -378,24 +382,10 @@ interface AnimatedCounterProps {
 }
 
 export const AnimatedCounter: React.FC<AnimatedCounterProps> = ({ value, animationLevel }) => {
-  const [display, setDisplay] = useState(animationLevel === 'off' ? value : 0);
+  const [display, setDisplay] = useState(value);
 
   useEffect(() => {
-    if (animationLevel === 'off') {
-      setDisplay(value);
-      return;
-    }
-    let frame = 0;
-    const start = performance.now();
-    const duration = 750;
-    const step = (now: number) => {
-      const progress = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplay(Math.round(eased * value));
-      if (progress < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
+    setDisplay(value);
   }, [value, animationLevel]);
 
   return <>{display}</>;
@@ -439,6 +429,9 @@ interface ResilientImageProps {
   alt: string;
   fallbackTitle: string;
   className?: string;
+  width?: number;
+  height?: number;
+  loading?: 'lazy' | 'eager';
 }
 
 export const ResilientImage: React.FC<ResilientImageProps> = ({
@@ -446,6 +439,9 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
   alt,
   fallbackTitle,
   className = '',
+  width = 1200,
+  height = 900,
+  loading = 'lazy',
 }) => {
   const [stage, setStage] = useState<'primary' | 'raw' | 'failed'>('primary');
 
@@ -485,6 +481,10 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
     <img
       src={resolvedSrc}
       alt={alt}
+      width={width}
+      height={height}
+      loading={loading}
+      decoding="async"
       referrerPolicy="no-referrer"
       onError={handleError}
       className={className}

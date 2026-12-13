@@ -14,6 +14,7 @@ import {
   getCachedLiveCommitSha,
   LEGACY_PUBLIC_REPO,
   setCachedLiveCommitSha,
+  toCleanSlug,
 } from './paths';
 
 export const DEFAULT_ANIMATION_TIMINGS: AnimationTimings = {
@@ -119,8 +120,12 @@ export function normalizeProjects(raw: unknown): ProjectItem[] {
   if (!Array.isArray(raw)) return [];
   return raw.map((item) => {
     const p = (item || {}) as Partial<ProjectItem>;
+    const rawId = p.id || `proj-${Math.random().toString(36).slice(2)}`;
+    const slug = toCleanSlug(p.slug || rawId || p.title || 'app');
     return {
-      id: p.id || `proj-${Math.random().toString(36).slice(2)}`,
+      id: rawId,
+      slug,
+      legacyIds: Array.isArray(p.legacyIds) ? p.legacyIds : [],
       title: p.title || 'Untitled Project',
       category: p.category || 'general',
       featured: Boolean(p.featured),
@@ -139,8 +144,12 @@ export function normalizeWritings(raw: unknown): WritingItem[] {
   if (!Array.isArray(raw)) return [];
   return raw.map((item) => {
     const w = (item || {}) as Partial<WritingItem>;
+    const rawId = w.id || `writing-${Math.random().toString(36).slice(2)}`;
+    const slug = toCleanSlug(w.slug || rawId || w.title?.en || 'writing');
     return {
-      id: w.id || `writing-${Math.random().toString(36).slice(2)}`,
+      id: rawId,
+      slug,
+      legacyIds: Array.isArray(w.legacyIds) ? w.legacyIds : [],
       title: { en: w.title?.en || w.title?.bn || 'Untitled', bn: w.title?.bn || w.title?.en || 'শিরোনামহীন' },
       category: w.category || 'story',
       folder: w.folder || '',
@@ -212,6 +221,7 @@ export function normalizeExtraPages(raw: unknown): ExtraPagesData {
 }
 
 function isLocalDevHost(): boolean {
+  if (typeof window === 'undefined') return true;
   const h = window.location.hostname;
   return h === 'localhost' || h === '127.0.0.1' || h.endsWith('.run.app');
 }

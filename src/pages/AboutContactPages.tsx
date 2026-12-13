@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { Briefcase, ExternalLink, Mail, MessageCircle } from 'lucide-react';
+import { ArrowRight, Briefcase, ExternalLink, Mail, MessageCircle } from 'lucide-react';
 import { Lang, SiteConfig } from '../types/portfolio';
 import { UI_TEXT } from '../utils/i18n';
+import { localizedHref } from '../utils/paths';
 import {
+  Breadcrumb,
   IslamicDivider,
   ResilientImage,
   ScrollReveal,
@@ -16,10 +18,17 @@ interface AboutPageProps {
 
 export const AboutPage: React.FC<AboutPageProps> = ({ site, lang }) => {
   const t = UI_TEXT[lang].about;
+  const nav = UI_TEXT[lang].nav;
   const anim = site.animationLevel;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+      <Breadcrumb
+        items={[
+          { label: nav.home, href: localizedHref('/', lang) },
+          { label: nav.about },
+        ]}
+      />
       <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <p className="text-xs font-semibold tracking-wider text-[#F5B614]">{t.title}</p>
@@ -61,6 +70,9 @@ export const AboutPage: React.FC<AboutPageProps> = ({ site, lang }) => {
                 src={site.photo}
                 alt={site.name}
                 fallbackTitle={site.name}
+                width={1254}
+                height={1254}
+                loading="lazy"
                 className="h-full w-full object-cover object-top"
               />
             </div>
@@ -105,6 +117,24 @@ export const AboutPage: React.FC<AboutPageProps> = ({ site, lang }) => {
           </div>
         </div>
       )}
+
+      {/* Quick Explore Links */}
+      <div className="mt-14 flex flex-wrap items-center gap-4 border-t border-white/10 pt-8">
+        <a
+          href={localizedHref('/apps', lang)}
+          className="inline-flex items-center gap-2 rounded-lg bg-[#F5B614] px-5 py-2.5 text-sm font-semibold text-[#040C24] hover:bg-[#FFE08A]"
+        >
+          <span>{UI_TEXT[lang].hero.exploreWork}</span>
+          <ArrowRight className="h-4 w-4" />
+        </a>
+        <a
+          href={localizedHref('/writings', lang)}
+          className="inline-flex items-center gap-2 rounded-lg border border-white/20 px-5 py-2.5 text-sm font-semibold text-[#F4F6FB] hover:border-[#F5B614] hover:text-[#F5B614]"
+        >
+          <span>{UI_TEXT[lang].hero.readWritings}</span>
+          <ArrowRight className="h-4 w-4" />
+        </a>
+      </div>
     </div>
   );
 };
@@ -175,6 +205,12 @@ export const ContactPage: React.FC<ContactPageProps> = ({ site, lang }) => {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+      <Breadcrumb
+        items={[
+          { label: UI_TEXT[lang].nav.home, href: localizedHref('/', lang) },
+          { label: UI_TEXT[lang].nav.contact },
+        ]}
+      />
       <div className="max-w-2xl">
         <h1 className="font-display text-4xl font-bold text-[#F4F6FB] sm:text-5xl">
           <StaggeredHeadline text={t.title} animationLevel={site.animationLevel} />

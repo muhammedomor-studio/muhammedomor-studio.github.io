@@ -7,12 +7,11 @@ import { IslamicDivider } from './MotionPrimitives';
 interface FooterProps {
   site: SiteConfig;
   lang: Lang;
-  onNavigate: (path: string) => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ site, lang, onNavigate }) => {
+export const Footer: React.FC<FooterProps> = ({ site, lang }) => {
   const t = UI_TEXT[lang];
-  const year = new Date().getFullYear();
+  const year = 2026;
 
   const rawNote = site.footerNote?.[lang] || '';
   const cleanCopyright =
@@ -33,14 +32,16 @@ export const Footer: React.FC<FooterProps> = ({ site, lang, onNavigate }) => {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-6 text-xs">
+          <nav aria-label="Footer Navigation" className="flex flex-wrap items-center justify-center gap-6 text-xs">
+            <a
+              href={localizedHref('/', lang)}
+              className="hover:text-[#F5B614] transition-colors whitespace-nowrap"
+            >
+              {t.nav.home}
+            </a>
             {site.sections.projectsEnabled && (
               <a
-                href={localizedHref('/projects', lang)}
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/projects');
-                }}
+                href={localizedHref('/apps', lang)}
                 className="hover:text-[#F5B614] transition-colors whitespace-nowrap"
               >
                 {t.nav.projects}
@@ -49,10 +50,6 @@ export const Footer: React.FC<FooterProps> = ({ site, lang, onNavigate }) => {
             {site.sections.writingsEnabled && (
               <a
                 href={localizedHref('/writings', lang)}
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/writings');
-                }}
                 className="hover:text-[#F5B614] transition-colors whitespace-nowrap"
               >
                 {t.nav.writings}
@@ -61,10 +58,6 @@ export const Footer: React.FC<FooterProps> = ({ site, lang, onNavigate }) => {
             {site.sections.storeEnabled && (
               <a
                 href={localizedHref('/store', lang)}
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/store');
-                }}
                 className="hover:text-[#F5B614] transition-colors whitespace-nowrap"
               >
                 {t.nav.store}
@@ -73,10 +66,6 @@ export const Footer: React.FC<FooterProps> = ({ site, lang, onNavigate }) => {
             {site.sections.aboutEnabled && (
               <a
                 href={localizedHref('/about', lang)}
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/about');
-                }}
                 className="hover:text-[#F5B614] transition-colors whitespace-nowrap"
               >
                 {t.nav.about}
@@ -85,16 +74,12 @@ export const Footer: React.FC<FooterProps> = ({ site, lang, onNavigate }) => {
             {site.sections.contactEnabled && (
               <a
                 href={localizedHref('/contact', lang)}
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/contact');
-                }}
                 className="hover:text-[#F5B614] transition-colors whitespace-nowrap"
               >
                 {t.nav.contact}
               </a>
             )}
-          </div>
+          </nav>
         </div>
       </div>
     </footer>

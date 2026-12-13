@@ -1,0 +1,29 @@
+# Muhammed Omor
+
+> I craft fast, purposeful, offline-first software alongside meaningful Bengali & English stories, poetry, and independent digital tools.
+
+Canonical Website: https://muhammedomor-studio.github.io/
+Bengali Edition: https://muhammedomor-studio.github.io/bn/
+Location: Bangladesh
+Focus: Android, PWAs, Literature & Digital Goods
+
+## Main Pages
+- [Home (English)](https://muhammedomor-studio.github.io/): Portfolio overview, selected apps, and literary highlights.
+- [হোম (বাংলা)](https://muhammedomor-studio.github.io/bn/): মূল পোর্টফোলিও, অ্যাপস ও বাংলা সাহিত্য সংগ্রহ।
+- [Apps Directory](https://muhammedomor-studio.github.io/apps/): All offline-first web and Android apps.
+- [Writings Archive](https://muhammedomor-studio.github.io/writings/): Short stories, poetry, and essays in Bengali and English.
+- [About](https://muhammedomor-studio.github.io/about/): Biography, skills, and journey milestones.
+- [Contact](https://muhammedomor-studio.github.io/contact/): Direct communication channels.
+
+## Apps & Software
+- [DeepFocus](https://muhammedomor-studio.github.io/apps/deepfocus/) ([বাংলা](https://muhammedomor-studio.github.io/bn/apps/deepfocus/)): An Android app that helps people block distractions and stay focused on what matters.
+- [MyAim](https://muhammedomor-studio.github.io/apps/myaim/) ([বাংলা](https://muhammedomor-studio.github.io/bn/apps/myaim/)): A personal goal-tracking app that works fully offline. Built as a single HTML file with no external dependencies.
+- [Mockup Studio Pro](https://muhammedomor-studio.github.io/apps/mockup-studio-pro/) ([বাংলা](https://muhammedomor-studio.github.io/bn/apps/mockup-studio-pro/)): A browser-based tool for creating device mockups for apps and websites.
+- [VPlayer](https://muhammedomor-studio.github.io/apps/vplayer/) ([বাংলা](https://muhammedomor-studio.github.io/bn/apps/vplayer/)): An Android video player built with Media3 and Kotlin, with automated builds through GitHub Actions.
+- [TV Remote](https://muhammedomor-studio.github.io/apps/tv-remote/) ([বাংলা](https://muhammedomor-studio.github.io/bn/apps/tv-remote/)): A personal Android remote for a smart TV, built to replace ad-filled alternatives.
+
+## Published Writings
+- [The Light on Nurul Haque's Veranda / নুরুল হকের বারান্দার আলো](https://muhammedomor-studio.github.io/writings/the-light-on-nurul-haques-veranda/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/the-light-on-nurul-haques-veranda/)): A quiet reflection on Nurul Haque, a lone village schoolteacher whose kerosene lamp and endless patience kept learning alive through floods and neglect.
+- [The Lantern Before Dawn / ভোরের আগের প্রদীপ](https://muhammedomor-studio.github.io/writings/silent-lantern-story/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/silent-lantern-story/)): When the city fell silent before Fajr, a young builder discovered that real light does not come from screens, but from quiet sincerity.
+- [Lines Under the Crescent / নীরব সেজদার পঙক্তি](https://muhammedomor-studio.github.io/writings/prayer-in-code-poem/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/prayer-in-code-poem/)): A short poem on gratitude, quiet nights, and finding clarity beneath the stars.
+- [Why Offline-First Software Respects People / অফলাইন-প্রথম সফটওয়্যার কেন মানুষের প্রতি শ্রদ্ধাশীল](https://muhammedomor-studio.github.io/writings/offline-first-craft/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/offline-first-craft/)): Thoughts on designing tools that belong to the user rather than to a distant tracking server.

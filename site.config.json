@@ -1,0 +1,8 @@
+{
+  "baseUrl": "https://muhammedomor-studio.github.io",
+  "repo": "muhammedomor-studio/muhammedomor-studio.github.io",
+  "legacyRepo": "muhammedomor-studio/portfolio",
+  "branch": "main",
+  "ogImage": "/assets/og-image.png",
+  "twitterCard": "summary_large_image"
+}

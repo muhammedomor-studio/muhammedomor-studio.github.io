@@ -1,22 +1,23 @@
 import React from 'react';
-import { ArrowLeft, Compass, Home, Search } from 'lucide-react';
+import { Compass, Home, Search } from 'lucide-react';
 import { Lang } from '../types/portfolio';
+import { UI_TEXT } from '../utils/i18n';
+import { localizedHref } from '../utils/paths';
 import { IslamicDivider } from '../components/MotionPrimitives';
 
 interface NotFoundPageProps {
   lang: Lang;
   attemptedPath?: string;
-  onNavigate: (path: string) => void;
-  onOpenSearch: () => void;
+  onOpenSearch?: () => void;
 }
 
 export const NotFoundPage: React.FC<NotFoundPageProps> = ({
   lang,
   attemptedPath,
-  onNavigate,
   onOpenSearch,
 }) => {
   const isBn = lang === 'bn';
+  const nav = UI_TEXT[lang].nav;
 
   return (
     <div className="relative overflow-hidden py-16 sm:py-24">
@@ -55,64 +56,47 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => onNavigate('/')}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#F5B614] px-6 py-2.5 text-sm font-semibold text-[#040C24] transition-colors hover:bg-[#FFE08A] cursor-pointer"
+            <a
+              href={localizedHref('/', lang)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#F5B614] px-6 py-2.5 text-sm font-semibold text-[#040C24] transition-colors hover:bg-[#FFE08A]"
             >
               <Home className="h-4 w-4" />
               <span>{isBn ? 'মূল পাতায় ফিরুন' : 'Return Home'}</span>
-            </button>
+            </a>
 
-            <button
-              type="button"
-              onClick={onOpenSearch}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#F5B614]/45 bg-[#040C24] px-5 py-2.5 text-sm font-medium text-[#FFE08A] transition-colors hover:bg-[#0B2158] cursor-pointer"
-            >
-              <Search className="h-4 w-4" />
-              <span>{isBn ? 'দ্রুত খুঁজুন' : 'Quick Search'}</span>
-            </button>
+            {onOpenSearch && (
+              <button
+                type="button"
+                onClick={onOpenSearch}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#F5B614]/45 bg-[#040C24] px-5 py-2.5 text-sm font-medium text-[#FFE08A] transition-colors hover:bg-[#0B2158] cursor-pointer"
+              >
+                <Search className="h-4 w-4" />
+                <span>{isBn ? 'দ্রুত খুঁজুন' : 'Quick Search'}</span>
+              </button>
+            )}
 
-            <button
-              type="button"
-              onClick={() => window.history.back()}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 px-5 py-2.5 text-sm font-medium text-[#D8E1F5] transition-colors hover:border-white/35 hover:text-[#F4F6FB] cursor-pointer"
+            <a
+              href={localizedHref('/', lang === 'en' ? 'bn' : 'en')}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 px-5 py-2.5 text-sm font-medium text-[#D8E1F5] transition-colors hover:border-white/35 hover:text-[#F4F6FB]"
             >
-              <ArrowLeft className="h-4 w-4" />
-              <span>{isBn ? 'পেছনে যান' : 'Go Back'}</span>
-            </button>
+              <span>{isBn ? 'English Home' : 'বাংলা হোম'}</span>
+            </a>
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-6 border-t border-white/10 pt-6 text-xs text-[#A9B7D6]">
-            <button
-              type="button"
-              onClick={() => onNavigate('/projects')}
-              className="hover:text-[#F5B614] cursor-pointer"
-            >
-              {isBn ? 'প্রজেক্টসমূহ' : 'Projects'}
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('/writings')}
-              className="hover:text-[#F5B614] cursor-pointer"
-            >
-              {isBn ? 'গল্প ও কবিতা' : 'Writings'}
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('/store')}
-              className="hover:text-[#F5B614] cursor-pointer"
-            >
-              {isBn ? 'স্টোর' : 'Store'}
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('/contact')}
-              className="hover:text-[#F5B614] cursor-pointer"
-            >
-              {isBn ? 'যোগাযোগ' : 'Contact'}
-            </button>
-          </div>
+          <nav aria-label="404 Quick Links" className="mt-8 flex flex-wrap items-center justify-center gap-6 border-t border-white/10 pt-6 text-xs text-[#A9B7D6]">
+            <a href={localizedHref('/apps', lang)} className="hover:text-[#F5B614]">
+              {nav.projects}
+            </a>
+            <a href={localizedHref('/writings', lang)} className="hover:text-[#F5B614]">
+              {nav.writings}
+            </a>
+            <a href={localizedHref('/about', lang)} className="hover:text-[#F5B614]">
+              {nav.about}
+            </a>
+            <a href={localizedHref('/contact', lang)} className="hover:text-[#F5B614]">
+              {nav.contact}
+            </a>
+          </nav>
         </div>
       </div>
     </div>

@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "tsx server.ts",
-    "build": "vite build && cp dist/index.html dist/404.html",
+    "build": "vite build && tsx scripts/generate-static.ts",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

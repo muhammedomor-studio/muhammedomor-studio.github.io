@@ -87,6 +87,8 @@ export interface SiteConfig {
 
 export interface ProjectItem {
   id: string;
+  slug?: string;
+  legacyIds?: string[];
   title: string;
   category: string;
   featured: boolean;
@@ -104,6 +106,8 @@ export type PublishStatus = 'published' | 'draft';
 
 export interface WritingItem {
   id: string;
+  slug?: string;
+  legacyIds?: string[];
   title: BilingualText;
   category: WritingCategory;
   folder?: string;

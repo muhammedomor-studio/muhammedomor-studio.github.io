@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Copy, ExternalLink, Link2, Search } from 'lucide-react';
 import { Lang, PortfolioBundle } from '../types/portfolio';
-import { appHref, fullShareUrl } from '../utils/paths';
+import { appHref, fullShareUrl, localizedHref } from '../utils/paths';
 
 interface AdminLinksTabProps {
   draft: PortfolioBundle;
@@ -44,37 +44,37 @@ export const AdminLinksTab: React.FC<AdminLinksTabProps> = ({ draft, lang, pages
       {
         id: 'main-projects',
         group: 'main',
-        title: lang === 'bn' ? 'সব প্রজেক্ট' : 'Projects Directory',
-        meta: 'Projects Archive',
-        routePath: '/projects',
+        title: lang === 'bn' ? 'সব অ্যাপস' : 'Apps Directory',
+        meta: 'Apps Archive',
+        routePath: '/apps/',
       },
       {
         id: 'main-writings',
         group: 'main',
         title: lang === 'bn' ? 'গল্প, কবিতা ও প্রবন্ধ' : 'Writings Archive',
         meta: 'Stories & Poems',
-        routePath: '/writings',
+        routePath: '/writings/',
       },
       {
         id: 'main-store',
         group: 'main',
         title: lang === 'bn' ? 'ডিজিটাল স্টোর' : 'Digital Store',
         meta: 'Store Catalog',
-        routePath: '/store',
+        routePath: '/store/',
       },
       {
         id: 'main-about',
         group: 'main',
         title: lang === 'bn' ? 'পরিচিতি পেজ' : 'About Page',
         meta: 'Biography & Timeline',
-        routePath: '/about',
+        routePath: '/about/',
       },
       {
         id: 'main-contact',
         group: 'main',
         title: lang === 'bn' ? 'যোগাযোগ ও হায়ার মি' : 'Contact Page',
         meta: 'Channels & Inquiry',
-        routePath: '/contact',
+        routePath: '/contact/',
       },
     ];
 
@@ -84,7 +84,7 @@ export const AdminLinksTab: React.FC<AdminLinksTabProps> = ({ draft, lang, pages
         group: 'projects',
         title: p.title,
         meta: `${p.category.toUpperCase()}${p.year ? ` · ${p.year}` : ''}`,
-        routePath: `/projects/${p.id}`,
+        routePath: `/apps/${p.slug || p.id}/`,
       });
     });
 
@@ -94,7 +94,7 @@ export const AdminLinksTab: React.FC<AdminLinksTabProps> = ({ draft, lang, pages
         group: 'writings',
         title: w.title[lang] || w.title.bn || w.title.en,
         meta: `${w.category} · ${w.status}`,
-        routePath: `/writings/${w.id}`,
+        routePath: `/writings/${w.slug || w.id}/`,
       });
     });
 
@@ -198,9 +198,7 @@ export const AdminLinksTab: React.FC<AdminLinksTabProps> = ({ draft, lang, pages
                   : fullShareUrl(item.routePath, 'bn');
                 const openHref = item.standaloneOnly
                   ? appHref(item.routePath)
-                  : lang === 'bn'
-                    ? appHref(`/bn${item.routePath === '/' ? '/' : item.routePath}`)
-                    : appHref(item.routePath);
+                  : localizedHref(item.routePath, lang);
 
                 return (
                   <div

@@ -2,8 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Bookmark, Check, Copy, Search } from 'lucide-react';
 import { AnimationLevel, Lang, WritingCategory, WritingItem } from '../types/portfolio';
 import { estimateReadingTime, UI_TEXT } from '../utils/i18n';
-import { fullShareUrl } from '../utils/paths';
+import { fullShareUrl, localizedHref } from '../utils/paths';
 import {
+  Breadcrumb,
   IslamicDivider,
   ResilientImage,
   ScrollReveal,
@@ -13,6 +14,7 @@ import {
 const BOOKMARKS_KEY = 'omorWritingBookmarks';
 
 function loadBookmarks(): string[] {
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return [];
   try {
     const raw = localStorage.getItem(BOOKMARKS_KEY);
     return raw ? (JSON.parse(raw) as string[]) : [];
@@ -26,7 +28,6 @@ interface WritingsPageProps {
   lang: Lang;
   animationLevel: AnimationLevel;
   selectedId?: string;
-  onNavigate: (hash: string) => void;
 }
 
 export const WritingsPage: React.FC<WritingsPageProps> = ({
@@ -34,9 +35,9 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
   lang,
   animationLevel,
   selectedId,
-  onNavigate,
 }) => {
   const t = UI_TEXT[lang].writings;
+  const nav = UI_TEXT[lang].nav;
   const [category, setCategory] = useState<'all' | 'saved' | WritingCategory>('all');
   const [query, setQuery] = useState('');
   const [bookmarks, setBookmarks] = useState<string[]>(loadBookmarks);
@@ -52,11 +53,25 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
       ? bookmarks.filter((item) => item !== id)
       : [...bookmarks, id];
     setBookmarks(next);
-    localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(next));
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage restriction
+      }
+    }
   };
 
   const selectedPiece = useMemo(
-    () => (selectedId ? published.find((w) => w.id === selectedId) || null : null),
+    () =>
+      selectedId
+        ? published.find(
+            (w) =>
+              w.slug === selectedId ||
+              w.id === selectedId ||
+              (w.legacyIds && w.legacyIds.includes(selectedId))
+          ) || null
+        : null,
     [published, selectedId]
   );
 
@@ -73,7 +88,7 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
         w.tags.some((tag) => tag.toLowerCase().includes(q))
       );
     });
-  }, [published, category, query, lang]);
+  }, [published, category, query, lang, bookmarks]);
 
   if (selectedId && !selectedPiece) {
     return (
@@ -89,21 +104,19 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
               : 'This piece could not be found or is not yet published.'}
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => onNavigate('/writings')}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#F5B614] px-5 py-2.5 text-sm font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer"
+            <a
+              href={localizedHref('/writings', lang)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#F5B614] px-5 py-2.5 text-sm font-semibold text-[#040C24] hover:bg-[#FFE08A]"
             >
               <ArrowLeft className="h-4 w-4" />
               <span>{t.backToList}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('/')}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-white/20 px-5 py-2.5 text-sm font-medium text-[#F4F6FB] hover:border-[#F5B614] cursor-pointer"
+            </a>
+            <a
+              href={localizedHref('/', lang)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-white/20 px-5 py-2.5 text-sm font-medium text-[#F4F6FB] hover:border-[#F5B614]"
             >
-              <span>{lang === 'bn' ? 'হোম পেজ' : 'Home'}</span>
-            </button>
+              <span>{nav.home}</span>
+            </a>
           </div>
         </div>
       </div>
@@ -112,9 +125,12 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
 
   // Dedicated Reader View
   if (selectedPiece) {
+    const pieceSlug = selectedPiece.slug || selectedPiece.id;
+    const pieceTitle = selectedPiece.title[lang] || selectedPiece.title.bn || selectedPiece.title.en;
     const currentIdx = published.findIndex((w) => w.id === selectedPiece.id);
     const prevPiece = currentIdx > 0 ? published[currentIdx - 1] : null;
     const nextPiece = currentIdx >= 0 && currentIdx < published.length - 1 ? published[currentIdx + 1] : null;
+    const relatedWritings = published.filter((w) => w.id !== selectedPiece.id).slice(0, 3);
 
     const textBody = selectedPiece.content[lang] || selectedPiece.content.bn || selectedPiece.content.en;
     const readMin = estimateReadingTime(textBody);
@@ -136,7 +152,7 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
 
     const handleCopy = async () => {
       try {
-        await navigator.clipboard.writeText(fullShareUrl(`/writings/${selectedPiece.id}`, lang));
+        await navigator.clipboard.writeText(fullShareUrl(`/writings/${pieceSlug}`, lang));
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1800);
       } catch {
@@ -148,8 +164,7 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
       try {
         const excerpt =
           selectedPiece.excerpt[lang] || textBody.split('\n\n')[0]?.slice(0, 220) || '';
-        const title = selectedPiece.title[lang] || selectedPiece.title.bn || selectedPiece.title.en;
-        await navigator.clipboard.writeText(`"${excerpt}"\n— ${title}`);
+        await navigator.clipboard.writeText(`"${excerpt}"\n— ${pieceTitle}`);
         setQuoteCopied(true);
         window.setTimeout(() => setQuoteCopied(false), 1800);
       } catch {
@@ -159,16 +174,23 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
 
     return (
       <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+        <Breadcrumb
+          items={[
+            { label: nav.home, href: localizedHref('/', lang) },
+            { label: nav.writings, href: localizedHref('/writings', lang) },
+            { label: pieceTitle },
+          ]}
+        />
+
         {/* Top Reader Toolbar */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={() => onNavigate('/writings')}
-            className="inline-flex items-center gap-2 text-sm font-medium text-[#FFE08A] hover:text-[#F5B614] cursor-pointer"
+          <a
+            href={localizedHref('/writings', lang)}
+            className="inline-flex items-center gap-2 text-sm font-medium text-[#FFE08A] hover:text-[#F5B614]"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>{t.backToList}</span>
-          </button>
+          </a>
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Theme Picker */}
@@ -255,8 +277,11 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
             <div className="mb-8 aspect-[16/9] w-full overflow-hidden rounded-xl">
               <ResilientImage
                 src={selectedPiece.coverImage}
-                alt={selectedPiece.title[lang]}
-                fallbackTitle={selectedPiece.title[lang]}
+                alt={pieceTitle}
+                fallbackTitle={pieceTitle}
+                width={1200}
+                height={675}
+                loading="lazy"
                 className="h-full w-full object-cover"
               />
             </div>
@@ -282,7 +307,7 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
             className="font-display mt-3 text-3xl font-bold leading-tight sm:text-5xl"
             style={{ textWrap: 'balance' }}
           >
-            {selectedPiece.title[lang] || selectedPiece.title.bn || selectedPiece.title.en}
+            {pieceTitle}
           </h1>
 
           <div className="my-7">
@@ -311,10 +336,9 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
         {/* Prev / Next navigation */}
         <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {prevPiece ? (
-            <button
-              type="button"
-              onClick={() => onNavigate(`/writings/${prevPiece.id}`)}
-              className="flex flex-col items-start rounded-xl border border-white/10 bg-[#071A4A]/70 p-4 text-left hover:border-[#F5B614]/45 cursor-pointer"
+            <a
+              href={localizedHref(`/writings/${prevPiece.slug || prevPiece.id}`, lang)}
+              className="flex flex-col items-start rounded-xl border border-white/10 bg-[#071A4A]/70 p-4 text-left hover:border-[#F5B614]/45"
             >
               <span className="inline-flex items-center gap-1 text-xs text-[#A9B7D6]">
                 <ArrowLeft className="h-3.5 w-3.5" /> {t.prevPiece}
@@ -322,16 +346,15 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
               <span className="font-display mt-1 text-lg font-semibold text-[#F4F6FB]">
                 {prevPiece.title[lang] || prevPiece.title.bn || prevPiece.title.en}
               </span>
-            </button>
+            </a>
           ) : (
             <div />
           )}
 
           {nextPiece && (
-            <button
-              type="button"
-              onClick={() => onNavigate(`/writings/${nextPiece.id}`)}
-              className="flex flex-col items-end rounded-xl border border-white/10 bg-[#071A4A]/70 p-4 text-right hover:border-[#F5B614]/45 cursor-pointer"
+            <a
+              href={localizedHref(`/writings/${nextPiece.slug || nextPiece.id}`, lang)}
+              className="flex flex-col items-end rounded-xl border border-white/10 bg-[#071A4A]/70 p-4 text-right hover:border-[#F5B614]/45"
             >
               <span className="inline-flex items-center gap-1 text-xs text-[#A9B7D6]">
                 {t.nextPiece} <ArrowRight className="h-3.5 w-3.5" />
@@ -339,9 +362,46 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
               <span className="font-display mt-1 text-lg font-semibold text-[#F4F6FB]">
                 {nextPiece.title[lang] || nextPiece.title.bn || nextPiece.title.en}
               </span>
-            </button>
+            </a>
           )}
         </div>
+
+        {/* Related Writings */}
+        {relatedWritings.length > 0 && (
+          <section className="mt-14">
+            <IslamicDivider />
+            <h2 className="font-display mt-8 text-2xl font-bold text-[#F4F6FB] sm:text-3xl">
+              {t.relatedWritings}
+            </h2>
+            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
+              {relatedWritings.map((rel) => {
+                const relTitle = rel.title[lang] || rel.title.bn || rel.title.en;
+                return (
+                  <article
+                    key={rel.id}
+                    className="group flex h-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#071A4A]/70 transition-all duration-300 hover:-translate-y-1 hover:border-[#F5B614]/55"
+                  >
+                    <a
+                      href={localizedHref(`/writings/${rel.slug || rel.id}`, lang)}
+                      className="flex h-full flex-col p-5"
+                    >
+                      <span className="text-xs text-[#FFE08A]">{t[rel.category]}</span>
+                      <h3 className="font-display mt-1.5 text-xl font-bold text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
+                        {relTitle}
+                      </h3>
+                      <p className="mt-2 flex-1 text-xs text-[#A9B7D6] line-clamp-2">
+                        {rel.excerpt[lang] || rel.excerpt.bn || rel.excerpt.en}
+                      </p>
+                      <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#F5B614]">
+                        {t.readMore} <ArrowRight className="h-3.5 w-3.5" />
+                      </span>
+                    </a>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
       </div>
     );
   }
@@ -349,6 +409,13 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
   // Archive List View
   return (
     <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+      <Breadcrumb
+        items={[
+          { label: nav.home, href: localizedHref('/', lang) },
+          { label: nav.writings },
+        ]}
+      />
+
       <div className="max-w-2xl">
         <h1 className="font-display text-4xl font-bold text-[#F4F6FB] sm:text-5xl">
           <StaggeredHeadline text={t.title} animationLevel={animationLevel} />
@@ -398,46 +465,51 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
             const saved = bookmarks.includes(item.id);
             return (
               <ScrollReveal key={item.id} delayMs={idx * 55} animationLevel={animationLevel}>
-                <article
-                  onClick={() => onNavigate(`/writings/${item.id}`)}
-                  className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-white/10 bg-[#071A4A]/80 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55"
-                >
-                  <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
-                    <ResilientImage
-                      src={item.coverImage}
-                      alt={item.title[lang] || item.title.bn || item.title.en}
-                      fallbackTitle={item.title[lang] || item.title.bn || item.title.en}
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                  </div>
-                  <div className="flex flex-1 flex-col p-5">
-                    <div className="flex items-center justify-between gap-2 text-xs text-[#A9B7D6]">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[#FFE08A]">{t[item.category]}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="tabular-nums">{item.publishedAt}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="tabular-nums">
-                          {readMin} {t.minRead}
+                <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#071A4A]/80 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55">
+                  <a
+                    href={localizedHref(`/writings/${item.slug || item.id}`, lang)}
+                    className="flex h-full flex-col"
+                  >
+                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
+                      <ResilientImage
+                        src={item.coverImage}
+                        alt={item.title[lang] || item.title.bn || item.title.en}
+                        fallbackTitle={item.title[lang] || item.title.bn || item.title.en}
+                        width={1200}
+                        height={900}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    </div>
+                    <div className="flex flex-1 flex-col p-5">
+                      <div className="flex items-center justify-between gap-2 text-xs text-[#A9B7D6]">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[#FFE08A]">{t[item.category]}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">{item.publishedAt}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">
+                            {readMin} {t.minRead}
+                          </span>
+                        </div>
+                        {saved && <Bookmark className="h-3.5 w-3.5 text-[#F5B614]" fill="currentColor" />}
+                      </div>
+
+                      <h2 className="font-display mt-2 text-2xl font-bold leading-snug text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
+                        {item.title[lang] || item.title.bn || item.title.en}
+                      </h2>
+                      <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">
+                        {item.excerpt[lang] || item.excerpt.bn || item.excerpt.en}
+                      </p>
+
+                      <div className="mt-4 flex items-center justify-between text-xs">
+                        <span className="text-[#A9B7D6]/85">{item.tags.join(' · ')}</span>
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#F5B614]">
+                          {t.readMore} <ArrowRight className="h-3.5 w-3.5" />
                         </span>
                       </div>
-                      {saved && <Bookmark className="h-3.5 w-3.5 text-[#F5B614]" fill="currentColor" />}
                     </div>
-
-                    <h2 className="font-display mt-2 text-2xl font-bold leading-snug text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
-                      {item.title[lang] || item.title.bn || item.title.en}
-                    </h2>
-                    <p className="mt-2 flex-1 text-sm text-[#A9B7D6]">
-                      {item.excerpt[lang] || item.excerpt.bn || item.excerpt.en}
-                    </p>
-
-                    <div className="mt-4 flex items-center justify-between text-xs">
-                      <span className="text-[#A9B7D6]/85">{item.tags.join(' · ')}</span>
-                      <span className="inline-flex items-center gap-1 font-semibold text-[#F5B614]">
-                        {t.readMore} <ArrowRight className="h-3.5 w-3.5" />
-                      </span>
-                    </div>
-                  </div>
+                  </a>
                 </article>
               </ScrollReveal>
             );
