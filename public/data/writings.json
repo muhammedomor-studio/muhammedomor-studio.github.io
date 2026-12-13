@@ -13,7 +13,7 @@
     "folder": "",
     "primaryLang": "en",
     "status": "published",
-    "featured": false,
+    "featured": true,
     "coverImage": "assets/writing-the-great-meeting-of-foolish-geniuses.jpg",
     "publishedAt": "2026-12-13",
     "tags": [],
