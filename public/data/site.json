@@ -131,7 +131,7 @@
     "contactEnabled": true,
     "whatsappOrdersEnabled": true,
     "cartEnabled": true,
-    "hireMeEnabled": true,
+    "hireMeEnabled": false,
     "paymentMethodsEnabled": true
   },
   "footerNote": {
