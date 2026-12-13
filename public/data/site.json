@@ -126,13 +126,13 @@
   "sections": {
     "projectsEnabled": true,
     "writingsEnabled": true,
-    "storeEnabled": true,
+    "storeEnabled": false,
     "aboutEnabled": true,
     "contactEnabled": true,
-    "whatsappOrdersEnabled": true,
-    "cartEnabled": true,
+    "whatsappOrdersEnabled": false,
+    "cartEnabled": false,
     "hireMeEnabled": false,
-    "paymentMethodsEnabled": true
+    "paymentMethodsEnabled": false
   },
   "footerNote": {
     "en": "Muhammed Omor. All rights reserved.",
