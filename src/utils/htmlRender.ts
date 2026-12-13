@@ -17,6 +17,15 @@ export function safeJsonForScript(data: unknown): string {
     .replace(/&/g, '\\u0026');
 }
 
+function inferImageMimeType(url: string, explicit?: string): string {
+  if (explicit) return explicit;
+  const clean = url.split('?')[0].split('#')[0].toLowerCase();
+  if (clean.endsWith('.jpg') || clean.endsWith('.jpeg')) return 'image/jpeg';
+  if (clean.endsWith('.webp')) return 'image/webp';
+  if (clean.endsWith('.gif')) return 'image/gif';
+  return 'image/png';
+}
+
 export function buildSeoHeadBlock(
   lang: Lang,
   siteName: string,
@@ -30,6 +39,9 @@ export function buildSeoHeadBlock(
   const escEn = escapeHtml(meta.enUrl);
   const escBn = escapeHtml(meta.bnUrl);
   const escImg = escapeHtml(meta.ogImage);
+  const escImgType = escapeHtml(inferImageMimeType(meta.ogImage, meta.ogImageType));
+  const finalWidth = meta.ogImageWidth ?? ogWidth;
+  const finalHeight = meta.ogImageHeight ?? ogHeight;
   const escSite = escapeHtml(siteName);
   const ogLocale = lang === 'bn' ? 'bn_BD' : 'en_US';
   const ogAltLocale = lang === 'bn' ? 'en_US' : 'bn_BD';
@@ -59,9 +71,11 @@ export function buildSeoHeadBlock(
     `<meta property="og:locale" content="${ogLocale}" />`,
     `<meta property="og:locale:alternate" content="${ogAltLocale}" />`,
     `<meta property="og:image" content="${escImg}" />`,
+    `<meta property="og:image:url" content="${escImg}" />`,
     `<meta property="og:image:secure_url" content="${escImg}" />`,
-    `<meta property="og:image:width" content="${ogWidth}" />`,
-    `<meta property="og:image:height" content="${ogHeight}" />`,
+    `<meta property="og:image:type" content="${escImgType}" />`,
+    `<meta property="og:image:width" content="${finalWidth}" />`,
+    `<meta property="og:image:height" content="${finalHeight}" />`,
     `<meta property="og:image:alt" content="${escTitle}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${escTitle}" />`,

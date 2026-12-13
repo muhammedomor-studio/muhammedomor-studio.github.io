@@ -11,8 +11,23 @@ export interface PageMeta {
   bnUrl: string;
   ogType: 'website' | 'article';
   ogImage: string;
+  ogImageType?: string;
+  ogImageWidth?: number;
+  ogImageHeight?: number;
   noindex?: boolean;
   jsonLd: Array<Record<string, unknown>>;
+}
+
+function summarizePlainText(raw: string | undefined, maxLen = 158): string {
+  if (!raw) return '';
+  const cleaned = raw
+    .replace(/---+/g, ' ')
+    .replace(/[#*_`>~]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return '';
+  if (cleaned.length <= maxLen) return cleaned;
+  return `${cleaned.slice(0, maxLen - 1).trimEnd()}…`;
 }
 
 function absOrigin(baseUrl?: string): string {
@@ -224,7 +239,12 @@ export function buildPageMeta(
     if (piece) {
       const pieceSlug = piece.slug || piece.id;
       const pieceTitle = piece.title[lang] || piece.title.bn || piece.title.en;
-      const pieceDesc = piece.excerpt[lang] || piece.excerpt.bn || piece.excerpt.en || pieceTitle;
+      const pieceDesc =
+        piece.excerpt[lang]?.trim() ||
+        piece.excerpt.bn?.trim() ||
+        piece.excerpt.en?.trim() ||
+        summarizePlainText(piece.content[lang] || piece.content.bn || piece.content.en) ||
+        pieceTitle;
       const wCanon = localizedHref(`/writings/${pieceSlug}/`, lang);
       const wEn = localizedHref(`/writings/${pieceSlug}/`, 'en');
       const wBn = localizedHref(`/writings/${pieceSlug}/`, 'bn');

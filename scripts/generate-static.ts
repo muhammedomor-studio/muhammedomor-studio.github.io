@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
+import sharp from 'sharp';
 import siteConfigJson from '../site.config.json';
 import { RoutePath } from '../src/components/Navbar';
 import { PortfolioShell } from '../src/PortfolioShell';
@@ -221,6 +222,146 @@ function generateLlmsTxt(bundle: PortfolioBundle, baseUrl: string): string {
   return lines.join('\n');
 }
 
+interface OptimizedOgAsset {
+  url: string;
+  width: number;
+  height: number;
+  type: string;
+}
+
+const MAX_OG_BYTES = 240 * 1024; // Strictly under WhatsApp 300KB & Messenger/social crawler caps
+
+async function prepareSocialOgImage(
+  ogImageUrl: string,
+  baseUrl: string,
+  cache: Map<string, OptimizedOgAsset | null>
+): Promise<OptimizedOgAsset | null> {
+  if (cache.has(ogImageUrl)) return cache.get(ogImageUrl) || null;
+
+  const cleanBase = baseUrl.replace(/\/+$/, '');
+  if (!ogImageUrl.startsWith(`${cleanBase}/`)) {
+    cache.set(ogImageUrl, null);
+    return null;
+  }
+
+  const relPath = decodeURIComponent(
+    ogImageUrl.slice(cleanBase.length + 1).split('?')[0].split('#')[0]
+  );
+  const srcPublic = path.resolve(PUBLIC_DIR, relPath);
+  if (!srcPublic.startsWith(PUBLIC_DIR + path.sep)) {
+    cache.set(ogImageUrl, null);
+    return null;
+  }
+
+  let inputBuffer: Buffer | null = null;
+  try {
+    inputBuffer = await fs.readFile(srcPublic);
+  } catch {
+    try {
+      const srcDist = path.resolve(DIST_DIR, relPath);
+      if (srcDist.startsWith(DIST_DIR + path.sep)) {
+        inputBuffer = await fs.readFile(srcDist);
+      }
+    } catch {
+      inputBuffer = null;
+    }
+  }
+
+  if (!inputBuffer) {
+    cache.set(ogImageUrl, null);
+    return null;
+  }
+
+  try {
+    const baseName = relPath
+      .replace(/^assets\//i, '')
+      .replace(/\.[^.]+$/, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'preview';
+    const outFileName = `${baseName}.jpg`;
+    const outFilePath = path.join(DIST_DIR, 'og', outFileName);
+
+    const attempts: Array<{ maxDim: number; quality: number }> = [
+      { maxDim: 1200, quality: 84 },
+      { maxDim: 1200, quality: 74 },
+      { maxDim: 1080, quality: 68 },
+      { maxDim: 900, quality: 64 },
+    ];
+
+    let chosenBuffer: Buffer | null = null;
+    let chosenWidth = 1200;
+    let chosenHeight = 675;
+
+    for (const attempt of attempts) {
+      const { data, info } = await sharp(inputBuffer)
+        .rotate()
+        .flatten({ background: '#040C24' })
+        .resize({
+          width: attempt.maxDim,
+          height: attempt.maxDim,
+          fit: 'inside',
+          withoutEnlargement: true,
+        })
+        .jpeg({
+          quality: attempt.quality,
+          progressive: false,
+          chromaSubsampling: '4:2:0',
+        })
+        .toBuffer({ resolveWithObject: true });
+
+      chosenBuffer = data;
+      chosenWidth = info.width;
+      chosenHeight = info.height;
+      if (data.byteLength <= MAX_OG_BYTES) {
+        break;
+      }
+    }
+
+    if (!chosenBuffer) {
+      cache.set(ogImageUrl, null);
+      return null;
+    }
+
+    await writeFileEnsuringDir(outFilePath, '');
+    await fs.writeFile(outFilePath, chosenBuffer);
+
+    const result: OptimizedOgAsset = {
+      url: `${cleanBase}/og/${outFileName}`,
+      width: chosenWidth,
+      height: chosenHeight,
+      type: 'image/jpeg',
+    };
+    cache.set(ogImageUrl, result);
+    return result;
+  } catch (err) {
+    console.warn(`Failed to optimize OG image ${ogImageUrl}:`, err);
+    cache.set(ogImageUrl, null);
+    return null;
+  }
+}
+
+async function applyOptimizedOgMeta(
+  meta: ReturnType<typeof buildPageMeta>,
+  baseUrl: string,
+  cache: Map<string, OptimizedOgAsset | null>
+): Promise<void> {
+  const originalImg = meta.ogImage;
+  const opt = await prepareSocialOgImage(originalImg, baseUrl, cache);
+  if (!opt) return;
+
+  meta.ogImage = opt.url;
+  meta.ogImageType = opt.type;
+  meta.ogImageWidth = opt.width;
+  meta.ogImageHeight = opt.height;
+
+  for (const schema of meta.jsonLd) {
+    if (schema.image === originalImg) {
+      schema.image = opt.url;
+    }
+  }
+}
+
 async function run(): Promise<void> {
   const baseUrl = resolveSiteBaseUrl();
   const bundle = await loadBundleFromDisk();
@@ -228,10 +369,12 @@ async function run(): Promise<void> {
   const templateHtml = await fs.readFile(templatePath, 'utf-8');
 
   const routeEntries = buildRouteMatrix(bundle);
+  const ogImageCache = new Map<string, OptimizedOgAsset | null>();
 
   // 1. Pre-render every canonical EN + BN static page
   for (const entry of routeEntries) {
     const meta = buildPageMeta(entry.route, entry.canonicalPath, entry.lang, bundle, baseUrl);
+    await applyOptimizedOgMeta(meta, baseUrl, ogImageCache);
     const bodyHtml = renderToString(
       React.createElement(PortfolioShell, {
         bundle,
@@ -262,6 +405,7 @@ async function run(): Promise<void> {
     bundle,
     baseUrl
   );
+  await applyOptimizedOgMeta(notFoundMeta, baseUrl, ogImageCache);
   const notFoundBody = renderToString(
     React.createElement(PortfolioShell, {
       bundle,

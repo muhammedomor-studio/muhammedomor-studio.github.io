@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
+import sharp from 'sharp';
 import type { PortfolioBundle, SiteConfig } from './src/types/portfolio';
 import {
   normalizeExtraPages,
@@ -171,6 +172,27 @@ async function startServer() {
         const bundle = await loadDiskBundle();
         const origin = `${req.protocol}://${req.get('host') || 'localhost:3000'}`;
         const meta = buildPageMeta(parsed.route, parsed.canonicalPath, parsed.lang, bundle, origin);
+        if (meta.ogImage.startsWith(`${origin}/`)) {
+          const relImg = decodeURIComponent(
+            meta.ogImage.slice(origin.length + 1).split('?')[0].split('#')[0]
+          );
+          const publicDir = path.resolve(__dirname, 'public');
+          const imgPath = path.resolve(publicDir, relImg);
+          if (imgPath.startsWith(publicDir + path.sep)) {
+            try {
+              const info = await sharp(imgPath).metadata();
+              if (info.width && info.height) {
+                meta.ogImageWidth = info.width;
+                meta.ogImageHeight = info.height;
+              }
+              if (info.format === 'jpeg') meta.ogImageType = 'image/jpeg';
+              else if (info.format === 'webp') meta.ogImageType = 'image/webp';
+              else if (info.format === 'png') meta.ogImageType = 'image/png';
+            } catch {
+              // fallback to inferred defaults
+            }
+          }
+        }
         const bodyHtml = renderToString(
           React.createElement(mod.PortfolioShell, {
             bundle,

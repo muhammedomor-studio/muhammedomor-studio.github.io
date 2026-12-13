@@ -23,6 +23,7 @@ Focus: Android, PWAs, Literature & Digital Goods
 - [TV Remote](https://muhammedomor-studio.github.io/apps/tv-remote/) ([বাংলা](https://muhammedomor-studio.github.io/bn/apps/tv-remote/)): A personal Android remote for a smart TV, built to replace ad-filled alternatives.
 
 ## Published Writings
+- [The Man of the Last Afternoon / শেষ বিকেলের মানুষ](https://muhammedomor-studio.github.io/writings/the-man-of-the-last-afternoon/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/the-man-of-the-last-afternoon/)): 
 - [The Light on Nurul Haque's Veranda / নুরুল হকের বারান্দার আলো](https://muhammedomor-studio.github.io/writings/the-light-on-nurul-haques-veranda/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/the-light-on-nurul-haques-veranda/)): A quiet reflection on Nurul Haque, a lone village schoolteacher whose kerosene lamp and endless patience kept learning alive through floods and neglect.
 - [The Lantern Before Dawn / ভোরের আগের প্রদীপ](https://muhammedomor-studio.github.io/writings/silent-lantern-story/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/silent-lantern-story/)): When the city fell silent before Fajr, a young builder discovered that real light does not come from screens, but from quiet sincerity.
 - [Lines Under the Crescent / নীরব সেজদার পঙক্তি](https://muhammedomor-studio.github.io/writings/prayer-in-code-poem/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/prayer-in-code-poem/)): A short poem on gratitude, quiet nights, and finding clarity beneath the stars.

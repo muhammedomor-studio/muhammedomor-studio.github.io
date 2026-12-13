@@ -1540,7 +1540,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     lang={lang}
                     label={lang === 'bn' ? 'প্রজেক্ট ছবি' : 'Project Cover Image'}
                     currentPath={editingProject.image}
-                    suggestedBaseName={`project-${sanitizeSlug(editingProject.title)}`}
+                    suggestedBaseName={`project-${sanitizeSlug(editingProject.slug || editingProject.title || editingProject.id)}`}
                     onChangePath={(nextPath) =>
                       mutateDraft((p) => {
                         p.projects[editingProjectIdx].image = nextPath;
@@ -2020,7 +2020,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     lang={lang}
                     label={lang === 'bn' ? 'লেখার কভার ছবি' : 'Writing Cover Image'}
                     currentPath={editingWriting.coverImage}
-                    suggestedBaseName={`writing-${sanitizeSlug(editingWriting.title.en || editingWriting.id)}`}
+                    suggestedBaseName={`writing-${sanitizeSlug(editingWriting.slug || editingWriting.title.en || editingWriting.id)}`}
                     onChangePath={(nextPath) =>
                       mutateDraft((p) => {
                         p.writings[editingWritingIdx].coverImage = nextPath;
@@ -2522,7 +2522,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     lang={lang}
                     label={lang === 'bn' ? 'পণ্যের ছবি' : 'Product Image'}
                     currentPath={editingProduct.image}
-                    suggestedBaseName={`store-${sanitizeSlug(editingProduct.title.en || editingProduct.id)}`}
+                    suggestedBaseName={`store-${sanitizeSlug(editingProduct.slug || editingProduct.title.en || editingProduct.id)}`}
                     onChangePath={(nextPath) =>
                       mutateDraft((p) => {
                         p.store[editingProductIdx].image = nextPath;

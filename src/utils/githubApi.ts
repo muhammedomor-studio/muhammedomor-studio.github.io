@@ -511,25 +511,86 @@ async function getExistingFileMeta(
   }
 }
 
+async function optimizeImageForSocialUpload(
+  file: File
+): Promise<{ base64: string; ext: string }> {
+  const rawExt =
+    (file.name.split('.').pop() || 'png')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '') || 'png';
+
+  const readRawBase64 = () =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+      reader.onerror = () => reject(new Error('ফাইল পড়া যায়নি'));
+      reader.readAsDataURL(file);
+    });
+
+  const isRasterOptimizable =
+    typeof document !== 'undefined' &&
+    file.type.startsWith('image/') &&
+    rawExt !== 'svg' &&
+    rawExt !== 'gif' &&
+    rawExt !== 'ico';
+
+  if (!isRasterOptimizable || file.size <= 240 * 1024) {
+    return { base64: await readRawBase64(), ext: rawExt };
+  }
+
+  try {
+    const objUrl = URL.createObjectURL(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('Image decode failed'));
+      image.src = objUrl;
+    });
+    URL.revokeObjectURL(objUrl);
+
+    const maxDim = 1280;
+    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const width = Math.max(1, Math.round((img.naturalWidth || 1200) * scale));
+    const height = Math.max(1, Math.round((img.naturalHeight || 675) * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return { base64: await readRawBase64(), ext: rawExt };
+
+    ctx.fillStyle = '#040C24';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+
+    let dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    for (const q of [0.76, 0.68, 0.6]) {
+      const approxBytes = Math.round(((dataUrl.split(',')[1] || '').length * 3) / 4);
+      if (approxBytes <= 240 * 1024) break;
+      dataUrl = canvas.toDataURL('image/jpeg', q);
+    }
+
+    const optimizedBase64 = dataUrl.split(',')[1];
+    if (optimizedBase64) {
+      return { base64: optimizedBase64, ext: 'jpg' };
+    }
+  } catch {
+    // Fallback to raw upload if canvas fails
+  }
+
+  return { base64: await readRawBase64(), ext: rawExt };
+}
+
 export async function uploadImageToGitHub(
   cfg: AdminSessionConfig,
   file: File,
   customBaseName: string
 ): Promise<string> {
-  if (file.size > 3 * 1024 * 1024) {
-    throw new Error('ছবি ৩MB-এর বড়। অনুগ্রহ করে ছোট ফাইল দিন।');
+  if (file.size > 12 * 1024 * 1024) {
+    throw new Error('ছবি ১২MB-এর বড়। অনুগ্রহ করে ছোট ফাইল দিন।');
   }
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('ফাইল পড়া যায়নি'));
-    reader.readAsDataURL(file);
-  });
 
-  const ext =
-    (file.name.split('.').pop() || 'png')
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '') || 'png';
+  const { base64, ext } = await optimizeImageForSocialUpload(file);
   const cleanName = sanitizeSlug(customBaseName || file.name.replace(/\.[^.]+$/, ''));
   const fileName = `${cleanName}.${ext}`;
   const repoPath = `public/assets/${fileName}`;
@@ -543,7 +604,7 @@ export async function uploadImageToGitHub(
       method: 'PUT',
       body: JSON.stringify({
         message: `Upload ${repoPath}`,
-        content: dataUrl.split(',')[1],
+        content: base64,
         branch: cfg.branch,
         ...(existing ? { sha: existing.sha } : {}),
       }),

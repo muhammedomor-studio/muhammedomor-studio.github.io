@@ -28,10 +28,17 @@ export const AdminImageField: React.FC<AdminImageFieldProps> = ({
     : suggestedBaseName;
 
   const [uploadName, setUploadName] = useState(suggestedBaseName);
+  const [uploadNameEdited, setUploadNameEdited] = useState(false);
   const [renameValue, setRenameValue] = useState(existingBase);
   const [localPreview, setLocalPreview] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [doneMsg, setDoneMsg] = useState('');
+
+  useEffect(() => {
+    if (!uploadNameEdited) {
+      setUploadName(suggestedBaseName);
+    }
+  }, [suggestedBaseName, uploadNameEdited]);
 
   useEffect(() => {
     setRenameValue(
@@ -128,7 +135,10 @@ export const AdminImageField: React.FC<AdminImageFieldProps> = ({
               <input
                 type="text"
                 value={uploadName}
-                onChange={(e) => setUploadName(e.target.value)}
+                onChange={(e) => {
+                  setUploadNameEdited(true);
+                  setUploadName(e.target.value);
+                }}
                 placeholder="e.g. my-cover-photo"
                 className="min-w-0 flex-1 rounded-lg border border-white/15 bg-[#071A4A] px-3 py-1.5 text-xs text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none"
               />
