@@ -1,6 +1,8 @@
 [
   {
     "id": "offline-builder-handbook",
+    "slug": "offline-builder-handbook",
+    "legacyIds": [],
     "title": {
       "en": "The Offline-First Builder Handbook (PDF + Templates)",
       "bn": "অফলাইন-প্রথম বিল্ডার হ্যান্ডবুক (ই-বুক ও টেমপ্লেট)"
@@ -46,6 +48,8 @@
   },
   {
     "id": "deepfocus-pro-edition",
+    "slug": "deepfocus-pro-edition",
+    "legacyIds": [],
     "title": {
       "en": "DeepFocus Pro — Lifetime License",
       "bn": "DeepFocus Pro — লাইফটাইম লাইসেন্স"
@@ -91,6 +95,8 @@
   },
   {
     "id": "lantern-poetry-collection",
+    "slug": "lantern-poetry-collection",
+    "legacyIds": [],
     "title": {
       "en": "Lanterns Before Dawn — Illustrated Poetry Zine",
       "bn": "ভোরের প্রদীপ — সচিত্র গল্প ও কবিতা সংকলন"
