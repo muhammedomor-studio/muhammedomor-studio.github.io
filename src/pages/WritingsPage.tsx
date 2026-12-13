@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Bookmark, Check, Copy, Search } from 'lucide-react';
 import { AnimationLevel, Lang, WritingCategory, WritingItem } from '../types/portfolio';
 import { estimateReadingTime, UI_TEXT } from '../utils/i18n';
+import { fullShareUrl } from '../utils/paths';
 import {
   IslamicDivider,
   ResilientImage,
@@ -74,6 +75,41 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
     });
   }, [published, category, query, lang]);
 
+  if (selectedId && !selectedPiece) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-20 text-center sm:px-6">
+        <div className="rounded-2xl border border-[#F5B614]/25 bg-[#071A4A]/70 p-8 sm:p-10">
+          <p className="font-mono text-3xl font-bold text-[#F5B614]">404</p>
+          <h1 className="font-display mt-3 text-2xl font-bold text-[#F4F6FB] sm:text-3xl">
+            {lang === 'bn' ? 'লেখাটি পাওয়া যায়নি' : 'Writing Not Found'}
+          </h1>
+          <p className="mt-2 text-sm text-[#A9B7D6]">
+            {lang === 'bn'
+              ? 'এই লিংকের লেখাটি পাওয়া যায়নি বা এখনো প্রকাশিত হয়নি।'
+              : 'This piece could not be found or is not yet published.'}
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate('/writings')}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#F5B614] px-5 py-2.5 text-sm font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>{t.backToList}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('/')}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-white/20 px-5 py-2.5 text-sm font-medium text-[#F4F6FB] hover:border-[#F5B614] cursor-pointer"
+            >
+              <span>{lang === 'bn' ? 'হোম পেজ' : 'Home'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Dedicated Reader View
   if (selectedPiece) {
     const currentIdx = published.findIndex((w) => w.id === selectedPiece.id);
@@ -100,7 +136,7 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
 
     const handleCopy = async () => {
       try {
-        await navigator.clipboard.writeText(window.location.href);
+        await navigator.clipboard.writeText(fullShareUrl(`/writings/${selectedPiece.id}`, lang));
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1800);
       } catch {

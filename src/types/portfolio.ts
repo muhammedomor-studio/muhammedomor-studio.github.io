@@ -39,6 +39,17 @@ export interface TimelineEntry {
   description: BilingualText;
 }
 
+export type AnimatablePageKey = 'home' | 'projects' | 'writings' | 'store' | 'about' | 'contact';
+
+export interface AnimationTimings {
+  roleRotationSec: number;
+  pageTransitionSec: number;
+  scrollRevealSec: number;
+  headlineWordSec: number;
+  marqueeSec: number;
+  perPageSec?: Partial<Record<AnimatablePageKey, number>>;
+}
+
 export interface SiteConfig {
   name: string;
   brandMark: string;
@@ -46,6 +57,7 @@ export interface SiteConfig {
   heroBackground: string;
   defaultLang: Lang;
   animationLevel: AnimationLevel;
+  animationTimings?: AnimationTimings;
   email: string;
   whatsapp: string;
   github: string;

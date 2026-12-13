@@ -20,7 +20,7 @@ export const SalamSplash: React.FC<SalamSplashProps> = ({ salam, lang, onComplet
   useEffect(() => {
     setTypedLength(0);
     setProgress(0);
-    const totalMs = Math.max(1800, salam.durationMs);
+    const totalMs = Math.max(500, salam.durationMs);
 
     const stepMs = Math.max(16, Math.floor(1100 / Math.max(1, subtitle.length)));
     const typer = window.setInterval(() => {
@@ -199,15 +199,17 @@ export const SalamSplash: React.FC<SalamSplashProps> = ({ salam, lang, onComplet
 interface PageTransitionProps {
   routeKey: string;
   animationLevel: AnimationLevel;
+  durationSec?: number;
   children: React.ReactNode;
 }
 
 export const PageTransition: React.FC<PageTransitionProps> = ({
   routeKey,
   animationLevel,
+  durationSec,
   children,
 }) => {
-  if (animationLevel === 'off') {
+  if (animationLevel === 'off' || (durationSec !== undefined && durationSec <= 0)) {
     return <div key={routeKey}>{children}</div>;
   }
 
@@ -271,27 +273,30 @@ interface KineticRoleRotatorProps {
   roles: BilingualText[];
   lang: Lang;
   animationLevel: AnimationLevel;
+  intervalSec?: number;
 }
 
 export const KineticRoleRotator: React.FC<KineticRoleRotatorProps> = ({
   roles,
   lang,
   animationLevel,
+  intervalSec = 3.1,
 }) => {
   const [index, setIndex] = useState(0);
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
     if (roles.length <= 1 || animationLevel === 'off') return;
+    const intervalMs = Math.max(500, Math.round(intervalSec * 1000));
     const timer = window.setInterval(() => {
       setVisible(false);
       window.setTimeout(() => {
         setIndex((prev) => (prev + 1) % roles.length);
         setVisible(true);
       }, 260);
-    }, 3100);
+    }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [roles.length, animationLevel]);
+  }, [roles.length, animationLevel, intervalSec]);
 
   const current = roles[index % Math.max(1, roles.length)]?.[lang] || '';
 
@@ -354,10 +359,13 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
   return (
     <div
       ref={ref}
-      className={`${className} transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`${className} transition-all ease-[cubic-bezier(0.22,1,0.36,1)] ${
         shown ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-6 scale-[0.98]'
       }`}
-      style={{ transitionDelay: `${delayMs}ms` }}
+      style={{
+        transitionDelay: `${delayMs}ms`,
+        transitionDuration: 'var(--anim-scroll-dur, 0.7s)',
+      }}
     >
       {children}
     </div>

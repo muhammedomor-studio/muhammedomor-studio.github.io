@@ -1,24 +1,34 @@
 import React, { useMemo, useState } from 'react';
-import { ExternalLink, GitBranch, Search, X } from 'lucide-react';
+import { ArrowLeft, Check, Copy, ExternalLink, GitBranch, Search, X } from 'lucide-react';
 import { AnimationLevel, Lang, ProjectItem } from '../types/portfolio';
 import { UI_TEXT } from '../utils/i18n';
+import { fullShareUrl } from '../utils/paths';
 import { ResilientImage, ScrollReveal, StaggeredHeadline } from '../components/MotionPrimitives';
 
 interface ProjectsPageProps {
   projects: ProjectItem[];
   lang: Lang;
   animationLevel: AnimationLevel;
+  selectedId?: string;
+  onNavigate: (path: string) => void;
 }
 
 export const ProjectsPage: React.FC<ProjectsPageProps> = ({
   projects,
   lang,
   animationLevel,
+  selectedId,
+  onNavigate,
 }) => {
   const t = UI_TEXT[lang].projects;
   const [category, setCategory] = useState<string>('all');
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<ProjectItem | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  const selected = useMemo(
+    () => (selectedId ? projects.find((p) => p.id === selectedId) || null : null),
+    [projects, selectedId]
+  );
 
   const categories = useMemo(() => {
     const unique = Array.from(new Set(projects.map((p) => p.category).filter(Boolean)));
@@ -38,6 +48,51 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
       );
     });
   }, [projects, category, query, lang]);
+
+  const copyProjectLink = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(fullShareUrl(`/projects/${id}`, lang));
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  if (selectedId && !selected) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-20 text-center sm:px-6">
+        <div className="rounded-2xl border border-[#F5B614]/25 bg-[#071A4A]/70 p-8 sm:p-10">
+          <p className="font-mono text-3xl font-bold text-[#F5B614]">404</p>
+          <h1 className="font-display mt-3 text-2xl font-bold text-[#F4F6FB] sm:text-3xl">
+            {lang === 'bn' ? 'প্রজেক্টটি পাওয়া যায়নি' : 'Project Not Found'}
+          </h1>
+          <p className="mt-2 text-sm text-[#A9B7D6]">
+            {lang === 'bn'
+              ? 'এই লিংকের প্রজেক্টটি সরানো হয়েছে অথবা ভুল ঠিকানায় আসা হয়েছে।'
+              : 'This project link could not be found or may have been removed.'}
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate('/projects')}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#F5B614] px-5 py-2.5 text-sm font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>{lang === 'bn' ? 'সব প্রজেক্ট দেখুন' : 'All Projects'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('/')}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-white/20 px-5 py-2.5 text-sm font-medium text-[#F4F6FB] hover:border-[#F5B614] cursor-pointer"
+            >
+              <span>{lang === 'bn' ? 'হোম পেজ' : 'Home'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
@@ -89,7 +144,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
           {filtered.map((project, idx) => (
             <ScrollReveal key={project.id} delayMs={idx * 55} animationLevel={animationLevel}>
               <article
-                onClick={() => setSelected(project)}
+                onClick={() => onNavigate(`/projects/${project.id}`)}
                 className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-white/10 bg-[#071A4A]/80 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55"
               >
                 <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
@@ -128,7 +183,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
       {selected && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={() => setSelected(null)}
+          onClick={() => onNavigate('/projects')}
           role="dialog"
           aria-modal="true"
         >
@@ -138,7 +193,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
           >
             <button
               type="button"
-              onClick={() => setSelected(null)}
+              onClick={() => onNavigate('/projects')}
               aria-label={t.close}
               className="absolute right-4 top-4 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/20 bg-[#040C24]/80 text-[#F4F6FB] hover:border-[#F5B614] hover:text-[#F5B614] cursor-pointer"
             >
@@ -183,13 +238,13 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
                     href={selected.link}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#F5B614] px-5 py-2.5 text-sm font-semibold text-[#040C24] hover:bg-[#FFE08A]"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#F5B614] px-5 py-2.5 text-sm font-semibold text-[#040C24] hover:bg-[#FFE08A]"
                   >
                     <ExternalLink className="h-4 w-4" />
                     <span>{t.viewLive}</span>
                   </a>
                 ) : (
-                  <span className="text-sm text-[#A9B7D6]">{t.comingSoon}</span>
+                  <span className="inline-flex items-center text-sm text-[#A9B7D6]">{t.comingSoon}</span>
                 )}
 
                 {selected.repoLink && (
@@ -197,12 +252,29 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
                     href={selected.repoLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-lg border border-white/20 px-5 py-2.5 text-sm font-semibold text-[#F4F6FB] hover:border-[#F5B614] hover:text-[#F5B614]"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-white/20 px-5 py-2.5 text-sm font-semibold text-[#F4F6FB] hover:border-[#F5B614] hover:text-[#F5B614]"
                   >
                     <GitBranch className="h-4 w-4" />
                     <span>{t.viewRepo}</span>
                   </a>
                 )}
+
+                <button
+                  type="button"
+                  onClick={() => void copyProjectLink(selected.id)}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-white/20 px-4 py-2.5 text-sm font-medium text-[#FFE08A] hover:border-[#F5B614] cursor-pointer"
+                >
+                  {linkCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                  <span>
+                    {linkCopied
+                      ? lang === 'bn'
+                        ? 'লিংক কপি হয়েছে'
+                        : 'Link Copied'
+                      : lang === 'bn'
+                        ? 'শেয়ার লিংক কপি'
+                        : 'Copy Link'}
+                  </span>
+                </button>
               </div>
             </div>
           </div>
@@ -211,3 +283,4 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
     </div>
   );
 };
+

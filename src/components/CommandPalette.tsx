@@ -42,8 +42,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             id: `proj-${p.id}`,
             group: 'project',
             title: p.title,
-            subtitle: `${p.category.toUpperCase()} · ${p.desc[lang].slice(0, 65)}`,
-            path: '/projects',
+            subtitle: `${p.category.toUpperCase()} · ${(p.desc[lang] || p.desc.bn || p.desc.en).slice(0, 65)}`,
+            path: `/projects/${p.id}`,
           });
         }
       });

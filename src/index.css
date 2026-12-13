@@ -159,15 +159,15 @@ body {
 }
 
 .animate-page-enter {
-  animation: pageStageEnter 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pageStageEnter var(--anim-page-dur, 0.62s) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-page-veil {
-  animation: pageVeilSweep 0.68s cubic-bezier(0.77, 0, 0.175, 1) both;
+  animation: pageVeilSweep var(--anim-page-dur, 0.68s) cubic-bezier(0.77, 0, 0.175, 1) both;
 }
 
 .animate-word-mask {
-  animation: wordMaskRise 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: wordMaskRise var(--anim-headline-dur, 0.72s) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-calligraphy {
@@ -199,7 +199,7 @@ body {
 .animate-marquee {
   display: flex;
   width: max-content;
-  animation: marqueeScroll 34s linear infinite;
+  animation: marqueeScroll var(--anim-marquee-dur, 34s) linear infinite;
 }
 
 .animate-marquee:hover {
@@ -208,7 +208,7 @@ body {
 
 .animate-sweep-line {
   transform-origin: left center;
-  animation: sweepLine 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sweepLine var(--anim-page-dur, 0.75s) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

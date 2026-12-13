@@ -1,7 +1,26 @@
-export const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
 export const LIVE_COMMIT_SHA_KEY = 'omorLiveCommitSha';
 export const DEFAULT_PUBLIC_REPO = 'muhammedomor-studio/portfolio';
 export const DEFAULT_PUBLIC_BRANCH = 'main';
+
+function resolveRuntimeBasePath(): string {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    if (host.endsWith('.github.io')) {
+      const firstSeg = window.location.pathname.split('/').filter(Boolean)[0];
+      if (firstSeg === 'portfolio' || import.meta.env.BASE_URL === '/portfolio/') {
+        return '/portfolio';
+      }
+      return '';
+    }
+    if (host !== 'localhost' && host !== '127.0.0.1' && !host.endsWith('.run.app')) {
+      // Custom domain serves from root '/'
+      return '';
+    }
+  }
+  return (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+}
+
+export const BASE_PATH = resolveRuntimeBasePath();
 
 export function assetUrl(relPath: string): string {
   if (!relPath) return '';
@@ -65,6 +84,21 @@ export function setCachedLiveCommitSha(sha: string): void {
 export function appHref(routePath: string): string {
   const clean = routePath.startsWith('/') ? routePath : `/${routePath}`;
   return `${BASE_PATH}${clean}` || '/';
+}
+
+export function localizedHref(routePath: string, lang: 'en' | 'bn'): string {
+  const clean = (routePath.startsWith('/') ? routePath : `/${routePath}`)
+    .replace(/^\/(en|bn)(?=\/|$)/, '') || '/';
+  if (lang === 'bn') {
+    return `${BASE_PATH}/bn${clean === '/' ? '/' : clean}`;
+  }
+  return `${BASE_PATH}${clean}` || '/';
+}
+
+export function fullShareUrl(routePath: string, lang?: 'en' | 'bn'): string {
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const path = lang ? localizedHref(routePath, lang) : appHref(routePath);
+  return `${origin}${path}`;
 }
 
 export function stripBasePath(pathname: string): string {

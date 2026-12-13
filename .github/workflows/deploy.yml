@@ -48,6 +48,7 @@ jobs:
         env:
           GITHUB_PAGES: "true"
           VITE_BASE_PATH: "${{ steps.pages.outputs.base_path }}/"
+          VITE_SITE_URL: "${{ steps.pages.outputs.origin }}${{ steps.pages.outputs.base_path }}/"
         run: npm run build
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

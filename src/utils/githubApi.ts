@@ -169,12 +169,21 @@ export async function ensurePagesWorkflowMode(cfg: AdminSessionConfig): Promise<
   ok: boolean;
   buildType: PagesBuildType;
   switched: boolean;
+  cname: string | null;
+  htmlUrl: string;
 }> {
   let detected: PagesBuildType = 'unknown';
+  let cname: string | null = null;
+  let htmlUrl = '';
   try {
-    const info = await githubFetch<{ build_type?: string }>(cfg.token, `/repos/${cfg.repo}/pages`);
+    const info = await githubFetch<{ build_type?: string; cname?: string | null; html_url?: string }>(
+      cfg.token,
+      `/repos/${cfg.repo}/pages`
+    );
+    cname = info.cname || null;
+    htmlUrl = info.html_url || '';
     if (info.build_type === 'workflow') {
-      return { ok: true, buildType: 'workflow', switched: false };
+      return { ok: true, buildType: 'workflow', switched: false, cname, htmlUrl };
     }
     if (info.build_type === 'legacy') {
       detected = 'legacy';
@@ -183,9 +192,52 @@ export async function ensurePagesWorkflowMode(cfg: AdminSessionConfig): Promise<
       method: 'PUT',
       body: JSON.stringify({ build_type: 'workflow' }),
     });
-    return { ok: true, buildType: 'workflow', switched: true };
+    return { ok: true, buildType: 'workflow', switched: true, cname, htmlUrl };
   } catch {
-    return { ok: false, buildType: detected, switched: false };
+    return { ok: false, buildType: detected, switched: false, cname, htmlUrl };
+  }
+}
+
+export async function triggerWorkflowRebuild(cfg: AdminSessionConfig): Promise<boolean> {
+  try {
+    await githubFetch(cfg.token, `/repos/${cfg.repo}/actions/workflows/deploy.yml/dispatches`, {
+      method: 'POST',
+      body: JSON.stringify({ ref: cfg.branch }),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function updateCustomDomainOnGitHub(
+  cfg: AdminSessionConfig,
+  rawDomain: string | null
+): Promise<{ ok: boolean; cname: string | null; rebuilt: boolean; error?: string }> {
+  const cleanDomain = rawDomain
+    ? rawDomain
+        .trim()
+        .replace(/^https?:\/\//i, '')
+        .replace(/\/.*$/, '')
+        .toLowerCase()
+    : null;
+  try {
+    await githubFetch(cfg.token, `/repos/${cfg.repo}/pages`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        build_type: 'workflow',
+        cname: cleanDomain || null,
+      }),
+    });
+    const rebuilt = await triggerWorkflowRebuild(cfg);
+    return { ok: true, cname: cleanDomain || null, rebuilt };
+  } catch (err) {
+    return {
+      ok: false,
+      cname: cleanDomain || null,
+      rebuilt: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
   }
 }
 

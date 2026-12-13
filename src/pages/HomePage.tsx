@@ -92,7 +92,12 @@ export const HomePage: React.FC<HomePageProps> = ({
               </p>
 
               <div className="mt-3 text-sm sm:text-base">
-                <KineticRoleRotator roles={site.roles} lang={lang} animationLevel={anim} />
+                <KineticRoleRotator
+                  roles={site.roles}
+                  lang={lang}
+                  animationLevel={anim}
+                  intervalSec={site.animationTimings?.roleRotationSec}
+                />
               </div>
 
               <h1
@@ -282,7 +287,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <ScrollReveal key={project.id} delayMs={idx * 85} animationLevel={anim}>
                 <SpotlightCard
                   animationLevel={anim}
-                  onClick={() => onNavigate('/projects')}
+                  onClick={() => onNavigate(`/projects/${project.id}`)}
                   className="group flex h-full cursor-pointer flex-col rounded-xl border border-white/10 bg-[#071A4A]/80 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55"
                 >
                   <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">

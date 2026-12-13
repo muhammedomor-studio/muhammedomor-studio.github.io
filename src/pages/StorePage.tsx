@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Lang, SiteConfig, StoreProduct } from '../types/portfolio';
 import { formatBDT, UI_TEXT } from '../utils/i18n';
+import { fullShareUrl } from '../utils/paths';
 import { ResilientImage, ScrollReveal, StaggeredHeadline } from '../components/MotionPrimitives';
 
 interface BagEntry {
@@ -51,6 +52,7 @@ export const StorePage: React.FC<StorePageProps> = ({
   const [bagOpen, setBagOpen] = useState(false);
   const [bag, setBag] = useState<Record<string, number>>({});
   const [receiptCopied, setReceiptCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [orderRef] = useState(() => `ORD-${Date.now().toString(36).slice(-5).toUpperCase()}`);
 
   const visibleProducts = useMemo(
@@ -132,6 +134,41 @@ export const StorePage: React.FC<StorePageProps> = ({
     () => (selectedId ? visibleProducts.find((p) => p.id === selectedId) || null : null),
     [visibleProducts, selectedId]
   );
+
+  if (selectedId && !selectedProduct) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-20 text-center sm:px-6">
+        <div className="rounded-2xl border border-[#F5B614]/25 bg-[#071A4A]/70 p-8 sm:p-10">
+          <p className="font-mono text-3xl font-bold text-[#F5B614]">404</p>
+          <h1 className="font-display mt-3 text-2xl font-bold text-[#F4F6FB] sm:text-3xl">
+            {lang === 'bn' ? 'পণ্যটি পাওয়া যায়নি' : 'Product Not Found'}
+          </h1>
+          <p className="mt-2 text-sm text-[#A9B7D6]">
+            {lang === 'bn'
+              ? 'এই লিংকের পণ্যটি স্টোরে পাওয়া যায়নি বা সাময়িকভাবে লুকানো আছে।'
+              : 'This product link could not be found or is currently unavailable.'}
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate('/store')}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#F5B614] px-5 py-2.5 text-sm font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>{t.backToStore}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('/')}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-white/20 px-5 py-2.5 text-sm font-medium text-[#F4F6FB] hover:border-[#F5B614] cursor-pointer"
+            >
+              <span>{lang === 'bn' ? 'হোম পেজ' : 'Home'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Product Detail View (PDP)
   if (selectedProduct) {
@@ -316,6 +353,33 @@ export const StorePage: React.FC<StorePageProps> = ({
                     <span>{t.inquireEmail}</span>
                   </a>
                 )}
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(
+                        fullShareUrl(`/store/${selectedProduct.id}`, lang)
+                      );
+                      setLinkCopied(true);
+                      window.setTimeout(() => setLinkCopied(false), 1800);
+                    } catch {
+                      // ignore clipboard errors
+                    }
+                  }}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-white/15 px-5 py-2.5 text-xs font-medium text-[#FFE08A] hover:border-[#F5B614] cursor-pointer"
+                >
+                  {linkCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  <span>
+                    {linkCopied
+                      ? lang === 'bn'
+                        ? 'শেয়ার লিংক কপি হয়েছে'
+                        : 'Share Link Copied'
+                      : lang === 'bn'
+                        ? 'পণ্যের শেয়ার লিংক কপি করুন'
+                        : 'Copy Product Share Link'}
+                  </span>
+                </button>
               </div>
             </div>
           </div>

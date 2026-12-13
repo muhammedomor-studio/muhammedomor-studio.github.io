@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   BookOpen,
   Check,
@@ -16,6 +17,8 @@ import {
   FolderPlus,
   KeyRound,
   LayoutDashboard,
+  LayoutGrid,
+  Link2,
   Lock,
   LogOut,
   Plus,
@@ -27,9 +30,10 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { AdminCustomizeSection } from '../components/AdminCustomizeSection';
 import { AdminImageField } from '../components/AdminImageField';
+import { AdminLinksTab } from '../components/AdminLinksTab';
 import {
-  AnimationLevel,
   ExtraPageFolder,
   ExtraPageItem,
   Lang,
@@ -59,9 +63,17 @@ import {
   verifyRepoWriteAccess,
 } from '../utils/githubApi';
 import { estimateReadingTime } from '../utils/i18n';
-import { appHref } from '../utils/paths';
+import { appHref, fullShareUrl } from '../utils/paths';
 
-type AdminTab = 'overview' | 'projects' | 'writings' | 'store' | 'pages' | 'about' | 'settings';
+type AdminTab =
+  | 'overview'
+  | 'projects'
+  | 'writings'
+  | 'store'
+  | 'pages'
+  | 'links'
+  | 'about'
+  | 'settings';
 
 interface AdminPageProps {
   initialBundle: PortfolioBundle;
@@ -99,8 +111,9 @@ const ADMIN_COPY = {
       writings: 'Writings',
       store: 'Store',
       pages: 'Extra Pages',
+      links: 'Links & Share',
       about: 'About',
-      settings: 'Settings & Token',
+      settings: 'Customize & Settings',
     },
     edit: 'Edit',
     closeEditor: 'Done',
@@ -142,8 +155,9 @@ const ADMIN_COPY = {
       writings: 'গল্প ও কবিতা',
       store: 'স্টোর ও বিক্রয়',
       pages: 'এক্সট্রা পেজ',
+      links: 'লিংক ও শেয়ার',
       about: 'পরিচিতি',
-      settings: 'সেটিংস ও টোকেন',
+      settings: 'কাস্টমাইজ ও সেটিংস',
     },
     edit: 'এডিট',
     closeEditor: 'সম্পন্ন',
@@ -195,7 +209,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [statusText, setStatusText] = useState('');
   const [bannerMsg, setBannerMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [pagesMode, setPagesMode] = useState<PagesBuildType>('unknown');
+  const [pagesCname, setPagesCname] = useState<string | null>(null);
+  const [pagesHtmlUrl, setPagesHtmlUrl] = useState<string>('');
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [studioMenuOpen, setStudioMenuOpen] = useState(false);
 
   // Folder collapse & single-item focused editors
   const [openFolders, setOpenFolders] = useState<Record<string, boolean>>({});
@@ -265,6 +282,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         setDraft(loaded.bundle);
         setShas(loaded.shas);
         setPagesMode(pagesStatus.buildType);
+        setPagesCname(pagesStatus.cname);
+        setPagesHtmlUrl(pagesStatus.htmlUrl);
         if (pagesStatus.switched) {
           setBannerMsg({
             type: 'ok',
@@ -308,6 +327,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       setDraft(loaded.bundle);
       setShas(loaded.shas);
       setPagesMode(pagesStatus.buildType);
+      setPagesCname(pagesStatus.cname);
+      setPagesHtmlUrl(pagesStatus.htmlUrl);
       if (pagesStatus.switched) {
         setBannerMsg({
           type: 'ok',
@@ -655,8 +676,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
   // ==================== ADMIN STUDIO WORKSPACE ====================
   const inputCls =
-    'mt-1 w-full rounded-lg border border-white/15 bg-[#040C24] px-3 py-2 text-sm text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none';
+    'mt-1 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#040C24] px-3.5 py-2 text-sm text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none';
   const labelCls = 'block text-xs font-medium text-[#A9B7D6] mt-3';
+
+  const copyShare = async (key: string, routePath: string, targetLang?: Lang) => {
+    try {
+      await navigator.clipboard.writeText(fullShareUrl(routePath, targetLang));
+      setCopiedSlug(key);
+      window.setTimeout(() => setCopiedSlug(null), 1600);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const tabs: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> = [
     { id: 'overview', label: txt.tabs.overview, icon: <LayoutDashboard className="h-4 w-4" /> },
@@ -664,6 +695,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     { id: 'writings', label: txt.tabs.writings, icon: <BookOpen className="h-4 w-4" /> },
     { id: 'store', label: txt.tabs.store, icon: <ShoppingBag className="h-4 w-4" /> },
     { id: 'pages', label: txt.tabs.pages, icon: <FileText className="h-4 w-4" /> },
+    { id: 'links', label: txt.tabs.links, icon: <Link2 className="h-4 w-4" /> },
     { id: 'about', label: txt.tabs.about, icon: <User className="h-4 w-4" /> },
     { id: 'settings', label: txt.tabs.settings, icon: <Settings className="h-4 w-4" /> },
   ];
@@ -692,11 +724,88 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       ? draft.extraPages.pages.findIndex((p) => p.id === editingExtraPage.id)
       : -1;
 
+  const hasActiveMobileEditor =
+    (activeTab === 'projects' && Boolean(editingProject)) ||
+    (activeTab === 'writings' && Boolean(editingWriting)) ||
+    (activeTab === 'store' && Boolean(editingProduct)) ||
+    (activeTab === 'pages' && Boolean(editingExtraPage));
+
+  const closeActiveMobileEditor = () => {
+    if (activeTab === 'projects') setEditingProjectId(null);
+    else if (activeTab === 'writings') setEditingWritingId(null);
+    else if (activeTab === 'store') setEditingProductId(null);
+    else if (activeTab === 'pages') setEditingExtraPageId(null);
+  };
+
+  const activeTabLabel = tabs.find((t) => t.id === activeTab)?.label || txt.studioTitle;
+  const isStudioSecondaryActive =
+    activeTab === 'pages' || activeTab === 'links' || activeTab === 'about' || activeTab === 'settings';
+
   return (
-    <div className="min-h-screen bg-[#040C24] px-4 py-8 text-[#F4F6FB] sm:px-6">
-      <div className="mx-auto max-w-6xl">
-        {/* Top Control Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#F5B614]/35 bg-[#071A4A] p-4 sm:p-5">
+    <div className="min-h-screen bg-[#040C24] pb-28 text-[#F4F6FB] md:px-6 md:py-6 md:pb-12">
+      {/* Sticky Mobile App Top Bar (56px) */}
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-white/10 bg-[#051030]/95 px-3 backdrop-blur-md md:hidden">
+        <div className="flex min-w-0 items-center gap-2">
+          {hasActiveMobileEditor ? (
+            <button
+              type="button"
+              onClick={closeActiveMobileEditor}
+              aria-label={txt.closeEditor}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[#FFE08A] hover:bg-white/5 cursor-pointer"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+          ) : (
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F5B614]/15 font-display text-sm font-bold text-[#F5B614]">
+              MO
+            </span>
+          )}
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-[#F4F6FB]">
+              {hasActiveMobileEditor ? txt.edit : activeTabLabel}
+            </p>
+            <p className="truncate text-[11px] text-[#A9B7D6]">
+              {dirty ? txt.unsaved : statusText || sessionCfg.repo}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleLang}
+            className="min-h-[44px] rounded-xl border border-white/15 bg-[#071A4A] px-2.5 text-xs font-semibold text-[#FFE08A] cursor-pointer whitespace-nowrap"
+          >
+            {lang === 'bn' ? 'EN' : 'বাং'}
+          </button>
+          <button
+            type="button"
+            onClick={handleReload}
+            disabled={busy}
+            aria-label={txt.reload}
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/15 bg-[#071A4A] text-[#F4F6FB] cursor-pointer"
+          >
+            <RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} />
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSaveAll()}
+            disabled={busy}
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold cursor-pointer whitespace-nowrap ${
+              dirty
+                ? 'bg-[#F5B614] text-[#040C24]'
+                : 'border border-[#F5B614]/45 bg-[#071A4A] text-[#FFE08A]'
+            }`}
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>{busy ? '...' : lang === 'bn' ? 'লাইভ' : 'Save'}</span>
+          </button>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-6xl px-3 pt-4 md:px-0 md:pt-0">
+        {/* Desktop Top Control Bar */}
+        <div className="hidden flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#F5B614]/35 bg-[#071A4A] p-5 md:flex">
           <div>
             <h1 className="font-display text-2xl font-bold text-[#F4F6FB]">{txt.studioTitle}</h1>
             <p className="text-xs text-[#A9B7D6]">
@@ -708,14 +817,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             <button
               type="button"
               onClick={onToggleLang}
-              className="rounded-lg border border-[#F5B614]/45 bg-[#040C24] px-3 py-2 text-xs font-semibold text-[#FFE08A] cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] rounded-xl border border-[#F5B614]/45 bg-[#040C24] px-3.5 py-2 text-xs font-semibold text-[#FFE08A] cursor-pointer whitespace-nowrap"
             >
               {lang === 'bn' ? 'English' : 'বাংলা'}
             </button>
             <button
               type="button"
               onClick={handleExportBackup}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 px-3 py-2 text-xs font-medium text-[#A9B7D6] hover:text-[#F4F6FB] cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/20 px-3 py-2 text-xs font-medium text-[#A9B7D6] hover:text-[#F4F6FB] cursor-pointer whitespace-nowrap"
             >
               <Download className="h-3.5 w-3.5" />
               <span>{txt.backup}</span>
@@ -724,7 +833,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               type="button"
               onClick={handleReload}
               disabled={busy}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 px-3 py-2 text-xs font-medium text-[#F4F6FB] hover:border-[#F5B614] cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/20 px-3 py-2 text-xs font-medium text-[#F4F6FB] hover:border-[#F5B614] cursor-pointer whitespace-nowrap"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>{txt.reload}</span>
@@ -733,7 +842,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               type="button"
               onClick={() => handleSaveAll()}
               disabled={busy}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#F5B614] px-4 py-2 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-4 py-2 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer whitespace-nowrap"
             >
               <Save className="h-3.5 w-3.5" />
               <span>{busy ? txt.saving : txt.saveBtn}</span>
@@ -742,7 +851,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               href={appHref('/')}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 px-3 py-2 text-xs font-medium text-[#FFE08A] hover:border-[#F5B614] whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/20 px-3 py-2 text-xs font-medium text-[#FFE08A] hover:border-[#F5B614] whitespace-nowrap"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span>{txt.viewLiveSite}</span>
@@ -750,7 +859,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 px-3 py-2 text-xs font-medium text-red-300 hover:bg-red-950/50 cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/20 px-3 py-2 text-xs font-medium text-red-300 hover:bg-red-950/50 cursor-pointer whitespace-nowrap"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>{txt.logout}</span>
@@ -773,7 +882,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 href={`https://github.com/${sessionCfg.repo}/settings/pages`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-3 py-1.5 font-semibold text-[#040C24] hover:bg-amber-300"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-amber-400 px-3 py-1.5 font-semibold text-[#040C24] hover:bg-amber-300"
               >
                 <span>{lang === 'bn' ? 'Pages সেটিংস খুলুন' : 'Open Pages Settings'}</span>
                 <ExternalLink className="h-3 w-3" />
@@ -783,6 +892,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 onClick={async () => {
                   const res = await ensurePagesWorkflowMode(sessionCfg);
                   setPagesMode(res.buildType);
+                  setPagesCname(res.cname);
+                  setPagesHtmlUrl(res.htmlUrl);
                   if (res.buildType === 'workflow') {
                     setBannerMsg({
                       type: 'ok',
@@ -793,7 +904,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     });
                   }
                 }}
-                className="rounded-lg border border-amber-300/40 px-3 py-1.5 font-medium text-amber-100 hover:bg-amber-900/40 cursor-pointer"
+                className="min-h-[44px] rounded-lg border border-amber-300/40 px-3 py-1.5 font-medium text-amber-100 hover:bg-amber-900/40 cursor-pointer"
               >
                 {lang === 'bn' ? 'পুনরায় যাচাই করুন' : 'Re-check'}
               </button>
@@ -824,14 +935,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
         )}
 
-        {/* Navigation Tabs */}
-        <div className="mt-6 flex flex-wrap gap-1.5 rounded-xl border border-white/10 bg-[#071A4A] p-1.5">
+        {/* Desktop Navigation Tabs */}
+        <div className="mt-6 hidden flex-wrap gap-1.5 rounded-xl border border-white/10 bg-[#071A4A] p-1.5 md:flex">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === tab.id
                   ? 'bg-[#F5B614] text-[#040C24]'
                   : 'text-[#A9B7D6] hover:bg-white/5 hover:text-[#F4F6FB]'
@@ -970,17 +1081,33 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             </div>
 
             {editingProject && editingProjectIdx >= 0 && (
-              <div className="rounded-2xl border border-[#F5B614]/50 bg-[#071A4A] p-6">
+              <div className="rounded-2xl border border-[#F5B614]/50 bg-[#071A4A] p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                   <strong className="text-base text-[#FFE08A]">
                     {editingProject.title || 'Project Editor'}
                   </strong>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void copyShare(`proj-en-${editingProject.id}`, `/projects/${editingProject.id}`, 'en')}
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-white/15 px-3 py-1.5 text-xs text-[#F4F6FB] cursor-pointer"
+                    >
+                      {copiedSlug === `proj-en-${editingProject.id}` ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                      <span>Copy EN</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void copyShare(`proj-bn-${editingProject.id}`, `/projects/${editingProject.id}`, 'bn')}
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#F5B614]/35 px-3 py-1.5 text-xs text-[#FFE08A] cursor-pointer"
+                    >
+                      {copiedSlug === `proj-bn-${editingProject.id}` ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                      <span>বাংলা (/bn/)</span>
+                    </button>
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => handleSaveAll(`Update project: ${editingProject.title}`)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614] px-3 py-1 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-[#F5B614] px-3.5 py-1.5 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
                     >
                       <Save className="h-3.5 w-3.5" />
                       <span>{busy ? txt.saving : txt.publishInline}</span>
@@ -988,7 +1115,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     <button
                       type="button"
                       onClick={() => setEditingProjectId(null)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/20 px-3 py-1 text-xs text-[#F4F6FB] cursor-pointer"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-white/20 px-3 py-1.5 text-xs text-[#F4F6FB] cursor-pointer"
                     >
                       <X className="h-3.5 w-3.5" />
                       <span>{txt.closeEditor}</span>
@@ -1268,7 +1395,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             </div>
 
             {editingWriting && editingWritingIdx >= 0 && (
-              <div className="rounded-2xl border border-[#F5B614]/50 bg-[#071A4A] p-6">
+              <div className="rounded-2xl border border-[#F5B614]/50 bg-[#071A4A] p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                   <div>
                     <strong className="text-base text-[#FFE08A]">
@@ -1278,14 +1405,30 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       ~{estimateReadingTime(editingWriting.content[lang] || '')} min read
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void copyShare(`writing-en-${editingWriting.id}`, `/writings/${editingWriting.id}`, 'en')}
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-white/15 px-3 py-1.5 text-xs text-[#F4F6FB] cursor-pointer"
+                    >
+                      {copiedSlug === `writing-en-${editingWriting.id}` ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                      <span>Copy EN</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void copyShare(`writing-bn-${editingWriting.id}`, `/writings/${editingWriting.id}`, 'bn')}
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#F5B614]/35 px-3 py-1.5 text-xs text-[#FFE08A] cursor-pointer"
+                    >
+                      {copiedSlug === `writing-bn-${editingWriting.id}` ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                      <span>বাংলা (/bn/)</span>
+                    </button>
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() =>
                         handleSaveAll(`Update writing: ${editingWriting.title.en || editingWriting.id}`)
                       }
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614] px-3 py-1 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-[#F5B614] px-3.5 py-1.5 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
                     >
                       <Save className="h-3.5 w-3.5" />
                       <span>{busy ? txt.saving : txt.publishInline}</span>
@@ -1293,7 +1436,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     <button
                       type="button"
                       onClick={() => setEditingWritingId(null)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/20 px-3 py-1 text-xs text-[#F4F6FB] cursor-pointer"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-white/20 px-3 py-1.5 text-xs text-[#F4F6FB] cursor-pointer"
                     >
                       <X className="h-3.5 w-3.5" />
                       <span>{txt.closeEditor}</span>
@@ -1613,19 +1756,35 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             </div>
 
             {editingProduct && editingProductIdx >= 0 && (
-              <div className="rounded-2xl border border-[#F5B614]/50 bg-[#071A4A] p-6">
+              <div className="rounded-2xl border border-[#F5B614]/50 bg-[#071A4A] p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                   <strong className="text-base text-[#FFE08A]">
                     {editingProduct.title[lang] || editingProduct.title.bn || editingProduct.title.en} · ৳{editingProduct.priceBDT}
                   </strong>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void copyShare(`store-en-${editingProduct.id}`, `/store/${editingProduct.id}`, 'en')}
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-white/15 px-3 py-1.5 text-xs text-[#F4F6FB] cursor-pointer"
+                    >
+                      {copiedSlug === `store-en-${editingProduct.id}` ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                      <span>Copy EN</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void copyShare(`store-bn-${editingProduct.id}`, `/store/${editingProduct.id}`, 'bn')}
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#F5B614]/35 px-3 py-1.5 text-xs text-[#FFE08A] cursor-pointer"
+                    >
+                      {copiedSlug === `store-bn-${editingProduct.id}` ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                      <span>বাংলা (/bn/)</span>
+                    </button>
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() =>
                         handleSaveAll(`Update store product: ${editingProduct.title.en || editingProduct.id}`)
                       }
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614] px-3 py-1 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-[#F5B614] px-3.5 py-1.5 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
                     >
                       <Save className="h-3.5 w-3.5" />
                       <span>{busy ? txt.saving : txt.publishInline}</span>
@@ -1633,7 +1792,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     <button
                       type="button"
                       onClick={() => setEditingProductId(null)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/20 px-3 py-1 text-xs text-[#F4F6FB] cursor-pointer"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-white/20 px-3 py-1.5 text-xs text-[#F4F6FB] cursor-pointer"
                     >
                       <X className="h-3.5 w-3.5" />
                       <span>{txt.closeEditor}</span>
@@ -2037,7 +2196,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
             {/* Single Extra Page Focused Editor */}
             {editingExtraPage && editingExtraPageIdx >= 0 && (
-              <div className="rounded-2xl border border-[#F5B614]/50 bg-[#071A4A] p-6">
+              <div className="rounded-2xl border border-[#F5B614]/50 bg-[#071A4A] p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                   <div>
                     <strong className="text-base text-[#FFE08A]">{editingExtraPage.title}</strong>
@@ -2045,14 +2204,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       URL: {appHref(`/p/${editingExtraPage.slug}`)}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void copyShare(`ep-hdr-${editingExtraPage.id}`, `/p/${editingExtraPage.slug}`)}
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-white/15 px-3 py-1.5 text-xs text-[#FFE08A] cursor-pointer"
+                    >
+                      {copiedSlug === `ep-hdr-${editingExtraPage.id}` ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                      <span>{txt.copyUrl}</span>
+                    </button>
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() =>
                         handleSaveAll(`Update extra page: ${editingExtraPage.slug}`)
                       }
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614] px-3 py-1 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-[#F5B614] px-3.5 py-1.5 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
                     >
                       <Save className="h-3.5 w-3.5" />
                       <span>{busy ? txt.saving : txt.publishInline}</span>
@@ -2060,7 +2227,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     <button
                       type="button"
                       onClick={() => setEditingExtraPageId(null)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/20 px-3 py-1 text-xs text-[#F4F6FB] cursor-pointer"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-white/20 px-3 py-1.5 text-xs text-[#F4F6FB] cursor-pointer"
                     >
                       <X className="h-3.5 w-3.5" />
                       <span>{txt.closeEditor}</span>
@@ -2460,10 +2627,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
         )}
 
+        {/* ==================== LINKS & SHARE DIRECTORY TAB ==================== */}
+        {activeTab === 'links' && (
+          <div className="mt-6">
+            <AdminLinksTab draft={draft} lang={lang} pagesHtmlUrl={pagesHtmlUrl} />
+          </div>
+        )}
+
         {/* ==================== ABOUT TAB ==================== */}
         {activeTab === 'about' && (
           <div className="mt-6 space-y-6">
-            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-6">
+            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 sm:p-6">
               <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
                 {lang === 'bn' ? 'পরিচিতি ও দক্ষতা' : 'About & Skills'}
               </h2>
@@ -2496,6 +2670,87 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </div>
               </div>
 
+              <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={labelCls}>Location (English)</label>
+                  <input
+                    className={inputCls}
+                    value={draft.site.about.location.en}
+                    onChange={(e) =>
+                      mutateDraft((p) => {
+                        p.site.about.location.en = e.target.value;
+                        return p;
+                      })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>অবস্থান (বাংলা)</label>
+                  <input
+                    className={inputCls}
+                    value={draft.site.about.location.bn}
+                    onChange={(e) =>
+                      mutateDraft((p) => {
+                        p.site.about.location.bn = e.target.value;
+                        return p;
+                      })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Focus (English)</label>
+                  <input
+                    className={inputCls}
+                    value={draft.site.about.focus.en}
+                    onChange={(e) =>
+                      mutateDraft((p) => {
+                        p.site.about.focus.en = e.target.value;
+                        return p;
+                      })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>বর্তমান লক্ষ্য (বাংলা)</label>
+                  <input
+                    className={inputCls}
+                    value={draft.site.about.focus.bn}
+                    onChange={(e) =>
+                      mutateDraft((p) => {
+                        p.site.about.focus.bn = e.target.value;
+                        return p;
+                      })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Availability (English)</label>
+                  <input
+                    className={inputCls}
+                    value={draft.site.about.availability.en}
+                    onChange={(e) =>
+                      mutateDraft((p) => {
+                        p.site.about.availability.en = e.target.value;
+                        return p;
+                      })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>কাজের প্রাপ্যতা (বাংলা)</label>
+                  <input
+                    className={inputCls}
+                    value={draft.site.about.availability.bn}
+                    onChange={(e) =>
+                      mutateDraft((p) => {
+                        p.site.about.availability.bn = e.target.value;
+                        return p;
+                      })
+                    }
+                  />
+                </div>
+              </div>
+
               <label className={labelCls}>
                 {lang === 'bn' ? 'দক্ষতা (কমা দিয়ে)' : 'Skills (comma separated)'}
               </label>
@@ -2515,7 +2770,70 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               />
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-6">
+            {/* Bio Paragraphs */}
+            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
+                  {lang === 'bn' ? 'জীবনী অনুচ্ছেদসমূহ' : 'Bio Paragraphs'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() =>
+                    mutateDraft((p) => {
+                      p.site.about.paragraphs.push({ en: '', bn: '' });
+                      return p;
+                    })
+                  }
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3.5 py-2 text-xs font-semibold text-[#040C24] cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>{lang === 'bn' ? 'নতুন অনুচ্ছেদ' : 'Add Paragraph'}</span>
+                </button>
+              </div>
+              <div className="mt-4 space-y-3">
+                {draft.site.about.paragraphs.map((para, idx) => (
+                  <div key={idx} className="rounded-xl border border-white/10 bg-[#040C24] p-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-[#FFE08A]">#{idx + 1}</span>
+                      {renderDeleteButton(`para-${idx}`, () =>
+                        mutateDraft((p) => {
+                          p.site.about.paragraphs.splice(idx, 1);
+                          return p;
+                        })
+                      )}
+                    </div>
+                    <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <textarea
+                        rows={3}
+                        className={inputCls}
+                        value={para.en}
+                        placeholder="Paragraph (English)"
+                        onChange={(e) =>
+                          mutateDraft((p) => {
+                            p.site.about.paragraphs[idx].en = e.target.value;
+                            return p;
+                          })
+                        }
+                      />
+                      <textarea
+                        rows={3}
+                        className={inputCls}
+                        value={para.bn}
+                        placeholder="অনুচ্ছেদ (বাংলা)"
+                        onChange={(e) =>
+                          mutateDraft((p) => {
+                            p.site.about.paragraphs[idx].bn = e.target.value;
+                            return p;
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 sm:p-6">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
                   {lang === 'bn' ? 'পথচলা ও মাইলফলক' : 'Timeline Milestones'}
@@ -2533,7 +2851,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       return p;
                     })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#F5B614] px-3.5 py-2 text-xs font-semibold text-[#040C24] cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3.5 py-2 text-xs font-semibold text-[#040C24] cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>{txt.newItem}</span>
@@ -2585,6 +2903,30 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         }
                       />
                     </div>
+                    <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <input
+                        className={inputCls}
+                        value={tl.description.en}
+                        placeholder="Description (English)"
+                        onChange={(e) =>
+                          mutateDraft((p) => {
+                            p.site.timeline[idx].description.en = e.target.value;
+                            return p;
+                          })
+                        }
+                      />
+                      <input
+                        className={inputCls}
+                        value={tl.description.bn}
+                        placeholder="বিবরণ (বাংলা)"
+                        onChange={(e) =>
+                          mutateDraft((p) => {
+                            p.site.timeline[idx].description.bn = e.target.value;
+                            return p;
+                          })
+                        }
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -2592,11 +2934,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
         )}
 
-        {/* ==================== SETTINGS, REPO & CLASSIC TOKEN TAB ==================== */}
+        {/* ==================== SETTINGS, CUSTOMIZE & DOMAIN TAB ==================== */}
         {activeTab === 'settings' && (
           <div className="mt-6 space-y-6">
             {/* Dedicated Token & Repo Settings Box */}
-            <div className="rounded-2xl border border-[#F5B614]/40 bg-[#071A4A] p-6">
+            <div className="rounded-2xl border border-[#F5B614]/40 bg-[#071A4A] p-5 sm:p-6">
               <div className="flex items-center gap-2 text-[#F5B614]">
                 <KeyRound className="h-5 w-5" />
                 <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
@@ -2649,7 +2991,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               <button
                 type="button"
                 onClick={handleSaveRepoSettings}
-                className="mt-4 rounded-lg border border-[#F5B614]/50 px-4 py-2 text-xs font-semibold text-[#FFE08A] hover:bg-[#F5B614] hover:text-[#040C24] cursor-pointer"
+                className="mt-4 min-h-[44px] rounded-xl border border-[#F5B614]/50 px-4 py-2 text-xs font-semibold text-[#FFE08A] hover:bg-[#F5B614] hover:text-[#040C24] cursor-pointer"
               >
                 {lang === 'bn' ? 'রিপো সেটিংস সংরক্ষণ করুন' : 'Save Repository Settings'}
               </button>
@@ -2671,13 +3013,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         ? 'নতুন ক্লাসিক টোকেন লিখুন (github_pat_...)'
                         : 'Enter new Classic Token (github_pat_...)'
                     }
-                    className="min-w-[240px] flex-1 rounded-lg border border-white/15 bg-[#040C24] px-3.5 py-2 text-sm text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none"
+                    className="min-h-[44px] min-w-[240px] flex-1 rounded-xl border border-white/15 bg-[#040C24] px-3.5 py-2 text-sm text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none"
                   />
                   <button
                     type="button"
                     disabled={tokenUpdateBusy || !newTokenDraft.trim()}
                     onClick={handleUpdateTokenInSettings}
-                    className="rounded-lg bg-[#F5B614] px-4 py-2 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
+                    className="min-h-[44px] rounded-xl bg-[#F5B614] px-4 py-2 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
                   >
                     {tokenUpdateBusy
                       ? txt.verifying
@@ -2689,216 +3031,156 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </div>
             </div>
 
-            {/* Site, Salam & Media Settings */}
-            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-6 space-y-5">
-              <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
-                {lang === 'bn' ? 'সাইট, সালাম ও ছবি সেটিংস' : 'Site, Salam Intro & Media'}
-              </h2>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className={labelCls}>{lang === 'bn' ? 'প্রদর্শিত নাম' : 'Display Name'}</label>
-                  <input
-                    className={inputCls}
-                    value={draft.site.name}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.name = e.target.value;
-                        return p;
-                      })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>{lang === 'bn' ? 'WhatsApp নম্বর' : 'WhatsApp Number'}</label>
-                  <input
-                    className={inputCls}
-                    value={draft.site.whatsapp}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.whatsapp = e.target.value;
-                        return p;
-                      })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>{lang === 'bn' ? 'ডিফল্ট ভাষা' : 'Default Language'}</label>
-                  <select
-                    className={inputCls}
-                    value={draft.site.defaultLang}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.defaultLang = e.target.value as Lang;
-                        return p;
-                      })
-                    }
-                  >
-                    <option value="en">English</option>
-                    <option value="bn">বাংলা</option>
-                  </select>
-                </div>
-                <div>
-                  <label className={labelCls}>{lang === 'bn' ? 'এনিমেশন মাত্রা' : 'Animation Intensity'}</label>
-                  <select
-                    className={inputCls}
-                    value={draft.site.animationLevel}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.animationLevel = e.target.value as AnimationLevel;
-                        return p;
-                      })
-                    }
-                  >
-                    <option value="rich">Rich</option>
-                    <option value="subtle">Subtle</option>
-                    <option value="off">Off</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className={labelCls}>Arabic Salam</label>
-                  <input
-                    className={inputCls}
-                    dir="rtl"
-                    value={draft.site.salam.arabicText}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.salam.arabicText = e.target.value;
-                        return p;
-                      })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>English Salam</label>
-                  <input
-                    className={inputCls}
-                    value={draft.site.salam.englishText}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.salam.englishText = e.target.value;
-                        return p;
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className={labelCls}>Store Payment Guide (English)</label>
-                  <input
-                    className={inputCls}
-                    value={draft.site.paymentInstructions?.en || ''}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.paymentInstructions = {
-                          en: e.target.value,
-                          bn: p.site.paymentInstructions?.bn || '',
-                        };
-                        return p;
-                      })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>স্টোর পেমেন্ট নির্দেশিকা (বাংলা)</label>
-                  <input
-                    className={inputCls}
-                    value={draft.site.paymentInstructions?.bn || ''}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.paymentInstructions = {
-                          en: p.site.paymentInstructions?.en || '',
-                          bn: e.target.value,
-                        };
-                        return p;
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className={labelCls}>Footer Copyright (English)</label>
-                  <input
-                    className={inputCls}
-                    value={draft.site.footerNote?.en || ''}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.footerNote = {
-                          en: e.target.value,
-                          bn: p.site.footerNote?.bn || '',
-                        };
-                        return p;
-                      })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>ফুটার কপিরাইট লেখা (বাংলা)</label>
-                  <input
-                    className={inputCls}
-                    value={draft.site.footerNote?.bn || ''}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.footerNote = {
-                          en: p.site.footerNote?.en || '',
-                          bn: e.target.value,
-                        };
-                        return p;
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-              <AdminImageField
-                cfg={sessionCfg}
-                lang={lang}
-                label={lang === 'bn' ? 'প্রোফাইল ছবি' : 'Profile Photo'}
-                currentPath={draft.site.photo}
-                suggestedBaseName="profile"
-                onChangePath={(nextPath) =>
-                  mutateDraft((p) => {
-                    p.site.photo = nextPath;
-                    return p;
-                  })
-                }
-                onError={(msg) => setBannerMsg({ type: 'err', text: msg })}
-              />
-
-              <AdminImageField
-                cfg={sessionCfg}
-                lang={lang}
-                label={lang === 'bn' ? 'হিরো ব্যাকগ্রাউন্ড ছবি' : 'Hero Background Image'}
-                currentPath={draft.site.heroBackground}
-                suggestedBaseName="background"
-                onChangePath={(nextPath) =>
-                  mutateDraft((p) => {
-                    p.site.heroBackground = nextPath;
-                    return p;
-                  })
-                }
-                onError={(msg) => setBannerMsg({ type: 'err', text: msg })}
-              />
-            </div>
+            <AdminCustomizeSection
+              draft={draft}
+              lang={lang}
+              sessionCfg={sessionCfg}
+              pagesCname={pagesCname}
+              pagesHtmlUrl={pagesHtmlUrl}
+              onCnameChanged={(nextCname) => setPagesCname(nextCname)}
+              mutateDraft={mutateDraft}
+              setBannerMsg={setBannerMsg}
+            />
           </div>
         )}
       </div>
 
+      {/* Mobile Studio Secondary Bottom Sheet */}
+      {studioMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 flex items-end bg-black/65 backdrop-blur-xs md:hidden"
+          onClick={() => setStudioMenuOpen(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="mb-[62px] w-full rounded-t-3xl border-t border-[#F5B614]/35 bg-[#071A4A] p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/25" />
+            <p className="px-2 pb-2 text-xs font-semibold text-[#FFE08A]">
+              {lang === 'bn' ? 'স্টুডিও টুলস ও সেটিংস' : 'Studio Tools & Customization'}
+            </p>
+            <div className="divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/10 bg-[#040C24]/70">
+              {(
+                [
+                  { id: 'links' as AdminTab, label: txt.tabs.links, icon: <Link2 className="h-4 w-4 text-[#F5B614]" /> },
+                  { id: 'pages' as AdminTab, label: txt.tabs.pages, icon: <FileText className="h-4 w-4 text-[#F5B614]" /> },
+                  { id: 'about' as AdminTab, label: txt.tabs.about, icon: <User className="h-4 w-4 text-[#F5B614]" /> },
+                  { id: 'settings' as AdminTab, label: txt.tabs.settings, icon: <Settings className="h-4 w-4 text-[#F5B614]" /> },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    setStudioMenuOpen(false);
+                  }}
+                  className={`flex min-h-[52px] w-full items-center justify-between px-4 text-left text-sm font-medium cursor-pointer ${
+                    activeTab === item.id ? 'bg-[#F5B614]/15 text-[#FFE08A]' : 'text-[#F4F6FB]'
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-[#A9B7D6]" />
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  handleExportBackup();
+                  setStudioMenuOpen(false);
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#040C24] px-2 text-xs font-medium text-[#A9B7D6] cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>{lang === 'bn' ? 'ব্যাকআপ' : 'Backup'}</span>
+              </button>
+              <a
+                href={appHref('/')}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setStudioMenuOpen(false)}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#F5B614]/35 bg-[#040C24] px-2 text-xs font-medium text-[#FFE08A]"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span>{lang === 'bn' ? 'লাইভ সাইট' : 'Live'}</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setStudioMenuOpen(false);
+                  handleLogout();
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-red-400/35 bg-[#040C24] px-2 text-xs font-medium text-red-300 cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>{txt.logout}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fixed Mobile Bottom Navigation Bar (5 tabs, 62px) */}
+      <nav
+        aria-label="Mobile Admin Navigation"
+        className="fixed inset-x-0 bottom-0 z-40 grid h-[62px] grid-cols-5 border-t border-white/15 bg-[#051030]/95 backdrop-blur-md md:hidden"
+      >
+        {(
+          [
+            { id: 'overview', label: lang === 'bn' ? 'হোম' : 'Home', icon: <LayoutDashboard className="h-4 w-4" /> },
+            { id: 'projects', label: lang === 'bn' ? 'প্রজেক্ট' : 'Projects', icon: <FolderKanban className="h-4 w-4" /> },
+            { id: 'writings', label: lang === 'bn' ? 'লেখা' : 'Writings', icon: <BookOpen className="h-4 w-4" /> },
+            { id: 'store', label: lang === 'bn' ? 'স্টোর' : 'Store', icon: <ShoppingBag className="h-4 w-4" /> },
+          ] as const
+        ).map((item) => {
+          const isCurrent = !studioMenuOpen && activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setStudioMenuOpen(false);
+                setActiveTab(item.id);
+              }}
+              className={`flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer whitespace-nowrap ${
+                isCurrent ? 'text-[#F5B614]' : 'text-[#A9B7D6]'
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+
+        <button
+          type="button"
+          onClick={() => setStudioMenuOpen((prev) => !prev)}
+          className={`flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer whitespace-nowrap ${
+            studioMenuOpen || isStudioSecondaryActive ? 'text-[#F5B614]' : 'text-[#A9B7D6]'
+          }`}
+        >
+          <LayoutGrid className="h-4 w-4" />
+          <span>{lang === 'bn' ? 'স্টুডিও' : 'Studio'}</span>
+        </button>
+      </nav>
+
+      {/* Floating Unsaved Changes Action Bar */}
       {dirty && (
-        <div className="fixed bottom-5 right-5 z-40 flex items-center gap-3 rounded-2xl border border-[#F5B614]/60 bg-[#071A4A]/95 px-4 py-3 shadow-2xl backdrop-blur-md">
+        <div className="fixed right-3 bottom-[74px] left-3 z-30 flex items-center justify-between gap-3 rounded-2xl border border-[#F5B614]/60 bg-[#071A4A]/95 px-4 py-2.5 shadow-2xl backdrop-blur-md md:bottom-5 md:left-auto md:right-5">
           <span className="text-xs font-medium text-[#FFE08A]">{txt.unsaved}</span>
           <button
             type="button"
             disabled={busy}
             onClick={() => handleSaveAll()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#F5B614] px-4 py-2 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-4 py-2 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             <Save className="h-3.5 w-3.5" />
             <span>{busy ? txt.saving : txt.saveBtn}</span>

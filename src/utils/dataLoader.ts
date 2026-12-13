@@ -1,4 +1,5 @@
 import {
+  AnimationTimings,
   ExtraPagesData,
   PortfolioBundle,
   ProjectItem,
@@ -14,6 +15,22 @@ import {
   setCachedLiveCommitSha,
 } from './paths';
 
+export const DEFAULT_ANIMATION_TIMINGS: AnimationTimings = {
+  roleRotationSec: 3.1,
+  pageTransitionSec: 0.65,
+  scrollRevealSec: 0.7,
+  headlineWordSec: 0.72,
+  marqueeSec: 34,
+  perPageSec: {
+    home: 0.65,
+    projects: 0.65,
+    writings: 0.65,
+    store: 0.65,
+    about: 0.65,
+    contact: 0.65,
+  },
+};
+
 const DEFAULT_SITE_FALLBACK: SiteConfig = {
   name: 'Muhammed Omor',
   brandMark: 'Omor.',
@@ -21,6 +38,7 @@ const DEFAULT_SITE_FALLBACK: SiteConfig = {
   heroBackground: 'assets/background.png',
   defaultLang: 'en',
   animationLevel: 'rich',
+  animationTimings: DEFAULT_ANIMATION_TIMINGS,
   email: 'muhammedomor.dev@gmail.com',
   whatsapp: '8801700000000',
   github: 'https://github.com/muhammedomor-studio',
@@ -72,6 +90,14 @@ export function normalizeSiteConfig(raw: Partial<SiteConfig> | null | undefined)
   return {
     ...DEFAULT_SITE_FALLBACK,
     ...s,
+    animationTimings: {
+      ...DEFAULT_ANIMATION_TIMINGS,
+      ...(s.animationTimings || {}),
+      perPageSec: {
+        ...DEFAULT_ANIMATION_TIMINGS.perPageSec,
+        ...(s.animationTimings?.perPageSec || {}),
+      },
+    },
     roles: Array.isArray(s.roles) && s.roles.length ? s.roles : DEFAULT_SITE_FALLBACK.roles,
     tagline: { ...DEFAULT_SITE_FALLBACK.tagline, ...(s.tagline || {}) },
     bismillahQuote: { ...DEFAULT_SITE_FALLBACK.bismillahQuote, ...(s.bismillahQuote || {}) },

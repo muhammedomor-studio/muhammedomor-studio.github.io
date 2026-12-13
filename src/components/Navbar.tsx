@@ -2,17 +2,18 @@ import React, { useState } from 'react';
 import { Menu, Search, X } from 'lucide-react';
 import { Lang, SiteConfig } from '../types/portfolio';
 import { UI_TEXT } from '../utils/i18n';
-import { appHref } from '../utils/paths';
+import { localizedHref } from '../utils/paths';
 
 export type RoutePath =
   | { view: 'home' }
-  | { view: 'projects' }
+  | { view: 'projects'; id?: string }
   | { view: 'writings'; id?: string }
   | { view: 'store'; id?: string }
   | { view: 'about' }
   | { view: 'contact' }
   | { view: 'admin' }
-  | { view: 'extra'; slug: string };
+  | { view: 'extra'; slug: string }
+  | { view: 'not-found'; attemptedPath?: string };
 
 interface NavbarProps {
   site: SiteConfig;
@@ -53,7 +54,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
         {/* Zone 1: Single-element Brand wordmark */}
         <a
-          href={appHref('/')}
+          href={localizedHref('/', lang)}
           onClick={(e) => {
             e.preventDefault();
             handleNav('/');
@@ -70,7 +71,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             return (
               <a
                 key={item.key}
-                href={appHref(item.path)}
+                href={localizedHref(item.path, lang)}
                 onClick={(e) => {
                   e.preventDefault();
                   handleNav(item.path);
@@ -127,7 +128,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="border-t border-white/10 bg-[#050F2B] px-4 py-4 md:hidden animate-page-enter">
           <nav className="flex flex-col gap-1" aria-label="Mobile Navigation">
             <a
-              href={appHref('/')}
+              href={localizedHref('/', lang)}
               onClick={(e) => {
                 e.preventDefault();
                 handleNav('/');
@@ -141,7 +142,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {navItems.map((item) => (
               <a
                 key={item.key}
-                href={appHref(item.path)}
+                href={localizedHref(item.path, lang)}
                 onClick={(e) => {
                   e.preventDefault();
                   handleNav(item.path);

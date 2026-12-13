@@ -7,13 +7,14 @@ import { AboutPage, ContactPage } from './pages/AboutContactPages';
 import { AdminPage } from './pages/AdminPage';
 import { ExtraPageView } from './pages/ExtraPageView';
 import { HomePage } from './pages/HomePage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { StorePage } from './pages/StorePage';
 import { WritingsPage } from './pages/WritingsPage';
-import { ExtraPagesData, Lang, PortfolioBundle } from './types/portfolio';
-import { loadExtraPagesOnly, loadPortfolioBundle } from './utils/dataLoader';
+import { AnimatablePageKey, ExtraPagesData, Lang, PortfolioBundle } from './types/portfolio';
+import { DEFAULT_ANIMATION_TIMINGS, loadExtraPagesOnly, loadPortfolioBundle } from './utils/dataLoader';
 import { UI_TEXT } from './utils/i18n';
-import { appHref, stripBasePath } from './utils/paths';
+import { localizedHref, stripBasePath } from './utils/paths';
 
 class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -52,41 +53,85 @@ class AppErrorBoundary extends React.Component<
 const SALAM_SESSION_KEY = 'omorSalamShown';
 const LANG_PREF_KEY = 'omorLangPref';
 
-function parseRoute(): RoutePath {
+interface ParsedLocation {
+  route: RoutePath;
+  urlLang?: Lang;
+  canonicalPath: string;
+}
+
+function parseRoute(): ParsedLocation {
   const hashClean = window.location.hash.replace(/^#/, '');
   const rawPath = hashClean.startsWith('/')
     ? hashClean
     : stripBasePath(window.location.pathname);
   const cleanPath = rawPath.replace(/\/+$/, '') || '/';
-  const parts = cleanPath.split('/').filter(Boolean);
+  const rawParts = cleanPath.split('/').filter(Boolean);
 
-  if (parts.length === 0) return { view: 'home' };
+  let urlLang: Lang | undefined;
+  let parts = rawParts;
+
+  if (parts[0] === 'bn' || parts[0] === 'en') {
+    urlLang = parts[0];
+    parts = parts.slice(1);
+  }
+
+  const canonicalPath = parts.length ? `/${parts.join('/')}` : '/';
+
+  if (parts.length === 0) {
+    return { route: { view: 'home' }, urlLang, canonicalPath };
+  }
+
   const [head, ...rest] = parts;
 
-  if (head === 'admin') return { view: 'admin' };
-  if (head === 'p' && rest.length > 0) {
-    return { view: 'extra', slug: rest[rest.length - 1] };
+  if (head === 'admin' && rest.length === 0 && !urlLang) {
+    return { route: { view: 'admin' }, canonicalPath };
   }
-  if (head === 'projects') return { view: 'projects' };
-  if (head === 'writings') return { view: 'writings', id: rest[0] };
-  if (head === 'store') return { view: 'store', id: rest[0] };
-  if (head === 'about') return { view: 'about' };
-  if (head === 'contact') return { view: 'contact' };
-  return { view: 'home' };
+  if (head === 'p' && rest.length > 0 && !urlLang) {
+    return { route: { view: 'extra', slug: rest[rest.length - 1] }, canonicalPath };
+  }
+  if (head === 'projects' && rest.length <= 1) {
+    return { route: { view: 'projects', id: rest[0] }, urlLang, canonicalPath };
+  }
+  if (head === 'writings' && rest.length <= 1) {
+    return { route: { view: 'writings', id: rest[0] }, urlLang, canonicalPath };
+  }
+  if (head === 'store' && rest.length <= 1) {
+    return { route: { view: 'store', id: rest[0] }, urlLang, canonicalPath };
+  }
+  if (head === 'about' && rest.length === 0) {
+    return { route: { view: 'about' }, urlLang, canonicalPath };
+  }
+  if (head === 'contact' && rest.length === 0) {
+    return { route: { view: 'contact' }, urlLang, canonicalPath };
+  }
+
+  return {
+    route: { view: 'not-found', attemptedPath: cleanPath },
+    urlLang,
+    canonicalPath,
+  };
 }
 
 export const App: React.FC = () => {
   const [bundle, setBundle] = useState<PortfolioBundle | null>(null);
   const [extraOnlyData, setExtraOnlyData] = useState<ExtraPagesData | null>(null);
   const [loadError, setLoadError] = useState<string>('');
-  const [lang, setLang] = useState<Lang>('en');
-  const [route, setRoute] = useState<RoutePath>(parseRoute);
+  const [initialParsed] = useState<ParsedLocation>(() => parseRoute());
+  const [lang, setLang] = useState<Lang>(initialParsed.urlLang || 'en');
+  const [route, setRoute] = useState<RoutePath>(initialParsed.route);
+  const [canonicalPath, setCanonicalPath] = useState<string>(initialParsed.canonicalPath);
   const [showSalam, setShowSalam] = useState<boolean>(false);
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
 
   useEffect(() => {
     const syncRoute = () => {
-      setRoute(parseRoute());
+      const parsed = parseRoute();
+      setRoute(parsed.route);
+      setCanonicalPath(parsed.canonicalPath);
+      if (parsed.urlLang) {
+        setLang(parsed.urlLang);
+        localStorage.setItem(LANG_PREF_KEY, parsed.urlLang);
+      }
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     };
     window.addEventListener('popstate', syncRoute);
@@ -100,9 +145,9 @@ export const App: React.FC = () => {
   // Load lightweight standalone data when on an isolated Extra Page (/p/<slug>)
   useEffect(() => {
     let active = true;
-    const initialRoute = parseRoute();
+    const initial = parseRoute();
 
-    if (initialRoute.view === 'extra') {
+    if (initial.route.view === 'extra') {
       loadExtraPagesOnly()
         .then((pagesData) => {
           if (active) setExtraOnlyData(pagesData);
@@ -121,13 +166,17 @@ export const App: React.FC = () => {
         setBundle(loaded);
 
         const savedLang = localStorage.getItem(LANG_PREF_KEY) as Lang | null;
-        const resolvedLang: Lang =
-          savedLang === 'en' || savedLang === 'bn'
+        const resolvedLang: Lang = initial.urlLang
+          ? initial.urlLang
+          : savedLang === 'en' || savedLang === 'bn'
             ? savedLang
             : loaded.site.defaultLang || 'en';
         setLang(resolvedLang);
+        if (initial.urlLang) {
+          localStorage.setItem(LANG_PREF_KEY, initial.urlLang);
+        }
 
-        if (initialRoute.view !== 'admin' && loaded.site.salam.enabled) {
+        if (initial.route.view !== 'admin' && loaded.site.salam.enabled) {
           const alreadyShown = sessionStorage.getItem(SALAM_SESSION_KEY) === '1';
           if (!loaded.site.salam.showOncePerSession || !alreadyShown) {
             setShowSalam(true);
@@ -161,31 +210,74 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [route.view]);
 
-  const handleNavigate = useCallback((targetPath: string) => {
-    const clean = targetPath.startsWith('#') ? targetPath.slice(1) : targetPath;
-    const normalized = clean.startsWith('/') ? clean : `/${clean}`;
-    const targetHref = appHref(normalized);
-    if (window.location.pathname === targetHref && !window.location.hash) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-    window.history.pushState(null, '', targetHref);
-    setRoute(parseRoute());
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  }, []);
+  const handleNavigate = useCallback(
+    (targetPath: string) => {
+      const clean = targetPath.startsWith('#') ? targetPath.slice(1) : targetPath;
+      const normalized = clean.startsWith('/') ? clean : `/${clean}`;
+      const isSpecialRoute =
+        normalized === '/admin' || normalized.startsWith('/p/');
+      const targetHref = isSpecialRoute
+        ? localizedHref(normalized, 'en')
+        : localizedHref(normalized, lang);
+
+      if (window.location.pathname === targetHref && !window.location.hash) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      window.history.pushState(null, '', targetHref);
+      const parsed = parseRoute();
+      setRoute(parsed.route);
+      setCanonicalPath(parsed.canonicalPath);
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    },
+    [lang]
+  );
 
   const handleToggleLang = useCallback(() => {
     setLang((prev) => {
       const next: Lang = prev === 'en' ? 'bn' : 'en';
       localStorage.setItem(LANG_PREF_KEY, next);
+      if (route.view !== 'admin' && route.view !== 'extra') {
+        const nextUrl = localizedHref(canonicalPath, next);
+        window.history.replaceState(null, '', nextUrl);
+      }
       return next;
     });
-  }, []);
+  }, [route.view, canonicalPath]);
 
   const handleSalamDone = useCallback(() => {
     sessionStorage.setItem(SALAM_SESSION_KEY, '1');
     setShowSalam(false);
   }, []);
+
+  const activePageKey: AnimatablePageKey | null =
+    route.view === 'home' ||
+    route.view === 'projects' ||
+    route.view === 'writings' ||
+    route.view === 'store' ||
+    route.view === 'about' ||
+    route.view === 'contact'
+      ? route.view
+      : null;
+
+  const activeTimings = bundle?.site.animationTimings || DEFAULT_ANIMATION_TIMINGS;
+  const activePageDurationSec =
+    activePageKey && typeof activeTimings.perPageSec?.[activePageKey] === 'number'
+      ? activeTimings.perPageSec[activePageKey]!
+      : activeTimings.pageTransitionSec;
+
+  useEffect(() => {
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty('--anim-page-dur', `${Math.max(0.01, activePageDurationSec)}s`);
+    rootStyle.setProperty('--anim-scroll-dur', `${Math.max(0.05, activeTimings.scrollRevealSec)}s`);
+    rootStyle.setProperty('--anim-headline-dur', `${Math.max(0.05, activeTimings.headlineWordSec)}s`);
+    rootStyle.setProperty('--anim-marquee-dur', `${Math.max(4, activeTimings.marqueeSec)}s`);
+  }, [
+    activePageDurationSec,
+    activeTimings.scrollRevealSec,
+    activeTimings.headlineWordSec,
+    activeTimings.marqueeSec,
+  ]);
 
   // 100% Isolated Extra Page (/p/<slug>) — zero Salam, zero portfolio loader, zero back-navigation
   if (route.view === 'extra') {
@@ -215,7 +307,7 @@ export const App: React.FC = () => {
     );
   }
 
-  // Standalone Admin Panel (/admin) — zero portfolio nav, footer, or Salam
+  // Standalone Mobile-App Admin Studio (/admin)
   if (route.view === 'admin') {
     return (
       <AdminPage
@@ -228,10 +320,20 @@ export const App: React.FC = () => {
   }
 
   const { site } = bundle;
+  const effectiveAnimLevel = activePageDurationSec <= 0 ? 'off' : site.animationLevel;
+  const effectiveSite =
+    effectiveAnimLevel === site.animationLevel
+      ? site
+      : { ...site, animationLevel: effectiveAnimLevel };
+  const effectiveBundle =
+    effectiveAnimLevel === bundle.site.animationLevel
+      ? bundle
+      : { ...bundle, site: effectiveSite };
+
   const animClass =
-    site.animationLevel === 'off'
+    effectiveAnimLevel === 'off'
       ? 'motion-off'
-      : site.animationLevel === 'subtle'
+      : effectiveAnimLevel === 'subtle'
         ? 'motion-subtle'
         : '';
 
@@ -257,7 +359,7 @@ export const App: React.FC = () => {
       case 'home':
         return (
           <HomePage
-            bundle={bundle}
+            bundle={effectiveBundle}
             lang={lang}
             onNavigate={handleNavigate}
             onReplaySalam={() => setShowSalam(true)}
@@ -268,7 +370,9 @@ export const App: React.FC = () => {
           <ProjectsPage
             projects={bundle.projects}
             lang={lang}
-            animationLevel={site.animationLevel}
+            animationLevel={effectiveAnimLevel}
+            selectedId={route.id}
+            onNavigate={handleNavigate}
           />
         ) : (
           renderSectionDisabled(UI_TEXT[lang].common.sectionHidden)
@@ -278,7 +382,7 @@ export const App: React.FC = () => {
           <WritingsPage
             writings={bundle.writings}
             lang={lang}
-            animationLevel={site.animationLevel}
+            animationLevel={effectiveAnimLevel}
             selectedId={route.id}
             onNavigate={handleNavigate}
           />
@@ -289,7 +393,7 @@ export const App: React.FC = () => {
         return site.sections.storeEnabled ? (
           <StorePage
             products={bundle.store}
-            site={site}
+            site={effectiveSite}
             lang={lang}
             selectedId={route.id}
             onNavigate={handleNavigate}
@@ -299,22 +403,31 @@ export const App: React.FC = () => {
         );
       case 'about':
         return site.sections.aboutEnabled ? (
-          <AboutPage site={site} lang={lang} />
+          <AboutPage site={effectiveSite} lang={lang} />
         ) : (
           renderSectionDisabled(UI_TEXT[lang].common.sectionHidden)
         );
       case 'contact':
         return site.sections.contactEnabled ? (
-          <ContactPage site={site} lang={lang} />
+          <ContactPage site={effectiveSite} lang={lang} />
         ) : (
           renderSectionDisabled(UI_TEXT[lang].common.sectionHidden)
+        );
+      case 'not-found':
+        return (
+          <NotFoundPage
+            lang={lang}
+            attemptedPath={route.attemptedPath}
+            onNavigate={handleNavigate}
+            onOpenSearch={() => setSearchOpen(true)}
+          />
         );
     }
   };
 
   return (
     <div className={`min-h-screen flex flex-col bg-[#040C24] text-[#F4F6FB] ${animClass}`}>
-      <ScrollProgressBar animationLevel={site.animationLevel} />
+      <ScrollProgressBar animationLevel={effectiveAnimLevel} />
       {showSalam && <SalamSplash salam={site.salam} lang={lang} onComplete={handleSalamDone} />}
 
       <CommandPalette
@@ -335,7 +448,11 @@ export const App: React.FC = () => {
       />
 
       <main className="flex-1">
-        <PageTransition routeKey={routeKey} animationLevel={site.animationLevel}>
+        <PageTransition
+          routeKey={routeKey}
+          animationLevel={effectiveAnimLevel}
+          durationSec={activePageDurationSec}
+        >
           {renderPage()}
         </PageTransition>
       </main>
