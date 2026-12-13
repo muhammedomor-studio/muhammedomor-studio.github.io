@@ -289,17 +289,31 @@ async function run(): Promise<void> {
   await writeFileEnsuringDir(path.join(DIST_DIR, 'admin/index.html'), adminHtml);
 
   // 4. Generate static standalone Extra Pages (/p/<slug>/)
+  const faviconTagsBlock = [
+    '<link rel="icon" href="/favicon.ico" sizes="any">',
+    '<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">',
+    '<link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png">',
+    '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">',
+    '<meta name="theme-color" content="#0b0f1a">',
+  ].join('\n  ');
+
   for (const pg of bundle.extraPages.pages.filter((p) => p.status === 'published')) {
     const slug = pg.slug.trim();
     if (!slug) continue;
     const isFullHtmlDoc =
       pg.format === 'html' && /<!doctype|<html\b/i.test(pg.body);
-    const extraContent = isFullHtmlDoc
+    let extraContent = isFullHtmlDoc
       ? pg.body
       : templateHtml.replace(
           /<!-- SEO_HEAD_START -->[\s\S]*?<!-- SEO_HEAD_END -->/,
           `<!-- SEO_HEAD_START -->\n  <title>${escapeHtml(pg.title)} — ${escapeHtml(bundle.site.name)}</title>\n  <link rel="canonical" href="${escapeHtml(`${baseUrl}/p/${slug}/`)}" />\n  <!-- SEO_HEAD_END -->`
         );
+    if (isFullHtmlDoc && !/rel=["'](?:shortcut\s+)?icon["']/i.test(extraContent)) {
+      extraContent = extraContent.replace(
+        /(<meta\s+name=["']viewport["'][^>]*>)/i,
+        `$1\n  ${faviconTagsBlock}`
+      );
+    }
     await writeFileEnsuringDir(path.join(DIST_DIR, 'p', slug, 'index.html'), extraContent);
   }
 
