@@ -3569,22 +3569,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           <span>{lang === 'bn' ? 'স্টুডিও' : 'Studio'}</span>
         </button>
       </nav>
-
-      {/* Floating Unsaved Changes Action Bar */}
-      {dirty && (
-        <div className="fixed right-3 bottom-[74px] left-3 z-30 flex items-center justify-between gap-3 rounded-2xl border border-[#F5B614]/60 bg-[#071A4A]/95 px-4 py-2.5 shadow-2xl backdrop-blur-md md:bottom-5 md:left-auto md:right-5">
-          <span className="text-xs font-medium text-[#FFE08A]">{txt.unsaved}</span>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => handleSaveAll()}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-4 py-2 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer whitespace-nowrap"
-          >
-            <Save className="h-3.5 w-3.5" />
-            <span>{busy ? txt.saving : txt.saveBtn}</span>
-          </button>
-        </div>
-      )}
     </div>
   );
 };

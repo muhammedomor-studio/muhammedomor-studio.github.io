@@ -1,14 +1,15 @@
 export const LIVE_COMMIT_SHA_KEY = 'omorLiveCommitSha';
-export const DEFAULT_PUBLIC_REPO = 'muhammedomor-studio/portfolio';
+export const DEFAULT_PUBLIC_REPO = 'muhammedomor-studio/muhammedomor-studio.github.io';
+export const LEGACY_PUBLIC_REPO = 'muhammedomor-studio/portfolio';
 export const DEFAULT_PUBLIC_BRANCH = 'main';
 
 function resolveRuntimeBasePath(): string {
   if (typeof window !== 'undefined') {
     const host = window.location.hostname.toLowerCase();
     if (host.endsWith('.github.io')) {
-      const firstSeg = window.location.pathname.split('/').filter(Boolean)[0];
-      if (firstSeg === 'portfolio' || import.meta.env.BASE_URL === '/portfolio/') {
-        return '/portfolio';
+      if (import.meta.env.BASE_URL === '/portfolio/') {
+        const firstSeg = window.location.pathname.split('/').filter(Boolean)[0];
+        return firstSeg === 'portfolio' ? '/portfolio' : '';
       }
       return '';
     }
@@ -42,7 +43,9 @@ export function rawGithubAssetUrl(relPath: string, commitSha?: string): string {
     const raw = localStorage.getItem('omorAdminRepoSettings');
     if (raw) {
       const parsed = JSON.parse(raw) as { repo?: string; branch?: string };
-      if (parsed.repo) repo = parsed.repo;
+      if (parsed.repo && parsed.repo !== LEGACY_PUBLIC_REPO) {
+        repo = parsed.repo;
+      }
       if (parsed.branch) branch = parsed.branch;
     }
   } catch {

@@ -6,7 +6,12 @@ import {
   StoreProduct,
   WritingItem,
 } from '../types/portfolio';
-import { assetUrl, setCachedLiveCommitSha } from './paths';
+import {
+  assetUrl,
+  DEFAULT_PUBLIC_REPO,
+  LEGACY_PUBLIC_REPO,
+  setCachedLiveCommitSha,
+} from './paths';
 import {
   normalizeExtraPages,
   normalizeProjects,
@@ -32,7 +37,7 @@ export interface RepoTargetSettings {
 export const DEFAULT_REPO_SETTINGS: RepoTargetSettings = {
   username: 'muhammedomor-studio',
   email: 'muhammedomor.dev@gmail.com',
-  repo: 'muhammedomor-studio/portfolio',
+  repo: DEFAULT_PUBLIC_REPO,
   branch: 'main',
 };
 
@@ -80,7 +85,13 @@ export function getRepoSettings(): RepoTargetSettings {
   try {
     const raw = localStorage.getItem(ADMIN_REPO_SETTINGS_KEY);
     if (!raw) return DEFAULT_REPO_SETTINGS;
-    return { ...DEFAULT_REPO_SETTINGS, ...(JSON.parse(raw) as Partial<RepoTargetSettings>) };
+    const parsed = JSON.parse(raw) as Partial<RepoTargetSettings>;
+    const merged: RepoTargetSettings = { ...DEFAULT_REPO_SETTINGS, ...parsed };
+    if (!merged.repo || merged.repo === LEGACY_PUBLIC_REPO) {
+      merged.repo = DEFAULT_PUBLIC_REPO;
+      localStorage.setItem(ADMIN_REPO_SETTINGS_KEY, JSON.stringify(merged));
+    }
+    return merged;
   } catch {
     return DEFAULT_REPO_SETTINGS;
   }

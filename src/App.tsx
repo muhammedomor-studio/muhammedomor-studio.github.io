@@ -59,11 +59,18 @@ interface ParsedLocation {
   canonicalPath: string;
 }
 
+function stripLegacyPortfolioPrefix(pathname: string): string {
+  if (import.meta.env.BASE_URL !== '/portfolio/' && /^\/portfolio(\/|$)/i.test(pathname)) {
+    return pathname.replace(/^\/portfolio/i, '') || '/';
+  }
+  return pathname;
+}
+
 function parseRoute(): ParsedLocation {
   const hashClean = window.location.hash.replace(/^#/, '');
   const rawPath = hashClean.startsWith('/')
     ? hashClean
-    : stripBasePath(window.location.pathname);
+    : stripLegacyPortfolioPrefix(stripBasePath(window.location.pathname));
   const cleanPath = rawPath.replace(/\/+$/, '') || '/';
   const rawParts = cleanPath.split('/').filter(Boolean);
 
@@ -124,7 +131,21 @@ export const App: React.FC = () => {
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
 
   useEffect(() => {
+    const cleanLegacyAddressBar = () => {
+      if (
+        import.meta.env.BASE_URL !== '/portfolio/' &&
+        /^\/portfolio(\/|$)/i.test(window.location.pathname)
+      ) {
+        const nextUrl =
+          (window.location.pathname.replace(/^\/portfolio/i, '') || '/') +
+          window.location.search +
+          window.location.hash;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    };
+    cleanLegacyAddressBar();
     const syncRoute = () => {
+      cleanLegacyAddressBar();
       const parsed = parseRoute();
       setRoute(parsed.route);
       setCanonicalPath(parsed.canonicalPath);

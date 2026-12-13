@@ -12,6 +12,7 @@ import {
   DEFAULT_PUBLIC_BRANCH,
   DEFAULT_PUBLIC_REPO,
   getCachedLiveCommitSha,
+  LEGACY_PUBLIC_REPO,
   setCachedLiveCommitSha,
 } from './paths';
 
@@ -215,34 +216,46 @@ function isLocalDevHost(): boolean {
   return h === 'localhost' || h === '127.0.0.1' || h.endsWith('.run.app');
 }
 
-async function resolveLatestCommitSha(): Promise<string> {
-  const freshCached = getCachedLiveCommitSha(15_000);
-  if (freshCached) return freshCached;
-
-  const fallbackCached = getCachedLiveCommitSha();
+async function fetchRepoCommitSha(repo: string): Promise<string> {
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), 2200);
   try {
     const res = await fetch(
-      `https://api.github.com/repos/${DEFAULT_PUBLIC_REPO}/commits/${DEFAULT_PUBLIC_BRANCH}`,
+      `https://api.github.com/repos/${repo}/commits/${DEFAULT_PUBLIC_BRANCH}`,
       {
         headers: { Accept: 'application/vnd.github.sha' },
         cache: 'no-store',
         signal: ctrl.signal,
       }
     );
-    if (!res.ok) return fallbackCached;
+    if (!res.ok) return '';
     const sha = (await res.text()).trim();
-    if (/^[0-9a-f]{40}$/i.test(sha)) {
-      setCachedLiveCommitSha(sha);
-      return sha;
-    }
-    return fallbackCached;
+    return /^[0-9a-f]{40}$/i.test(sha) ? sha : '';
   } catch {
-    return fallbackCached;
+    return '';
   } finally {
     window.clearTimeout(timer);
   }
+}
+
+async function resolveLatestCommitTarget(): Promise<{ repo: string; sha: string }> {
+  const freshCached = getCachedLiveCommitSha(15_000);
+  if (freshCached) return { repo: DEFAULT_PUBLIC_REPO, sha: freshCached };
+
+  const fallbackCached = getCachedLiveCommitSha();
+  const primarySha = await fetchRepoCommitSha(DEFAULT_PUBLIC_REPO);
+  if (primarySha) {
+    setCachedLiveCommitSha(primarySha);
+    return { repo: DEFAULT_PUBLIC_REPO, sha: primarySha };
+  }
+
+  const legacySha = await fetchRepoCommitSha(LEGACY_PUBLIC_REPO);
+  if (legacySha) {
+    setCachedLiveCommitSha(legacySha);
+    return { repo: LEGACY_PUBLIC_REPO, sha: legacySha };
+  }
+
+  return { repo: DEFAULT_PUBLIC_REPO, sha: fallbackCached };
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
@@ -253,10 +266,13 @@ async function fetchJson<T>(url: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-async function fetchLiveOrStatic<T>(relJsonPath: string, liveSha: string): Promise<T> {
-  if (liveSha && !isLocalDevHost()) {
+async function fetchLiveOrStatic<T>(
+  relJsonPath: string,
+  target: { repo: string; sha: string }
+): Promise<T> {
+  if (target.sha && !isLocalDevHost()) {
     try {
-      const rawUrl = `https://raw.githubusercontent.com/${DEFAULT_PUBLIC_REPO}/${liveSha}/public/${relJsonPath}`;
+      const rawUrl = `https://raw.githubusercontent.com/${target.repo}/${target.sha}/public/${relJsonPath}`;
       return await fetchJson<T>(rawUrl);
     } catch {
       // fall through cleanly to static dist asset
@@ -266,8 +282,10 @@ async function fetchLiveOrStatic<T>(relJsonPath: string, liveSha: string): Promi
 }
 
 export async function loadExtraPagesOnly(): Promise<ExtraPagesData> {
-  const liveSha = isLocalDevHost() ? '' : await resolveLatestCommitSha();
-  const raw = await fetchLiveOrStatic<unknown>('data/pages.json', liveSha).catch(() => ({
+  const target = isLocalDevHost()
+    ? { repo: DEFAULT_PUBLIC_REPO, sha: '' }
+    : await resolveLatestCommitTarget();
+  const raw = await fetchLiveOrStatic<unknown>('data/pages.json', target).catch(() => ({
     folders: [],
     pages: [],
   }));
@@ -275,14 +293,16 @@ export async function loadExtraPagesOnly(): Promise<ExtraPagesData> {
 }
 
 export async function loadPortfolioBundle(): Promise<PortfolioBundle> {
-  const liveSha = isLocalDevHost() ? '' : await resolveLatestCommitSha();
+  const target = isLocalDevHost()
+    ? { repo: DEFAULT_PUBLIC_REPO, sha: '' }
+    : await resolveLatestCommitTarget();
 
   const [rawSite, rawProjects, rawWritings, rawStore, rawPages] = await Promise.all([
-    fetchLiveOrStatic<unknown>('data/site.json', liveSha),
-    fetchLiveOrStatic<unknown>('data/projects.json', liveSha),
-    fetchLiveOrStatic<unknown>('data/writings.json', liveSha),
-    fetchLiveOrStatic<unknown>('data/store.json', liveSha),
-    fetchLiveOrStatic<unknown>('data/pages.json', liveSha).catch(() => ({ folders: [], pages: [] })),
+    fetchLiveOrStatic<unknown>('data/site.json', target),
+    fetchLiveOrStatic<unknown>('data/projects.json', target),
+    fetchLiveOrStatic<unknown>('data/writings.json', target),
+    fetchLiveOrStatic<unknown>('data/store.json', target),
+    fetchLiveOrStatic<unknown>('data/pages.json', target).catch(() => ({ folders: [], pages: [] })),
   ]);
 
   return {

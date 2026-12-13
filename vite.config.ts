@@ -17,13 +17,9 @@ const resolvedBase = envBase
   ? envBase.endsWith('/')
     ? envBase
     : `${envBase}/`
-  : hasCustomDomain
-    ? '/'
-    : isGhPages
-      ? '/portfolio/'
-      : '/';
+  : '/';
 
-const DEFAULT_PUBLIC_ORIGIN = 'https://muhammedomor-studio.github.io/portfolio/';
+const DEFAULT_PUBLIC_ORIGIN = 'https://muhammedomor-studio.github.io/';
 const envSiteUrl = process.env.VITE_SITE_URL?.trim();
 const liveSiteUrl = envSiteUrl
   ? envSiteUrl.endsWith('/')
@@ -31,7 +27,7 @@ const liveSiteUrl = envSiteUrl
     : `${envSiteUrl}/`
   : hasCustomDomain
     ? `https://${customDomain.replace(/^https?:\/\//, '').replace(/\/+$/, '')}/`
-    : `https://muhammedomor-studio.github.io${resolvedBase === '/' ? '/portfolio/' : resolvedBase}`;
+    : `https://muhammedomor-studio.github.io${resolvedBase}`;
 
 function githubPagesResilientPlugin(): Plugin {
   return {
@@ -42,13 +38,15 @@ function githubPagesResilientPlugin(): Plugin {
         out = out.replaceAll(DEFAULT_PUBLIC_ORIGIN, liveSiteUrl);
       }
       if (isGhPages) {
-        // Make built CSS/JS loader resilient if custom domain is added or removed before Actions rebuilds
         const scriptMatch = out.match(/<script type="module" crossorigin src="([^"]+)"[^>]*><\/script>/);
         const cssMatch = out.match(/<link rel="stylesheet" crossorigin href="([^"]+)">/);
         if (scriptMatch && cssMatch) {
           const jsAssetRel = scriptMatch[1].replace(/^\/portfolio/, '');
           const cssAssetRel = cssMatch[1].replace(/^\/portfolio/, '');
-          const loaderSnippet = `<script>(function(){var b=location.hostname.endsWith('.github.io')&&location.pathname.indexOf('/portfolio')===0?'/portfolio':'';var l=document.createElement('link');l.rel='stylesheet';l.crossOrigin='anonymous';l.href=b+'${cssAssetRel}';document.head.appendChild(l);var s=document.createElement('script');s.type='module';s.crossOrigin='anonymous';s.src=b+'${jsAssetRel}';document.head.appendChild(s);})();</script>`;
+          const loaderSnippet =
+            resolvedBase === '/'
+              ? `<script>(function(){if(/^\\/portfolio(\\/|$)/i.test(location.pathname)){var n=location.pathname.replace(/^\\/portfolio/i,'')||'/';location.replace(n+location.search+location.hash);return;}var l=document.createElement('link');l.rel='stylesheet';l.crossOrigin='anonymous';l.href='${cssAssetRel}';document.head.appendChild(l);var s=document.createElement('script');s.type='module';s.crossOrigin='anonymous';s.src='${jsAssetRel}';document.head.appendChild(s);})();</script>`
+              : `<script>(function(){var b=location.hostname.endsWith('.github.io')&&location.pathname.indexOf('/portfolio')===0?'/portfolio':'';var l=document.createElement('link');l.rel='stylesheet';l.crossOrigin='anonymous';l.href=b+'${cssAssetRel}';document.head.appendChild(l);var s=document.createElement('script');s.type='module';s.crossOrigin='anonymous';s.src=b+'${jsAssetRel}';document.head.appendChild(s);})();</script>`;
           out = out.replace(scriptMatch[0], loaderSnippet).replace(cssMatch[0], '');
         }
       }

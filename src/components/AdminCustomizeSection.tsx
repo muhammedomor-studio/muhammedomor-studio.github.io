@@ -62,8 +62,8 @@ export const AdminCustomizeSection: React.FC<AdminCustomizeSectionProps> = ({
           ? `কাস্টম ডোমেইন (${res.cname}) যুক্ত হয়েছে এবং অটো-রিপাবলিশ শুরু হয়েছে!`
           : `Custom domain (${res.cname}) saved and site rebuild triggered automatically!`
         : lang === 'bn'
-          ? 'কাস্টম ডোমেইন সরিয়ে আবার github.io/portfolio/ লিংকে ফিরিয়ে আনা হয়েছে এবং অটো-রিপাবলিশ শুরু হয়েছে!'
-          : 'Custom domain removed. Restored to github.io/portfolio/ with automatic rebuild triggered!',
+          ? 'কাস্টম ডোমেইন সরিয়ে আবার muhammedomor-studio.github.io/ লিংকে ফিরিয়ে আনা হয়েছে এবং অটো-রিপাবলিশ শুরু হয়েছে!'
+          : 'Custom domain removed. Restored to muhammedomor-studio.github.io/ with automatic rebuild triggered!',
     });
   };
 
