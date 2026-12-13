@@ -113,7 +113,7 @@ export const AdminLinksTab: React.FC<AdminLinksTabProps> = ({ draft, lang, pages
         id: `ep-${pg.id}`,
         group: 'pages',
         title: pg.title,
-        meta: `${pg.appName || 'Standalone'} · ${pg.status}`,
+        meta: `${pg.format === 'html' ? 'HTML Page' : pg.appName || 'Document'} · ${pg.status}`,
         routePath: `/p/${pg.slug}`,
         standaloneOnly: true,
       });

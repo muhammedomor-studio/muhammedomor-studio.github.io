@@ -189,10 +189,25 @@ export function normalizeStore(raw: unknown): StoreProduct[] {
 
 export function normalizeExtraPages(raw: unknown): ExtraPagesData {
   const ep = (raw || {}) as Partial<ExtraPagesData>;
-  return {
-    folders: Array.isArray(ep.folders) ? ep.folders : [],
-    pages: Array.isArray(ep.pages) ? ep.pages : [],
-  };
+  const folders = Array.isArray(ep.folders) ? ep.folders : [];
+  const rawPages = Array.isArray(ep.pages) ? ep.pages : [];
+  const pages = rawPages.map((item) => {
+    const p = (item || {}) as Partial<ExtraPagesData['pages'][number]>;
+    return {
+      id: p.id || `page-${Math.random().toString(36).slice(2)}`,
+      folderId: p.folderId || folders[0]?.id || '',
+      slug: p.slug || 'page',
+      title: p.title || 'Untitled Page',
+      format: (p.format === 'html' ? 'html' : 'markdown') as 'markdown' | 'html',
+      appName: p.appName || '',
+      effectiveDate: p.effectiveDate || '',
+      status: p.status === 'draft' ? ('draft' as const) : ('published' as const),
+      contactEmail: p.contactEmail || '',
+      bannerImage: p.bannerImage || '',
+      body: typeof p.body === 'string' ? p.body : '',
+    };
+  });
+  return { folders, pages };
 }
 
 function isLocalDevHost(): boolean {

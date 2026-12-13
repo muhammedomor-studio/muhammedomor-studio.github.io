@@ -8,9 +8,11 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Code2,
   Copy,
   Download,
   ExternalLink,
+  Eye,
   FileText,
   Folder,
   FolderKanban,
@@ -27,6 +29,7 @@ import {
   Settings,
   ShoppingBag,
   Trash2,
+  Upload,
   User,
   X,
 } from 'lucide-react';
@@ -45,6 +48,13 @@ import {
   WritingCategory,
   WritingItem,
 } from '../types/portfolio';
+import {
+  buildExtraHtmlSrcDoc,
+  extractHtmlTitle,
+  readUploadedHtmlFile,
+  STARTER_EXTRA_HTML,
+  stripHtmlExtension,
+} from '../utils/extraHtml';
 import {
   AdminSessionConfig,
   clearAdminSession,
@@ -220,6 +230,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [editingWritingId, setEditingWritingId] = useState<string | null>(null);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [editingExtraPageId, setEditingExtraPageId] = useState<string | null>(null);
+  const [htmlPreviewOpen, setHtmlPreviewOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [newRootParentId, setNewRootParentId] = useState<string>('');
   const [inlineSubfolderParentId, setInlineSubfolderParentId] = useState<string | null>(null);
@@ -2192,6 +2203,104 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   <span>{txt.newFolder}</span>
                 </button>
               </div>
+              {/* Quick Custom HTML Actions */}
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = `page-${Date.now().toString(36)}`;
+                    let targetFolderId = newRootParentId || draft.extraPages.folders[0]?.id || '';
+                    const autoFolder: ExtraPageFolder | null = targetFolderId
+                      ? null
+                      : { id: `folder-${Date.now().toString(36)}`, name: 'Custom HTML', parentId: null };
+                    if (autoFolder) targetFolderId = autoFolder.id;
+
+                    const newPage: ExtraPageItem = {
+                      id,
+                      folderId: targetFolderId,
+                      slug: `html-${Date.now().toString(36)}`,
+                      title: 'Custom HTML Page',
+                      format: 'html',
+                      appName: '',
+                      effectiveDate: new Date().toISOString().slice(0, 10),
+                      status: 'published',
+                      contactEmail: '',
+                      bannerImage: '',
+                      body: STARTER_EXTRA_HTML,
+                    };
+                    mutateDraft((p) => {
+                      if (autoFolder) p.extraPages.folders.push(autoFolder);
+                      p.extraPages.pages.unshift(newPage);
+                      return p;
+                    });
+                    setOpenFolders((prev) => ({ ...prev, [`extra-folder-${targetFolderId}`]: true }));
+                    setHtmlPreviewOpen(false);
+                    setEditingExtraPageId(id);
+                  }}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3.5 py-2 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer"
+                >
+                  <Code2 className="h-4 w-4" />
+                  <span>{lang === 'bn' ? '+ নতুন .html পেজ (কোড পেস্ট)' : '+ New .html Page (Paste Code)'}</span>
+                </button>
+
+                <label className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#F5B614]/45 bg-[#040C24] px-3.5 py-2 text-xs font-semibold text-[#FFE08A] hover:border-[#F5B614] cursor-pointer">
+                  <Upload className="h-4 w-4" />
+                  <span>{lang === 'bn' ? '.html ফাইল আপলোড' : 'Upload .html File'}</span>
+                  <input
+                    type="file"
+                    accept=".html,.htm,text/html"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      try {
+                        const { html, extractedTitle, baseName } = await readUploadedHtmlFile(file);
+                        const id = `page-${Date.now().toString(36)}`;
+                        let targetFolderId = newRootParentId || draft.extraPages.folders[0]?.id || '';
+                        const autoFolder: ExtraPageFolder | null = targetFolderId
+                          ? null
+                          : { id: `folder-${Date.now().toString(36)}`, name: 'Custom HTML', parentId: null };
+                        if (autoFolder) targetFolderId = autoFolder.id;
+
+                        const newPage: ExtraPageItem = {
+                          id,
+                          folderId: targetFolderId,
+                          slug: sanitizeSlug(baseName),
+                          title: extractedTitle,
+                          format: 'html',
+                          appName: '',
+                          effectiveDate: new Date().toISOString().slice(0, 10),
+                          status: 'published',
+                          contactEmail: '',
+                          bannerImage: '',
+                          body: html,
+                        };
+                        mutateDraft((p) => {
+                          if (autoFolder) p.extraPages.folders.push(autoFolder);
+                          p.extraPages.pages.unshift(newPage);
+                          return p;
+                        });
+                        setOpenFolders((prev) => ({ ...prev, [`extra-folder-${targetFolderId}`]: true }));
+                        setHtmlPreviewOpen(false);
+                        setEditingExtraPageId(id);
+                        setBannerMsg({
+                          type: 'ok',
+                          text:
+                            lang === 'bn'
+                              ? `"${file.name}" লোড হয়েছে — উপরে Save/Publish চাপলে লাইভ হবে।`
+                              : `Loaded "${file.name}" — tap Publish Live to make it live.`,
+                        });
+                      } catch (err) {
+                        setBannerMsg({
+                          type: 'err',
+                          text: err instanceof Error ? err.message : String(err),
+                        });
+                      }
+                    }}
+                  />
+                </label>
+              </div>
             </div>
 
             {/* Single Extra Page Focused Editor */}
@@ -2226,7 +2335,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setEditingExtraPageId(null)}
+                      onClick={() => {
+                        setEditingExtraPageId(null);
+                        setHtmlPreviewOpen(false);
+                      }}
                       className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-white/20 px-3 py-1.5 text-xs text-[#F4F6FB] cursor-pointer"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -2235,7 +2347,63 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   </div>
                 </div>
 
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {/* Page Format Switcher */}
+                <div className="mt-4">
+                  <label className={labelCls}>
+                    {lang === 'bn' ? 'পেজের ধরন (Format)' : 'Page Format'}
+                  </label>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHtmlPreviewOpen(false);
+                        mutateDraft((p) => {
+                          p.extraPages.pages[editingExtraPageIdx].format = 'markdown';
+                          return p;
+                        });
+                      }}
+                      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${
+                        editingExtraPage.format !== 'html'
+                          ? 'border-[#F5B614] bg-[#F5B614]/15 text-[#FFE08A]'
+                          : 'border-white/15 bg-[#040C24] text-[#A9B7D6] hover:text-[#F4F6FB]'
+                      }`}
+                    >
+                      <FileText className="h-4 w-4" />
+                      <span>
+                        {lang === 'bn'
+                          ? 'স্ট্যান্ডার্ড ডকুমেন্ট (পলিসি / নোট)'
+                          : 'Structured Document (Policy / Notes)'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        mutateDraft((p) => {
+                          p.extraPages.pages[editingExtraPageIdx].format = 'html';
+                          if (!p.extraPages.pages[editingExtraPageIdx].body.trim()) {
+                            p.extraPages.pages[editingExtraPageIdx].body = STARTER_EXTRA_HTML;
+                          }
+                          return p;
+                        })
+                      }
+                      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${
+                        editingExtraPage.format === 'html'
+                          ? 'border-[#F5B614] bg-[#F5B614]/15 text-[#FFE08A]'
+                          : 'border-white/15 bg-[#040C24] text-[#A9B7D6] hover:text-[#F4F6FB]'
+                      }`}
+                    >
+                      <Code2 className="h-4 w-4" />
+                      <span>
+                        {lang === 'bn'
+                          ? 'কাস্টম .html পেজ (কোড পেস্ট / আপলোড)'
+                          : 'Custom .html Page (Paste / Upload)'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
                     <label className={labelCls}>{lang === 'bn' ? 'পেজ শিরোনাম' : 'Page Title'}</label>
                     <input
@@ -2256,7 +2424,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       value={editingExtraPage.slug}
                       onChange={(e) =>
                         mutateDraft((p) => {
-                          p.extraPages.pages[editingExtraPageIdx].slug = sanitizeSlug(e.target.value);
+                          p.extraPages.pages[editingExtraPageIdx].slug = sanitizeSlug(
+                            stripHtmlExtension(e.target.value)
+                          );
                           return p;
                         })
                       }
@@ -2294,33 +2464,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className={labelCls}>{lang === 'bn' ? 'অ্যাপের নাম' : 'App Name'}</label>
-                    <input
-                      className={inputCls}
-                      value={editingExtraPage.appName || ''}
-                      onChange={(e) =>
-                        mutateDraft((p) => {
-                          p.extraPages.pages[editingExtraPageIdx].appName = e.target.value;
-                          return p;
-                        })
-                      }
-                    />
-                  </div>
-                  <div>
-                    <label className={labelCls}>{lang === 'bn' ? 'কার্যকর তারিখ' : 'Effective Date'}</label>
-                    <input
-                      type="date"
-                      className={inputCls}
-                      value={editingExtraPage.effectiveDate}
-                      onChange={(e) =>
-                        mutateDraft((p) => {
-                          p.extraPages.pages[editingExtraPageIdx].effectiveDate = e.target.value;
-                          return p;
-                        })
-                      }
-                    />
-                  </div>
-                  <div>
                     <label className={labelCls}>{lang === 'bn' ? 'স্ট্যাটাস' : 'Status'}</label>
                     <select
                       className={inputCls}
@@ -2338,55 +2481,216 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   </div>
                 </div>
 
-                <div>
-                  <label className={labelCls}>{lang === 'bn' ? 'সাপোর্ট ইমেইল' : 'Contact Email'}</label>
-                  <input
-                    className={inputCls}
-                    value={editingExtraPage.contactEmail || ''}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.extraPages.pages[editingExtraPageIdx].contactEmail = e.target.value;
-                        return p;
-                      })
-                    }
-                  />
-                </div>
+                {editingExtraPage.format === 'html' ? (
+                  <div className="mt-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#040C24]/70 p-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3.5 py-2 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer">
+                          <Upload className="h-4 w-4" />
+                          <span>{lang === 'bn' ? '.html ফাইল আপলোড করুন' : 'Upload .html File'}</span>
+                          <input
+                            type="file"
+                            accept=".html,.htm,text/html"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (!file) return;
+                              try {
+                                const { html, extractedTitle, baseName } = await readUploadedHtmlFile(file);
+                                mutateDraft((p) => {
+                                  const target = p.extraPages.pages[editingExtraPageIdx];
+                                  target.format = 'html';
+                                  target.body = html;
+                                  if (
+                                    !target.title.trim() ||
+                                    target.title === 'Custom HTML Page' ||
+                                    target.title === 'Untitled Page'
+                                  ) {
+                                    target.title = extractedTitle;
+                                  }
+                                  if (/^(html-|page-|item-)/i.test(target.slug)) {
+                                    target.slug = sanitizeSlug(baseName);
+                                  }
+                                  return p;
+                                });
+                                setBannerMsg({
+                                  type: 'ok',
+                                  text:
+                                    lang === 'bn'
+                                      ? `"${file.name}" কোড এডিটরে লোড হয়েছে।`
+                                      : `Loaded "${file.name}" into HTML editor.`,
+                                });
+                              } catch (err) {
+                                setBannerMsg({
+                                  type: 'err',
+                                  text: err instanceof Error ? err.message : String(err),
+                                });
+                              }
+                            }}
+                          />
+                        </label>
 
-                <div>
-                  <label className={labelCls}>
-                    {lang === 'bn'
-                      ? 'মূল লেখা (## হেডিং, - তালিকা, **বোল্ড** ব্যবহার করতে পারেন)'
-                      : 'Document Content (supports ## Headings, - bullets, **bold**)'}
-                  </label>
-                  <textarea
-                    rows={10}
-                    className={inputCls}
-                    value={editingExtraPage.body}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.extraPages.pages[editingExtraPageIdx].body = e.target.value;
-                        return p;
-                      })
-                    }
-                  />
-                </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            mutateDraft((p) => {
+                              p.extraPages.pages[editingExtraPageIdx].body = STARTER_EXTRA_HTML;
+                              return p;
+                            })
+                          }
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#071A4A] px-3 py-2 text-xs text-[#F4F6FB] hover:border-[#F5B614] cursor-pointer"
+                        >
+                          <Code2 className="h-3.5 w-3.5 text-[#FFE08A]" />
+                          <span>{lang === 'bn' ? 'স্টার্টার HTML বসান' : 'Insert Starter HTML'}</span>
+                        </button>
+                      </div>
 
-                <div className="mt-4">
-                  <AdminImageField
-                    cfg={sessionCfg}
-                    lang={lang}
-                    label={lang === 'bn' ? 'অ্যাপ ব্যানার / আইকন (ঐচ্ছিক)' : 'Optional Banner Image'}
-                    currentPath={editingExtraPage.bannerImage || ''}
-                    suggestedBaseName={`page-${sanitizeSlug(editingExtraPage.slug)}`}
-                    onChangePath={(nextPath) =>
-                      mutateDraft((p) => {
-                        p.extraPages.pages[editingExtraPageIdx].bannerImage = nextPath;
-                        return p;
-                      })
-                    }
-                    onError={(msg) => setBannerMsg({ type: 'err', text: msg })}
-                  />
-                </div>
+                      <button
+                        type="button"
+                        onClick={() => setHtmlPreviewOpen((prev) => !prev)}
+                        className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold cursor-pointer ${
+                          htmlPreviewOpen
+                            ? 'border-[#F5B614] bg-[#F5B614]/20 text-[#FFE08A]'
+                            : 'border-white/15 bg-[#071A4A] text-[#F4F6FB] hover:border-[#F5B614]'
+                        }`}
+                      >
+                        <Eye className="h-4 w-4" />
+                        <span>
+                          {htmlPreviewOpen
+                            ? lang === 'bn'
+                              ? 'কোড দেখুন'
+                              : 'Edit HTML Code'
+                            : lang === 'bn'
+                              ? 'লাইভ প্রিভিউ দেখুন'
+                              : 'Live Preview'}
+                        </span>
+                      </button>
+                    </div>
+
+                    {htmlPreviewOpen ? (
+                      <div className="overflow-hidden rounded-xl border border-white/15 bg-white">
+                        <iframe
+                          title={`Preview: ${editingExtraPage.title}`}
+                          srcDoc={buildExtraHtmlSrcDoc(editingExtraPage.body, editingExtraPage.title)}
+                          sandbox="allow-scripts"
+                          className="block h-[460px] w-full border-0 bg-white"
+                        />
+                      </div>
+                    ) : (
+                      <div>
+                        <label className={labelCls}>
+                          {lang === 'bn'
+                            ? 'HTML কোড এখানে পেস্ট করুন বা লিখুন (সম্পূর্ণ <!DOCTYPE html> অথবা যেকোনো HTML কোড)'
+                            : 'Paste or write your .html code here (full <!DOCTYPE html> document or HTML snippet)'}
+                        </label>
+                        <textarea
+                          rows={15}
+                          spellCheck={false}
+                          placeholder="<!DOCTYPE html>&#10;<html>...</html>"
+                          className={`${inputCls} font-mono text-xs leading-relaxed`}
+                          value={editingExtraPage.body}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const detectedTitle = extractHtmlTitle(val);
+                            mutateDraft((p) => {
+                              const target = p.extraPages.pages[editingExtraPageIdx];
+                              target.body = val;
+                              if (
+                                detectedTitle &&
+                                (!target.title.trim() || target.title === 'Custom HTML Page')
+                              ) {
+                                target.title = detectedTitle;
+                              }
+                              return p;
+                            });
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div>
+                        <label className={labelCls}>{lang === 'bn' ? 'অ্যাপের নাম' : 'App Name'}</label>
+                        <input
+                          className={inputCls}
+                          value={editingExtraPage.appName || ''}
+                          onChange={(e) =>
+                            mutateDraft((p) => {
+                              p.extraPages.pages[editingExtraPageIdx].appName = e.target.value;
+                              return p;
+                            })
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className={labelCls}>{lang === 'bn' ? 'কার্যকর তারিখ' : 'Effective Date'}</label>
+                        <input
+                          type="date"
+                          className={inputCls}
+                          value={editingExtraPage.effectiveDate}
+                          onChange={(e) =>
+                            mutateDraft((p) => {
+                              p.extraPages.pages[editingExtraPageIdx].effectiveDate = e.target.value;
+                              return p;
+                            })
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className={labelCls}>{lang === 'bn' ? 'সাপোর্ট ইমেইল' : 'Contact Email'}</label>
+                        <input
+                          className={inputCls}
+                          value={editingExtraPage.contactEmail || ''}
+                          onChange={(e) =>
+                            mutateDraft((p) => {
+                              p.extraPages.pages[editingExtraPageIdx].contactEmail = e.target.value;
+                              return p;
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className={labelCls}>
+                        {lang === 'bn'
+                          ? 'মূল লেখা (## হেডিং, - তালিকা, **বোল্ড** ব্যবহার করতে পারেন)'
+                          : 'Document Content (supports ## Headings, - bullets, **bold**)'}
+                      </label>
+                      <textarea
+                        rows={10}
+                        className={inputCls}
+                        value={editingExtraPage.body}
+                        onChange={(e) =>
+                          mutateDraft((p) => {
+                            p.extraPages.pages[editingExtraPageIdx].body = e.target.value;
+                            return p;
+                          })
+                        }
+                      />
+                    </div>
+
+                    <div className="mt-4">
+                      <AdminImageField
+                        cfg={sessionCfg}
+                        lang={lang}
+                        label={lang === 'bn' ? 'অ্যাপ ব্যানার / আইকন (ঐচ্ছিক)' : 'Optional Banner Image'}
+                        currentPath={editingExtraPage.bannerImage || ''}
+                        suggestedBaseName={`page-${sanitizeSlug(editingExtraPage.slug)}`}
+                        onChangePath={(nextPath) =>
+                          mutateDraft((p) => {
+                            p.extraPages.pages[editingExtraPageIdx].bannerImage = nextPath;
+                            return p;
+                          })
+                        }
+                        onError={(msg) => setBannerMsg({ type: 'err', text: msg })}
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             )}
 
@@ -2460,6 +2764,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               folderId: folder.id,
                               slug: `${sanitizeSlug(folder.name)}-privacy-policy`,
                               title: `Privacy Policy — ${folder.name}`,
+                              format: 'markdown',
                               appName: folder.name,
                               effectiveDate: new Date().toISOString().slice(0, 10),
                               status: 'published',
@@ -2472,13 +2777,96 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               return p;
                             });
                             setOpenFolders((prev) => ({ ...prev, [fKey]: true }));
+                            setHtmlPreviewOpen(false);
                             setEditingExtraPageId(id);
                           }}
                           className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614] px-3 py-1.5 text-xs font-semibold text-[#040C24] cursor-pointer"
                         >
                           <Plus className="h-3.5 w-3.5" />
-                          <span>{lang === 'bn' ? 'পেজ যোগ' : 'Add Page'}</span>
+                          <span>{lang === 'bn' ? '+ ডকুমেন্ট' : '+ Doc'}</span>
                         </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const id = `page-${Date.now().toString(36)}`;
+                            const newPage: ExtraPageItem = {
+                              id,
+                              folderId: folder.id,
+                              slug: `${sanitizeSlug(folder.name)}-html-${Date.now().toString(36).slice(-4)}`,
+                              title: `${folder.name} — Custom HTML`,
+                              format: 'html',
+                              appName: folder.name,
+                              effectiveDate: new Date().toISOString().slice(0, 10),
+                              status: 'published',
+                              contactEmail: '',
+                              bannerImage: '',
+                              body: STARTER_EXTRA_HTML,
+                            };
+                            mutateDraft((p) => {
+                              p.extraPages.pages.unshift(newPage);
+                              return p;
+                            });
+                            setOpenFolders((prev) => ({ ...prev, [fKey]: true }));
+                            setHtmlPreviewOpen(false);
+                            setEditingExtraPageId(id);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#F5B614]/45 bg-[#040C24] px-2.5 py-1.5 text-xs font-semibold text-[#FFE08A] hover:border-[#F5B614] cursor-pointer"
+                        >
+                          <Code2 className="h-3.5 w-3.5" />
+                          <span>+ HTML</span>
+                        </button>
+
+                        <label className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#040C24] px-2.5 py-1.5 text-xs font-medium text-[#F4F6FB] hover:border-[#F5B614] cursor-pointer">
+                          <Upload className="h-3.5 w-3.5 text-[#FFE08A]" />
+                          <span>.html</span>
+                          <input
+                            type="file"
+                            accept=".html,.htm,text/html"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (!file) return;
+                              try {
+                                const { html, extractedTitle, baseName } = await readUploadedHtmlFile(file);
+                                const id = `page-${Date.now().toString(36)}`;
+                                const newPage: ExtraPageItem = {
+                                  id,
+                                  folderId: folder.id,
+                                  slug: sanitizeSlug(baseName),
+                                  title: extractedTitle,
+                                  format: 'html',
+                                  appName: folder.name,
+                                  effectiveDate: new Date().toISOString().slice(0, 10),
+                                  status: 'published',
+                                  contactEmail: '',
+                                  bannerImage: '',
+                                  body: html,
+                                };
+                                mutateDraft((p) => {
+                                  p.extraPages.pages.unshift(newPage);
+                                  return p;
+                                });
+                                setOpenFolders((prev) => ({ ...prev, [fKey]: true }));
+                                setHtmlPreviewOpen(false);
+                                setEditingExtraPageId(id);
+                                setBannerMsg({
+                                  type: 'ok',
+                                  text:
+                                    lang === 'bn'
+                                      ? `"${file.name}" লোড হয়েছে — Save/Publish চাপলে লাইভ হবে।`
+                                      : `Loaded "${file.name}" — tap Publish Live to go live.`,
+                                });
+                              } catch (err) {
+                                setBannerMsg({
+                                  type: 'err',
+                                  text: err instanceof Error ? err.message : String(err),
+                                });
+                              }
+                            }}
+                          />
+                        </label>
 
                         {renderDeleteButton(`extra-folder-${folder.id}`, () => {
                           const toRemove = collectDescendantIds(folder.id);
@@ -2549,9 +2937,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                       className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
                                     >
                                       <div>
-                                        <p className="text-sm font-semibold text-[#F4F6FB]">{pg.title}</p>
+                                        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#F4F6FB]">
+                                          <span>{pg.title}</span>
+                                          {pg.format === 'html' && (
+                                            <span className="rounded bg-[#F5B614]/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#FFE08A]">
+                                              HTML
+                                            </span>
+                                          )}
+                                        </p>
                                         <p className="text-xs text-[#A9B7D6]">
-                                          {pageRouteHref} · {pg.status}
+                                          {pageRouteHref} · {pg.format === 'html' ? 'Custom HTML' : 'Doc'} · {pg.status}
                                         </p>
                                       </div>
 
@@ -2585,7 +2980,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
                                         <button
                                           type="button"
-                                          onClick={() => setEditingExtraPageId(pg.id)}
+                                          onClick={() => {
+                                            setHtmlPreviewOpen(false);
+                                            setEditingExtraPageId(pg.id);
+                                          }}
                                           className="rounded-lg bg-[#F5B614] px-3 py-1.5 text-xs font-semibold text-[#040C24] cursor-pointer"
                                         >
                                           {txt.edit}

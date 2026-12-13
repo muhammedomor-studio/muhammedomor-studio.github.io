@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FileText, Mail, Moon, Sun } from 'lucide-react';
 import { ExtraPagesData } from '../types/portfolio';
 import { ResilientImage } from '../components/MotionPrimitives';
+import { buildExtraHtmlSrcDoc, stripHtmlExtension } from '../utils/extraHtml';
 
 interface ExtraPageViewProps {
   extraPages: ExtraPagesData;
@@ -69,13 +70,21 @@ function renderStructuredBody(body: string, isDark: boolean): React.ReactNode {
 export const ExtraPageView: React.FC<ExtraPageViewProps> = ({ extraPages, slug }) => {
   const [darkTheme, setDarkTheme] = useState(false);
 
-  const normalizedSlug = decodeURIComponent(slug).trim().toLowerCase();
-  const page = extraPages.pages.find(
-    (p) =>
-      p.status === 'published' &&
-      (p.slug.trim().toLowerCase() === normalizedSlug ||
-        p.slug.trim().toLowerCase().replace(/\s+/g, '-') === normalizedSlug.replace(/\s+/g, '-'))
-  );
+  const cleanTarget = stripHtmlExtension(decodeURIComponent(slug)).toLowerCase();
+  const page = extraPages.pages.find((p) => {
+    if (p.status !== 'published') return false;
+    const candidate = stripHtmlExtension(p.slug).toLowerCase();
+    return (
+      candidate === cleanTarget ||
+      candidate.replace(/\s+/g, '-') === cleanTarget.replace(/\s+/g, '-')
+    );
+  });
+
+  useEffect(() => {
+    if (page) {
+      document.title = page.title || page.appName || 'Page';
+    }
+  }, [page]);
 
   if (!page) {
     return (
@@ -88,6 +97,18 @@ export const ExtraPageView: React.FC<ExtraPageViewProps> = ({ extraPages, slug }
           </p>
         </div>
       </div>
+    );
+  }
+
+  if (page.format === 'html') {
+    const srcDoc = buildExtraHtmlSrcDoc(page.body, page.title);
+    return (
+      <iframe
+        title={page.title || 'Standalone HTML Page'}
+        srcDoc={srcDoc}
+        sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-top-navigation-by-user-activation allow-modals"
+        className="block h-screen w-full border-0 bg-white"
+      />
     );
   }
 

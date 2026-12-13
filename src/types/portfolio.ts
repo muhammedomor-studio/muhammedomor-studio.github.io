@@ -151,11 +151,14 @@ export interface ExtraPageFolder {
   description?: string;
 }
 
+export type ExtraPageFormat = 'markdown' | 'html';
+
 export interface ExtraPageItem {
   id: string;
   folderId: string;
   slug: string;
   title: string;
+  format?: ExtraPageFormat;
   appName?: string;
   effectiveDate: string;
   status: PublishStatus;
