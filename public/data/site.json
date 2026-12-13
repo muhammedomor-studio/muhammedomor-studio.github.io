@@ -1,12 +1,27 @@
 {
   "name": "Muhammed Omor",
-  "brandMark": "Omor.",
+  "brandMark": "Muhammed Omor.",
   "photo": "assets/profile.png",
   "heroBackground": "assets/background.png",
   "defaultLang": "en",
   "animationLevel": "rich",
+  "animationTimings": {
+    "roleRotationSec": 3.1,
+    "pageTransitionSec": 0.65,
+    "scrollRevealSec": 0.7,
+    "headlineWordSec": 0.72,
+    "marqueeSec": 34,
+    "perPageSec": {
+      "home": 0.65,
+      "projects": 0.65,
+      "writings": 0.65,
+      "store": 0.65,
+      "about": 0.65,
+      "contact": 0.65
+    }
+  },
   "email": "muhammedomor.dev@gmail.com",
-  "whatsapp": "8801700000000",
+  "whatsapp": "8801949437370",
   "github": "https://github.com/muhammedomor-studio",
   "linkedin": "https://linkedin.com/in/your-username",
   "youtube": "https://youtube.com/@your-channel",
@@ -121,7 +136,7 @@
     "arabicText": "السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ",
     "englishText": "Assalamu Alaikum — Peace, Mercy & Blessings Be Upon You",
     "bengaliText": "আসসালামু আলাইকুম — আপনার ওপর শান্তি ও রহমত বর্ষিত হোক",
-    "durationMs": 2800
+    "durationMs": 5000
   },
   "sections": {
     "projectsEnabled": true,
