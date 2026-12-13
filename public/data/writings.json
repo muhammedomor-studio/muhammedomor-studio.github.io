@@ -2,7 +2,9 @@
   {
     "id": "the-light-on-nurul-haques-veranda",
     "slug": "the-light-on-nurul-haques-veranda",
-    "legacyIds": ["writing-mxlely5e"],
+    "legacyIds": [
+      "writing-mxlely5e"
+    ],
     "title": {
       "en": "The Light on Nurul Haque's Veranda",
       "bn": "নুরুল হকের বারান্দার আলো"
@@ -14,7 +16,11 @@
     "featured": true,
     "coverImage": "assets/the-light-on-nurul-haque-s-veranda.png",
     "publishedAt": "2026-12-13",
-    "tags": ["Storytelling", "Education", "Village Life"],
+    "tags": [
+      "Storytelling",
+      "Education",
+      "Village Life"
+    ],
     "excerpt": {
       "en": "A quiet reflection on Nurul Haque, a lone village schoolteacher whose kerosene lamp and endless patience kept learning alive through floods and neglect.",
       "bn": "নদীর ধারের এক মাটির স্কুলে একা শিক্ষক নুরুল হকের ধৈর্য, কুপির আলো আর শিক্ষার প্রতি অবিচল ভালোবাসার গল্প।"
@@ -26,6 +32,8 @@
   },
   {
     "id": "silent-lantern-story",
+    "slug": "silent-lantern-story",
+    "legacyIds": [],
     "title": {
       "en": "The Lantern Before Dawn",
       "bn": "ভোরের আগের প্রদীপ"
@@ -53,6 +61,8 @@
   },
   {
     "id": "prayer-in-code-poem",
+    "slug": "prayer-in-code-poem",
+    "legacyIds": [],
     "title": {
       "en": "Lines Under the Crescent",
       "bn": "নীরব সেজদার পঙক্তি"
@@ -80,6 +90,8 @@
   },
   {
     "id": "offline-first-craft",
+    "slug": "offline-first-craft",
+    "legacyIds": [],
     "title": {
       "en": "Why Offline-First Software Respects People",
       "bn": "অফলাইন-প্রথম সফটওয়্যার কেন মানুষের প্রতি শ্রদ্ধাশীল"

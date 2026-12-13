@@ -1,6 +1,8 @@
 [
   {
     "id": "deepfocus",
+    "slug": "deepfocus",
+    "legacyIds": [],
     "title": "DeepFocus",
     "category": "android",
     "featured": true,
@@ -24,6 +26,8 @@
   },
   {
     "id": "myaim",
+    "slug": "myaim",
+    "legacyIds": [],
     "title": "MyAim",
     "category": "web",
     "featured": true,
@@ -47,6 +51,8 @@
   },
   {
     "id": "mockup-studio-pro",
+    "slug": "mockup-studio-pro",
+    "legacyIds": [],
     "title": "Mockup Studio Pro",
     "category": "web",
     "featured": true,
@@ -70,6 +76,8 @@
   },
   {
     "id": "vplayer",
+    "slug": "vplayer",
+    "legacyIds": [],
     "title": "VPlayer",
     "category": "android",
     "featured": false,
@@ -93,6 +101,8 @@
   },
   {
     "id": "tv-remote",
+    "slug": "tv-remote",
+    "legacyIds": [],
     "title": "TV Remote",
     "category": "android",
     "featured": false,
