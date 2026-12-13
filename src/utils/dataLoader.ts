@@ -169,8 +169,12 @@ export function normalizeStore(raw: unknown): StoreProduct[] {
   if (!Array.isArray(raw)) return [];
   return raw.map((item) => {
     const s = (item || {}) as Partial<StoreProduct>;
+    const rawId = s.id || `item-${Math.random().toString(36).slice(2)}`;
+    const slug = toCleanSlug(s.slug || rawId || s.title?.en || 'product');
     return {
-      id: s.id || `item-${Math.random().toString(36).slice(2)}`,
+      id: rawId,
+      slug,
+      legacyIds: Array.isArray(s.legacyIds) ? s.legacyIds : [],
       title: { en: s.title?.en || s.title?.bn || 'Product', bn: s.title?.bn || s.title?.en || 'পণ্য' },
       category: s.category || 'Digital',
       featured: Boolean(s.featured),

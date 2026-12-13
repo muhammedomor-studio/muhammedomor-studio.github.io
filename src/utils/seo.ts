@@ -1,6 +1,6 @@
 import siteConfig from '../../site.config.json';
 import { RoutePath } from '../components/Navbar';
-import { Lang, PortfolioBundle, ProjectItem, WritingItem } from '../types/portfolio';
+import { Lang, PortfolioBundle, ProjectItem, StoreProduct, WritingItem } from '../types/portfolio';
 import { localizedHref, normalizeCanonicalRoute, SITE_BASE_URL } from './paths';
 
 export interface PageMeta {
@@ -46,6 +46,18 @@ export function findWritingBySlug(writings: WritingItem[], slugOrId?: string): W
         w.slug === slugOrId ||
         w.id === slugOrId ||
         (w.legacyIds && w.legacyIds.includes(slugOrId))
+    ) || null
+  );
+}
+
+export function findStoreProductBySlug(products: StoreProduct[], slugOrId?: string): StoreProduct | null {
+  if (!slugOrId) return null;
+  return (
+    products.find(
+      (s) =>
+        s.slug === slugOrId ||
+        s.id === slugOrId ||
+        (s.legacyIds && s.legacyIds.includes(slugOrId))
     ) || null
   );
 }
@@ -296,16 +308,20 @@ export function buildPageMeta(
   }
 
   if (route.view === 'store') {
-    const prod = route.id ? store.find((item) => item.id === route.id) || null : null;
+    const prod = route.id ? findStoreProductBySlug(store, route.id) : null;
     if (prod) {
+      const prodSlug = prod.slug || prod.id;
       const prodTitle = prod.title[lang] || prod.title.bn || prod.title.en;
       const prodDesc = prod.summary[lang] || prod.description[lang] || prodTitle;
+      const sCanon = localizedHref(`/store/${prodSlug}/`, lang);
+      const sEn = localizedHref(`/store/${prodSlug}/`, 'en');
+      const sBn = localizedHref(`/store/${prodSlug}/`, 'bn');
       return {
         title: `${prodTitle} — ${site.name}`,
         description: prodDesc,
-        canonicalUrl,
-        enUrl,
-        bnUrl,
+        canonicalUrl: `${origin}${sCanon}`,
+        enUrl: `${origin}${sEn}`,
+        bnUrl: `${origin}${sBn}`,
         ogType: 'website',
         ogImage: resolveAbsAsset(prod.image, origin),
         jsonLd: [

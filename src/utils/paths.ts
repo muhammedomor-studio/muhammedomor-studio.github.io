@@ -26,15 +26,18 @@ function resolveRuntimeBasePath(): string {
 
 export const BASE_PATH = resolveRuntimeBasePath();
 
+export function tryAutoSlug(input: string): string {
+  return input
+    .trim()
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/-{2,}/g, '-');
+}
+
 export function toCleanSlug(input: string): string {
-  return (
-    input
-      .trim()
-      .toLowerCase()
-      .replace(/['’]/g, '')
-      .replace(/[^a-z0-9-]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'item'
-  );
+  return tryAutoSlug(input) || 'item';
 }
 
 export function normalizeCanonicalRoute(routePath: string): string {

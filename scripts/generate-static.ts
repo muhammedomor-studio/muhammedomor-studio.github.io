@@ -109,7 +109,8 @@ function buildRouteMatrix(bundle: PortfolioBundle): StaticRouteEntry[] {
   if (bundle.site.sections.storeEnabled) {
     addBoth({ view: 'store' }, '/store/', '0.7', 'weekly');
     for (const item of bundle.store.filter((s) => s.status !== 'hidden')) {
-      addBoth({ view: 'store', id: item.id }, `/store/${item.id}/`, '0.6', 'monthly');
+      const slug = item.slug || item.id;
+      addBoth({ view: 'store', id: slug }, `/store/${slug}/`, '0.6', 'monthly');
     }
   }
 
@@ -333,54 +334,87 @@ async function run(): Promise<void> {
     // /p directory optional
   }
 
-  // 5. Generate static redirects for legacy paths (including /bn/writings/writing-mxlely5e/)
-  const legacyRedirects: Array<{ from: string; to: string; title: string }> = [
-    {
-      from: '/bn/writings/writing-mxlely5e/',
-      to: '/bn/writings/the-light-on-nurul-haques-veranda/',
-      title: 'Redirecting to The Light on Nurul Haque’s Veranda',
-    },
-    {
-      from: '/writings/writing-mxlely5e/',
-      to: '/writings/the-light-on-nurul-haques-veranda/',
-      title: 'Redirecting to The Light on Nurul Haque’s Veranda',
-    },
-    {
-      from: '/projects/',
-      to: '/apps/',
-      title: 'Redirecting to Apps',
-    },
-    {
-      from: '/bn/projects/',
-      to: '/bn/apps/',
-      title: 'Redirecting to Apps (বাংলা)',
-    },
-    {
-      from: '/en/',
-      to: '/',
-      title: 'Redirecting to Home',
-    },
-    {
-      from: '/portfolio/',
-      to: '/',
-      title: 'Redirecting to Portfolio Home',
-    },
-  ];
+  // 5. Generate static redirects for all legacy paths, old IDs, and historical slugs
+  const canonicalRouteSet = new Set(
+    routeEntries.map((entry) => localizedHref(entry.canonicalPath, entry.lang))
+  );
+  const legacyRedirectMap = new Map<string, { from: string; to: string; title: string }>();
+  const addRedirect = (from: string, to: string, title: string) => {
+    if (!from || from === to || canonicalRouteSet.has(from) || legacyRedirectMap.has(from)) return;
+    legacyRedirectMap.set(from, { from, to, title });
+  };
+
+  addRedirect('/projects/', '/apps/', 'Redirecting to Apps');
+  addRedirect('/bn/projects/', '/bn/apps/', 'Redirecting to Apps (বাংলা)');
+  addRedirect('/en/', '/', 'Redirecting to Home');
+  addRedirect('/portfolio/', '/', 'Redirecting to Portfolio Home');
 
   for (const app of bundle.projects) {
     const slug = app.slug || app.id;
-    legacyRedirects.push(
-      { from: `/projects/${slug}/`, to: `/apps/${slug}/`, title: `Redirecting to ${app.title}` },
-      { from: `/bn/projects/${slug}/`, to: `/bn/apps/${slug}/`, title: `Redirecting to ${app.title}` }
+    addRedirect(`/projects/${slug}/`, `/apps/${slug}/`, `Redirecting to ${app.title}`);
+    addRedirect(`/bn/projects/${slug}/`, `/bn/apps/${slug}/`, `Redirecting to ${app.title}`);
+
+    const oldKeys = new Set(
+      [...(app.legacyIds || []), app.id !== slug ? app.id : ''].filter((k) => k && k !== slug)
     );
-    if (app.id !== slug) {
-      legacyRedirects.push(
-        { from: `/projects/${app.id}/`, to: `/apps/${slug}/`, title: `Redirecting to ${app.title}` },
-        { from: `/bn/projects/${app.id}/`, to: `/bn/apps/${slug}/`, title: `Redirecting to ${app.title}` }
+    for (const oldKey of oldKeys) {
+      addRedirect(`/apps/${oldKey}/`, `/apps/${slug}/`, `Redirecting to ${app.title}`);
+      addRedirect(`/bn/apps/${oldKey}/`, `/bn/apps/${slug}/`, `Redirecting to ${app.title}`);
+      addRedirect(`/projects/${oldKey}/`, `/apps/${slug}/`, `Redirecting to ${app.title}`);
+      addRedirect(`/bn/projects/${oldKey}/`, `/bn/apps/${slug}/`, `Redirecting to ${app.title}`);
+    }
+  }
+
+  for (const piece of bundle.writings.filter((w) => w.status === 'published')) {
+    const slug = piece.slug || piece.id;
+    const oldKeys = new Set(
+      [...(piece.legacyIds || []), piece.id !== slug ? piece.id : ''].filter((k) => k && k !== slug)
+    );
+    for (const oldKey of oldKeys) {
+      addRedirect(
+        `/writings/${oldKey}/`,
+        `/writings/${slug}/`,
+        `Redirecting to ${piece.title.en || piece.title.bn || slug}`
+      );
+      addRedirect(
+        `/bn/writings/${oldKey}/`,
+        `/bn/writings/${slug}/`,
+        `Redirecting to ${piece.title.bn || piece.title.en || slug}`
       );
     }
   }
 
+  for (const item of bundle.store.filter((s) => s.status !== 'hidden')) {
+    const slug = item.slug || item.id;
+    const oldKeys = new Set(
+      [...(item.legacyIds || []), item.id !== slug ? item.id : ''].filter((k) => k && k !== slug)
+    );
+    for (const oldKey of oldKeys) {
+      addRedirect(
+        `/store/${oldKey}/`,
+        `/store/${slug}/`,
+        `Redirecting to ${item.title.en || item.title.bn || slug}`
+      );
+      addRedirect(
+        `/bn/store/${oldKey}/`,
+        `/bn/store/${slug}/`,
+        `Redirecting to ${item.title.bn || item.title.en || slug}`
+      );
+    }
+  }
+
+  addRedirect(
+    '/bn/writings/writing-mxlely5e/',
+    '/bn/writings/the-light-on-nurul-haques-veranda/',
+    'Redirecting to The Light on Nurul Haque’s Veranda'
+  );
+  addRedirect(
+    '/writings/writing-mxlely5e/',
+    '/writings/the-light-on-nurul-haques-veranda/',
+    'Redirecting to The Light on Nurul Haque’s Veranda'
+  );
+
+  const legacyRedirects = Array.from(legacyRedirectMap.values());
   for (const item of legacyRedirects) {
     const html = buildRedirectHtml({
       targetUrl: item.to,

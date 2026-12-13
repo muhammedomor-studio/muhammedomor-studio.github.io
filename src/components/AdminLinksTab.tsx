@@ -104,7 +104,7 @@ export const AdminLinksTab: React.FC<AdminLinksTabProps> = ({ draft, lang, pages
         group: 'store',
         title: s.title[lang] || s.title.bn || s.title.en,
         meta: `৳${s.priceBDT} · ${s.status}`,
-        routePath: `/store/${s.id}`,
+        routePath: `/store/${s.slug || s.id}/`,
       });
     });
 

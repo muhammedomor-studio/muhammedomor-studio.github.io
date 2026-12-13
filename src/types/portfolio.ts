@@ -134,6 +134,8 @@ export interface StoreChannels {
 
 export interface StoreProduct {
   id: string;
+  slug?: string;
+  legacyIds?: string[];
   title: BilingualText;
   category: string;
   featured: boolean;

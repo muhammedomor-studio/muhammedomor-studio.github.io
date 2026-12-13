@@ -134,7 +134,15 @@ export const StorePage: React.FC<StorePageProps> = ({
   };
 
   const selectedProduct = useMemo(
-    () => (selectedId ? visibleProducts.find((p) => p.id === selectedId) || null : null),
+    () =>
+      selectedId
+        ? visibleProducts.find(
+            (p) =>
+              p.slug === selectedId ||
+              p.id === selectedId ||
+              (p.legacyIds && p.legacyIds.includes(selectedId))
+          ) || null
+        : null,
     [visibleProducts, selectedId]
   );
 
@@ -370,7 +378,7 @@ export const StorePage: React.FC<StorePageProps> = ({
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(
-                        fullShareUrl(`/store/${selectedProduct.id}`, lang)
+                        fullShareUrl(`/store/${selectedProduct.slug || selectedProduct.id}`, lang)
                       );
                       setLinkCopied(true);
                       window.setTimeout(() => setLinkCopied(false), 1800);
@@ -471,7 +479,7 @@ export const StorePage: React.FC<StorePageProps> = ({
             <ScrollReveal key={product.id} delayMs={idx * 55} animationLevel={anim}>
               <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#071A4A]/80 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55">
                 <a
-                  href={localizedHref(`/store/${product.id}`, lang)}
+                  href={localizedHref(`/store/${product.slug || product.id}`, lang)}
                   className="aspect-[4/3] block w-full overflow-hidden bg-[#040C24]"
                 >
                   <ResilientImage
@@ -499,7 +507,7 @@ export const StorePage: React.FC<StorePageProps> = ({
                   </div>
 
                   <h2 className="mt-2 text-base font-semibold text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
-                    <a href={localizedHref(`/store/${product.id}`, lang)}>
+                    <a href={localizedHref(`/store/${product.slug || product.id}`, lang)}>
                       {product.title[lang] || product.title.bn || product.title.en}
                     </a>
                   </h2>
@@ -533,7 +541,7 @@ export const StorePage: React.FC<StorePageProps> = ({
                           </button>
                         )}
                       <a
-                        href={localizedHref(`/store/${product.id}`, lang)}
+                        href={localizedHref(`/store/${product.slug || product.id}`, lang)}
                         className="rounded-lg bg-[#F5B614] px-3.5 py-1.5 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] whitespace-nowrap"
                       >
                         {lang === 'bn' ? 'বিস্তারিত' : 'Details'}

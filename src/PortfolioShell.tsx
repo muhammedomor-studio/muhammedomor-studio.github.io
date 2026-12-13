@@ -13,6 +13,7 @@ import { AnimatablePageKey, Lang, PortfolioBundle } from './types/portfolio';
 import { DEFAULT_ANIMATION_TIMINGS } from './utils/dataLoader';
 import { UI_TEXT } from './utils/i18n';
 import { localizedHref, stripBasePath } from './utils/paths';
+import { findProjectBySlug, findStoreProductBySlug, findWritingBySlug } from './utils/seo';
 
 const SALAM_SESSION_KEY = 'omorSalamShown';
 
@@ -179,6 +180,33 @@ export const PortfolioShell: React.FC<PortfolioShellProps> = ({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('id' in route) || !route.id) return;
+    let targetPath: string | null = null;
+    if (route.view === 'projects') {
+      const app = findProjectBySlug(bundle.projects, route.id);
+      const slug = app ? app.slug || app.id : '';
+      if (app && slug && slug !== route.id) {
+        targetPath = localizedHref(`/apps/${slug}/`, lang);
+      }
+    } else if (route.view === 'writings') {
+      const piece = findWritingBySlug(bundle.writings, route.id);
+      const slug = piece ? piece.slug || piece.id : '';
+      if (piece && slug && slug !== route.id) {
+        targetPath = localizedHref(`/writings/${slug}/`, lang);
+      }
+    } else if (route.view === 'store') {
+      const prod = findStoreProductBySlug(bundle.store, route.id);
+      const slug = prod ? prod.slug || prod.id : '';
+      if (prod && slug && slug !== route.id) {
+        targetPath = localizedHref(`/store/${slug}/`, lang);
+      }
+    }
+    if (targetPath && window.location.pathname !== targetPath) {
+      window.location.replace(`${targetPath}${window.location.search}`);
+    }
+  }, [bundle.projects, bundle.store, bundle.writings, lang, route]);
 
   const handleSalamDone = useCallback(() => {
     if (typeof sessionStorage !== 'undefined') {

@@ -76,7 +76,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               group: 'store',
               title: item.title[lang],
               subtitle: `${formatBDT(item.priceBDT)} · ${item.category}`,
-              path: localizedHref(`/store/${item.id}`, lang),
+              path: localizedHref(`/store/${item.slug || item.id}`, lang),
             });
           }
         });

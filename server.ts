@@ -13,7 +13,12 @@ import {
   normalizeWritings,
 } from './src/utils/dataLoader';
 import { renderDocumentHtml } from './src/utils/htmlRender';
-import { buildPageMeta } from './src/utils/seo';
+import {
+  buildPageMeta,
+  findProjectBySlug,
+  findStoreProductBySlug,
+  findWritingBySlug,
+} from './src/utils/seo';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,7 +49,7 @@ async function loadDiskBundle(): Promise<PortfolioBundle> {
   };
 }
 
-function getLegacyRedirectTarget(reqPath: string): string | null {
+function getLegacyRedirectTarget(reqPath: string, bundle?: PortfolioBundle): string | null {
   const clean = reqPath.replace(/\/+$/, '') || '/';
   if (/^\/portfolio(\/|$)/i.test(clean)) {
     return clean.replace(/^\/portfolio/i, '') || '/';
@@ -53,24 +58,63 @@ function getLegacyRedirectTarget(reqPath: string): string | null {
     const rest = clean.slice(3) || '/';
     return rest === '/' ? '/' : `${rest.replace(/\/+$/, '')}/`;
   }
-  if (clean === '/bn/writings/writing-mxlely5e') {
-    return '/bn/writings/the-light-on-nurul-haques-veranda/';
+
+  const isBn = clean === '/bn' || clean.startsWith('/bn/');
+  const stripped = isBn ? clean.slice(3) || '/' : clean;
+  const prefix = isBn ? '/bn' : '';
+
+  if (stripped === '/projects') {
+    return `${prefix}/apps/`;
   }
-  if (clean === '/writings/writing-mxlely5e') {
-    return '/writings/the-light-on-nurul-haques-veranda/';
+
+  const appMatch = stripped.match(/^\/(apps|projects)\/([^/]+)$/);
+  if (appMatch) {
+    const rawKey = decodeURIComponent(appMatch[2]);
+    if (bundle) {
+      const project = findProjectBySlug(bundle.projects, rawKey);
+      if (project) {
+        const canonicalSlug = project.slug || project.id;
+        if (appMatch[1] === 'projects' || rawKey !== canonicalSlug) {
+          return `${prefix}/apps/${canonicalSlug}/`;
+        }
+        return null;
+      }
+    }
+    if (appMatch[1] === 'projects') {
+      return `${prefix}/apps/${rawKey}/`;
+    }
   }
-  if (clean === '/projects') {
-    return '/apps/';
+
+  const writingMatch = stripped.match(/^\/writings\/([^/]+)$/);
+  if (writingMatch) {
+    const rawKey = decodeURIComponent(writingMatch[1]);
+    if (bundle) {
+      const piece = findWritingBySlug(bundle.writings, rawKey);
+      if (piece && piece.status === 'published') {
+        const canonicalSlug = piece.slug || piece.id;
+        if (rawKey !== canonicalSlug) {
+          return `${prefix}/writings/${canonicalSlug}/`;
+        }
+        return null;
+      }
+    }
+    if (rawKey === 'writing-mxlely5e') {
+      return `${prefix}/writings/the-light-on-nurul-haques-veranda/`;
+    }
   }
-  if (clean.startsWith('/projects/')) {
-    return `/apps/${clean.slice('/projects/'.length)}/`;
+
+  const storeMatch = stripped.match(/^\/store\/([^/]+)$/);
+  if (storeMatch && bundle) {
+    const rawKey = decodeURIComponent(storeMatch[1]);
+    const product = findStoreProductBySlug(bundle.store, rawKey);
+    if (product && product.status !== 'hidden') {
+      const canonicalSlug = product.slug || product.id;
+      if (rawKey !== canonicalSlug) {
+        return `${prefix}/store/${canonicalSlug}/`;
+      }
+    }
   }
-  if (clean === '/bn/projects') {
-    return '/bn/apps/';
-  }
-  if (clean.startsWith('/bn/projects/')) {
-    return `/bn/apps/${clean.slice('/bn/projects/'.length)}/`;
-  }
+
   return null;
 }
 
@@ -79,9 +123,16 @@ async function startServer() {
   const PORT = Number(process.env.PORT) || 3000;
   const isProd = process.env.NODE_ENV === 'production';
 
-  app.use((req, res, next) => {
+  app.use(async (req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
-    const redirectTarget = getLegacyRedirectTarget(req.path);
+    const mayBeRoute =
+      /^\/(portfolio|en)(\/|$)/i.test(req.path) ||
+      /^\/(bn\/)?(apps|projects|writings|store)(\/|$)/i.test(req.path);
+    if (!mayBeRoute) return next();
+
+    const needsBundle = /^\/(bn\/)?(apps|projects|writings|store)\/[^/]+/i.test(req.path);
+    const bundle = needsBundle ? await loadDiskBundle() : undefined;
+    const redirectTarget = getLegacyRedirectTarget(req.path, bundle);
     if (redirectTarget) {
       const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
       return res.redirect(301, `${redirectTarget}${qs}`);
