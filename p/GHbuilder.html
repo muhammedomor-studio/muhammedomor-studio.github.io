@@ -1,0 +1,1661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GHbuilder — Zero-Server Android APK & AAB Builder via GitHub Actions</title>
+  <meta name="description" content="Convert website URLs, HTML folders, chunked ZIPs, and GitHub repositories into release-signed Android APKs and Google Play AABs using GitHub Actions—no Android Studio required." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #FAFAFB;
+      --surface: #FFFFFF;
+      --surface-muted: #F2F3F5;
+      --ink: #09090B;
+      --ink-muted: #52525B;
+      --border: #E4E4E7;
+      --cobalt: #1661D8;
+      --cobalt-soft: rgba(22, 97, 216, 0.10);
+      --emerald: #10B981;
+      --radius-lg: 22px;
+      --radius-md: 14px;
+      --shadow-card: 0 14px 36px rgba(9, 9, 11, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Plus Jakarta Sans', 'Hind Siliguri', system-ui, -apple-system, sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, h4, .brand-font {
+      font-family: 'Space Grotesk', 'Hind Siliguri', system-ui, sans-serif;
+      letter-spacing: -0.02em;
+    }
+
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      width: 100%;
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(250, 250, 251, 0.90);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 68px;
+      gap: 12px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.2rem;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 2px 8px rgba(9, 9, 11, 0.05);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      color: var(--ink-muted);
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .nav-links a:hover { color: var(--ink); }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .lang-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 40px;
+      padding: 0 14px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .lang-btn:hover {
+      border-color: var(--ink);
+      background: var(--surface-muted);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 0 20px;
+      border-radius: 13px;
+      font-weight: 700;
+      font-size: 0.94rem;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: var(--ink);
+      color: #FFFFFF;
+      box-shadow: 0 10px 24px rgba(9, 9, 11, 0.14);
+    }
+
+    .btn-primary:hover { background: #18181B; }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--ink);
+      background: var(--surface-muted);
+    }
+
+    .btn-sm {
+      min-height: 40px;
+      padding: 0 14px;
+      font-size: 0.86rem;
+      border-radius: 11px;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 44px;
+      background: radial-gradient(circle at 82% 18%, rgba(22, 97, 216, 0.07), transparent 46%);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 40px;
+      align-items: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--cobalt-soft);
+      color: var(--cobalt);
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+
+    .pill-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--cobalt);
+    }
+
+    .hero h1 {
+      font-size: clamp(2.1rem, 4.3vw, 3.3rem);
+      line-height: 1.12;
+      margin-bottom: 18px;
+    }
+
+    .hero p {
+      font-size: 1.05rem;
+      color: var(--ink-muted);
+      margin-bottom: 26px;
+      max-width: 590px;
+    }
+
+    .hero-cta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.84rem;
+      color: var(--ink-muted);
+    }
+
+    /* Preview Panel */
+    .preview-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .preview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.12);
+      color: #047857;
+    }
+
+    .pipeline-list {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .pipeline-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    .pipeline-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .step-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--ink);
+      color: #FFFFFF;
+      display: grid;
+      place-items: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .pipeline-title { font-size: 0.92rem; font-weight: 700; }
+    .pipeline-sub { font-size: 0.79rem; color: var(--ink-muted); }
+
+    .tag-chip {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    /* Stats Strip */
+    .stats-bar { padding: 14px 0 36px; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px;
+    }
+
+    .stat-value { font-size: 1.4rem; font-weight: 700; margin-bottom: 4px; }
+    .stat-label { font-size: 0.85rem; color: var(--ink-muted); }
+
+    /* Sections */
+    .section { padding: 54px 0; }
+    .section-head {
+      text-align: center;
+      max-width: 680px;
+      margin: 0 auto 38px;
+    }
+
+    .section-eyebrow {
+      display: inline-block;
+      font-size: 0.79rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--cobalt);
+      margin-bottom: 8px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(1.65rem, 3vw, 2.3rem);
+      margin-bottom: 10px;
+    }
+
+    .section-head p { color: var(--ink-muted); }
+
+    /* Screenshots Gallery */
+    .shots-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+    }
+
+    .shot-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 14px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .shot-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--ink);
+    }
+
+    .phone-frame {
+      background: #09090B;
+      border-radius: 24px;
+      padding: 9px;
+      aspect-ratio: 9 / 17.5;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .phone-notch {
+      width: 58px;
+      height: 11px;
+      border-radius: 99px;
+      background: #18181B;
+      margin: 0 auto 7px;
+      flex-shrink: 0;
+    }
+
+    .phone-screen {
+      flex: 1;
+      background: #FAFAFB;
+      border-radius: 17px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      padding: 12px 10px;
+      color: var(--ink);
+      font-size: 11px;
+      position: relative;
+    }
+
+    .phone-screen.dark {
+      background: #0F1014;
+      color: #F4F4F5;
+    }
+
+    .screen-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 10.5px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 9px;
+    }
+
+    .phone-screen.dark .screen-topbar { border-color: #27272A; }
+
+    .mini-box {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      margin-bottom: 7px;
+    }
+
+    .phone-screen.dark .mini-box {
+      background: #18181B;
+      border-color: #27272A;
+    }
+
+    .mini-pill {
+      display: inline-block;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: var(--cobalt-soft);
+      color: var(--cobalt);
+    }
+
+    .mini-btn {
+      margin-top: auto;
+      background: var(--ink);
+      color: #FFFFFF;
+      text-align: center;
+      font-weight: 700;
+      font-size: 10px;
+      padding: 8px;
+      border-radius: 9px;
+    }
+
+    .mini-btn.cobalt { background: var(--cobalt); }
+    .mini-btn.light { background: #FFFFFF; color: var(--ink); }
+
+    .shot-meta h3 {
+      font-size: 0.98rem;
+      margin-bottom: 3px;
+    }
+
+    .shot-meta p {
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      line-height: 1.45;
+    }
+
+    .repo-shots-bar {
+      margin-top: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.86rem;
+      color: var(--ink-muted);
+    }
+
+    .repo-live-grid {
+      margin-top: 22px;
+      display: none;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    .repo-live-grid.active { display: grid; }
+
+    .repo-img-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 10px;
+      box-shadow: var(--shadow-card);
+      cursor: pointer;
+    }
+
+    .repo-img-card img {
+      width: 100%;
+      height: 300px;
+      object-fit: cover;
+      border-radius: 12px;
+      display: block;
+    }
+
+    .repo-img-caption {
+      padding: 8px 4px 2px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      word-break: break-all;
+    }
+
+    /* Features */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+
+    .feature-card:hover {
+      border-color: #D4D4D8;
+      transform: translateY(-2px);
+    }
+
+    .feature-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--surface-muted);
+      display: grid;
+      place-items: center;
+      margin-bottom: 15px;
+    }
+
+    .feature-card h3 { font-size: 1.08rem; margin-bottom: 8px; }
+    .feature-card p { font-size: 0.91rem; color: var(--ink-muted); }
+
+    /* YAML + Bridge Showcase */
+    .tech-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .code-card {
+      background: #0B0C10;
+      color: #E4E4E7;
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      border: 1px solid #27272A;
+      overflow-x: auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      font-size: 0.82rem;
+      color: #A1A1AA;
+    }
+
+    .code-card pre {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.81rem;
+      line-height: 1.6;
+      white-space: pre;
+      overflow-x: auto;
+    }
+
+    .copy-btn {
+      background: rgba(255, 255, 255, 0.1);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.18); }
+
+    .bridge-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .api-chip {
+      padding: 6px 11px;
+      border-radius: 9px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    /* Steps */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--cobalt-soft);
+      color: var(--cobalt);
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .step-card h3 { font-size: 1.08rem; margin-bottom: 8px; }
+    .step-card p { font-size: 0.91rem; color: var(--ink-muted); }
+
+    /* Download Box */
+    .download-box {
+      background: var(--ink);
+      color: #FFFFFF;
+      border-radius: 26px;
+      padding: 40px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 28px;
+      flex-wrap: wrap;
+    }
+
+    .download-box h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); margin-bottom: 10px; }
+    .download-box p { color: #A1A1AA; max-width: 560px; margin-bottom: 16px; }
+
+    .release-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+    .release-tag {
+      font-size: 0.78rem;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #E4E4E7;
+    }
+
+    .download-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 250px;
+    }
+
+    .btn-white { background: #FFFFFF; color: var(--ink); }
+    .btn-white:hover { background: #F4F4F5; }
+
+    .btn-outline-light {
+      background: transparent;
+      color: #FFFFFF;
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .btn-outline-light:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: #FFFFFF;
+    }
+
+    /* Lightbox Modal */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(9, 9, 11, 0.84);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .lightbox.open { display: flex; }
+
+    .lightbox-panel {
+      background: var(--surface);
+      border-radius: 22px;
+      max-width: 440px;
+      width: 100%;
+      padding: 18px;
+      position: relative;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4);
+    }
+
+    .lightbox-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-weight: 700;
+      cursor: pointer;
+      z-index: 2;
+    }
+
+    .lightbox-body img {
+      width: 100%;
+      max-height: 74vh;
+      object-fit: contain;
+      border-radius: 14px;
+      display: block;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0 36px;
+      color: var(--ink-muted);
+      font-size: 0.88rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .footer-links { display: flex; gap: 18px; flex-wrap: wrap; }
+    .footer-links a:hover { color: var(--ink); }
+
+    @media (max-width: 980px) {
+      .shots-grid { grid-template-columns: repeat(2, 1fr); }
+      .hero-grid, .features-grid, .steps-grid, .tech-grid { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .nav-links { display: none; }
+    }
+
+    @media (max-width: 560px) {
+      .shots-grid, .stats-grid { grid-template-columns: 1fr; }
+      .download-box { padding: 28px 20px; }
+      .download-actions { width: 100%; }
+      .hero-cta .btn { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Sticky Navigation -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#top" class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3L21 19H3L12 3Z" fill="#1661D8" stroke="#1661D8" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M12 9.5L16.2 17H7.8L12 9.5Z" fill="#FFFFFF"/>
+          </svg>
+        </span>
+        <span>GHbuilder</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#screenshots" data-i18n="navShots">Screenshots</a>
+        <a href="#features" data-i18n="navFeatures">Features</a>
+        <a href="#workflow" data-i18n="navWorkflow">How It Works</a>
+        <a href="#download" data-i18n="navDownload">Download APK</a>
+        <a href="https://github.com/gh-builder-android/GHbuilder" target="_blank" rel="noopener noreferrer" data-i18n="navRepo">GitHub Repo</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="langToggle" type="button" class="lang-btn" aria-label="Switch language">
+          <span id="langBadge">বাংলায় দেখুন</span>
+        </button>
+        <a
+          href="https://github.com/gh-builder-android/GHbuilder/releases/download/V1.0.1/GHbuilder-1.0.2.apk"
+          download
+          class="btn btn-primary btn-sm"
+          data-i18n="navCta"
+        >Download APK</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="pill">
+            <span class="pill-dot"></span>
+            <span data-i18n="heroBadge">Zero-Server Cloud Android Builder</span>
+          </div>
+          <h1 data-i18n="heroTitle">Build & Sign Android APKs and Play-Ready AABs Directly From Your Browser</h1>
+          <p data-i18n="heroSubtitle">
+            GHbuilder connects your web studio with GitHub Actions and GitHub Classic API to turn website URLs, HTML folders, chunked ZIPs, or repositories (Android, Flutter, Capacitor, Web) into release-signed APK and AAB builds—no Android Studio or local SDK needed.
+          </p>
+          <div class="hero-cta">
+            <a
+              href="https://github.com/gh-builder-android/GHbuilder/releases/download/V1.0.1/GHbuilder-1.0.2.apk"
+              download
+              class="btn btn-primary"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span data-i18n="heroDownloadBtn">Download Android App (v1.0.2)</span>
+            </a>
+            <a
+              href="https://ghbuilder.web.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-secondary"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="2" y1="12" x2="22" y2="12"/>
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+              </svg>
+              <span data-i18n="heroWebBtn">Open ghbuilder.web.app</span>
+            </a>
+          </div>
+          <div class="hero-meta">
+            <span data-i18n="metaVersion">Version 1.0.2 • Release V1.0.1</span>
+            <span>•</span>
+            <span data-i18n="metaSigning">Persistent Keystore Signing</span>
+            <span>•</span>
+            <span data-i18n="metaFree">100% Free & Private GitHub Runners</span>
+          </div>
+        </div>
+
+        <!-- Visual Pipeline Card -->
+        <aside class="preview-card" aria-label="GHbuilder Build Pipeline Overview">
+          <div class="preview-head">
+            <div>
+              <div class="brand-font" style="font-weight:700; font-size:1.05rem;">ghbuilder.web.app</div>
+              <div class="pipeline-sub" data-i18n="previewSub">GitHub Actions + Classic API Pipeline</div>
+            </div>
+            <span class="status-badge" data-i18n="previewStatus">Cloud Ready</span>
+          </div>
+
+          <div class="pipeline-list">
+            <div class="pipeline-item">
+              <div class="pipeline-left">
+                <span class="step-badge">1</span>
+                <div>
+                  <div class="pipeline-title" data-i18n="pipe1Title">4 Build Input Modes</div>
+                  <div class="pipeline-sub" data-i18n="pipe1Sub">Website URL, HTML, Chunked ZIP, GitHub Repo</div>
+                </div>
+              </div>
+              <span class="tag-chip mono">SOURCE</span>
+            </div>
+
+            <div class="pipeline-item">
+              <div class="pipeline-left">
+                <span class="step-badge">2</span>
+                <div>
+                  <div class="pipeline-title" data-i18n="pipe2Title">Pre-Build Audits & Cloud Runner</div>
+                  <div class="pipeline-sub" data-i18n="pipe2Sub">assetlinks.json, app-ads.txt & icon checks</div>
+                </div>
+              </div>
+              <span class="tag-chip mono">ACTIONS</span>
+            </div>
+
+            <div class="pipeline-item">
+              <div class="pipeline-left">
+                <span class="step-badge">3</span>
+                <div>
+                  <div class="pipeline-title" data-i18n="pipe3Title">Persistent Keystore Signing</div>
+                  <div class="pipeline-sub" data-i18n="pipe3Sub">Release-signed APK & Play Store AAB</div>
+                </div>
+              </div>
+              <span class="tag-chip mono">SIGNED</span>
+            </div>
+
+            <div class="pipeline-item">
+              <div class="pipeline-left">
+                <span class="step-badge">4</span>
+                <div>
+                  <div class="pipeline-title" data-i18n="pipe4Title">Custom Folder & QR Install</div>
+                  <div class="pipeline-sub" data-i18n="pipe4Sub">Choose folder once, auto-save every build</div>
+                </div>
+              </div>
+              <span class="tag-chip mono">.APK/.AAB</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Stats Bar -->
+    <section class="stats-bar">
+      <div class="container stats-grid">
+        <div class="stat-card">
+          <div class="stat-value" data-i18n="stat1Val">Zero Server</div>
+          <div class="stat-label" data-i18n="stat1Lbl">Runs inside your own GitHub account</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" data-i18n="stat2Val">APK & AAB</div>
+          <div class="stat-label" data-i18n="stat2Lbl">Release-signed builds for Play Store</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" data-i18n="stat3Val">20 Languages</div>
+          <div class="stat-label" data-i18n="stat3Lbl">English, বাংলা, Arabic RTL & more</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" data-i18n="stat4Val">GHBridge API</div>
+          <div class="stat-label" data-i18n="stat4Lbl">Native Toast, Vibrate, Share & Torch</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- App Screenshots Showcase -->
+    <section id="screenshots" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow" data-i18n="shotEyebrow">App & Studio Previews</span>
+          <h2 data-i18n="shotTitle">Inside GHbuilder: Web Studio & Android App</h2>
+          <p data-i18n="shotSubtitle">Explore the Live Studio builder flow, Keystore release signing, custom folder downloads from private repos, and built-in offline games. Tap any screen to inspect.</p>
+        </div>
+
+        <div class="shots-grid" id="mockupGrid">
+          <!-- Screen 1 -->
+          <div class="shot-card" data-shot-index="0" tabindex="0" role="button">
+            <div class="phone-frame">
+              <div class="phone-notch"></div>
+              <div class="phone-screen">
+                <div class="screen-topbar">
+                  <span>GHbuilder Studio</span>
+                  <span class="mini-pill">ONLINE</span>
+                </div>
+                <div class="mini-box">
+                  <strong data-i18n="sc1Item1Title">Website to APK</strong>
+                  <div class="pipeline-sub" data-i18n="sc1Item1Sub">https://your-site.web.app</div>
+                </div>
+                <div class="mini-box">
+                  <strong data-i18n="sc1Item2Title">HTML / Chunked ZIP</strong>
+                  <div class="pipeline-sub" data-i18n="sc1Item2Sub">Auto-split & reassemble assets</div>
+                </div>
+                <div class="mini-box">
+                  <strong data-i18n="sc1Item3Title">GitHub Repo Build</strong>
+                  <div class="pipeline-sub" data-i18n="sc1Item3Sub">Android, Flutter, Capacitor, Web</div>
+                </div>
+                <div class="mini-box" style="display:flex; gap:4px; flex-wrap:wrap;">
+                  <span class="tag-chip" style="font-size:8px;">Bio Card</span>
+                  <span class="tag-chip" style="font-size:8px;">Quiz</span>
+                  <span class="tag-chip" style="font-size:8px;">Radio</span>
+                  <span class="tag-chip" style="font-size:8px;">News</span>
+                </div>
+                <div class="mini-btn cobalt" data-i18n="sc1Btn">Build Signed APK / AAB</div>
+              </div>
+            </div>
+            <div class="shot-meta">
+              <h3 data-i18n="sc1Title">Live Studio & 4 Input Modes</h3>
+              <p data-i18n="sc1Desc">Pick Website URL, HTML, ZIP, or GitHub repository with starter templates.</p>
+            </div>
+          </div>
+
+          <!-- Screen 2 -->
+          <div class="shot-card" data-shot-index="1" tabindex="0" role="button">
+            <div class="phone-frame">
+              <div class="phone-notch"></div>
+              <div class="phone-screen dark">
+                <div class="screen-topbar">
+                  <span>GitHub Actions</span>
+                  <span class="mini-pill" style="background:rgba(16,185,129,0.2);color:#34D399;">PASSED</span>
+                </div>
+                <div class="mini-box">
+                  <strong>✓ Pre-build Audits</strong>
+                  <div style="font-size:9px; color:#A1A1AA; margin-top:3px;">assetlinks.json • app-ads.txt • Icon 512px</div>
+                </div>
+                <div class="mini-box">
+                  <strong>✓ Keystore Signing</strong>
+                  <div style="font-size:9px; color:#A1A1AA; margin-top:3px;">release.keystore • v1/v2/v3 verified</div>
+                </div>
+                <div class="mini-box">
+                  <strong>✓ Output Artifacts</strong>
+                  <div style="font-size:9px; color:#A1A1AA; margin-top:3px;">GHbuilder-1.0.2.apk & app-release.aab</div>
+                </div>
+                <div class="mini-btn light" data-i18n="sc2Btn">Ready for Play Store</div>
+              </div>
+            </div>
+            <div class="shot-meta">
+              <h3 data-i18n="sc2Title">Cloud Signing & Audits</h3>
+              <p data-i18n="sc2Desc">Automated release signing, persistent keystores, and pre-build compliance checks.</p>
+            </div>
+          </div>
+
+          <!-- Screen 3 -->
+          <div class="shot-card" data-shot-index="2" tabindex="0" role="button">
+            <div class="phone-frame">
+              <div class="phone-notch"></div>
+              <div class="phone-screen">
+                <div class="screen-topbar">
+                  <span>Classic API Releases</span>
+                  <span class="mini-pill">PRIVATE</span>
+                </div>
+                <div class="mini-box">
+                  <div style="display:flex;justify-content:space-between;">
+                    <strong>GHbuilder-1.0.2.apk</strong>
+                    <span class="mono" style="font-size:9px;">18 MB</span>
+                  </div>
+                  <div class="pipeline-sub">Release V1.0.1 • Signed</div>
+                </div>
+                <div class="mini-box">
+                  <div style="display:flex;justify-content:space-between;">
+                    <strong>app-release.aab</strong>
+                    <span class="mono" style="font-size:9px;">Play</span>
+                  </div>
+                  <div class="pipeline-sub">Android App Bundle</div>
+                </div>
+                <div class="mini-box" style="border-color: var(--cobalt); background: var(--cobalt-soft);">
+                  <strong style="color: var(--cobalt);" data-i18n="sc3FolderTitle">Custom Folder Saved</strong>
+                  <div class="pipeline-sub" data-i18n="sc3FolderSub">1st time: Pick/Create Folder → 2nd+ time: Auto-save</div>
+                </div>
+                <div class="mini-btn" data-i18n="sc3Btn">Saved to Chosen Folder</div>
+              </div>
+            </div>
+            <div class="shot-meta">
+              <h3 data-i18n="sc3Title">Smart Custom Folder Save</h3>
+              <p data-i18n="sc3Desc">Download private repo APKs & AABs into any custom phone folder automatically.</p>
+            </div>
+          </div>
+
+          <!-- Screen 4 -->
+          <div class="shot-card" data-shot-index="3" tabindex="0" role="button">
+            <div class="phone-frame">
+              <div class="phone-notch"></div>
+              <div class="phone-screen">
+                <div class="screen-topbar">
+                  <span>Offline Arcade</span>
+                  <span class="mini-pill" style="background:#09090B;color:#FFF;">4 GAMES</span>
+                </div>
+                <div class="mini-box">
+                  <strong>Dino Dash</strong>
+                  <div class="pipeline-sub">60fps Endless Runner</div>
+                </div>
+                <div class="mini-box">
+                  <strong>Sky Balloon & Snake</strong>
+                  <div class="pipeline-sub">Smooth Touch Controls</div>
+                </div>
+                <div class="mini-box">
+                  <strong>2048 Merge</strong>
+                  <div class="pipeline-sub">Minimalist Monochrome UI</div>
+                </div>
+                <div class="mini-btn" data-i18n="sc4Btn">Alerts When Internet Returns</div>
+              </div>
+            </div>
+            <div class="shot-meta">
+              <h3 data-i18n="sc4Title">Play Store Monochrome Offline Mode</h3>
+              <p data-i18n="sc4Desc">Play 4 crisp English games offline; non-intrusive notice lets you return anytime.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dynamic GitHub Repo Screenshot Strip (auto-populated when live repo exposes image files) -->
+        <div class="repo-live-grid" id="repoScreenshotsGrid"></div>
+
+        <div class="repo-shots-bar">
+          <span id="repoShotsStatus" data-i18n="repoStatusChecking">Checking official GitHub repository for additional screenshots…</span>
+          <a href="https://github.com/gh-builder-android/GHbuilder" target="_blank" rel="noopener noreferrer" style="color: var(--cobalt); font-weight: 700;" data-i18n="repoViewLink">View Repository on GitHub →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="section" style="padding-top: 20px;">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow" data-i18n="featEyebrow">Everything Built In</span>
+          <h2 data-i18n="featTitle">Why Developers & Creators Use GHbuilder</h2>
+          <p data-i18n="featSubtitle">Powerful cloud compilation paired with smart Android portal features—built to ship fast without heavy PC setups.</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
+              </svg>
+            </div>
+            <h3 data-i18n="f1Title">4 Source Modes & Starter Templates</h3>
+            <p data-i18n="f1Desc">Convert Website URLs, HTML snippets, chunked ZIP archives, or GitHub repos (Android/Gradle, Flutter, Capacitor, React/Vite), or start from Bio Card, Quiz, Radio & News templates.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+            </div>
+            <h3 data-i18n="f2Title">Keystore Signing & Audits</h3>
+            <p data-i18n="f2Desc">Generate Play-ready AABs and release APKs with persistent keystore signing plus automated checks for assetlinks.json, app-ads.txt, privacy policy, and app icons.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+              </svg>
+            </div>
+            <h3 data-i18n="f3Title">Private Repo Downloads & Custom Folder</h3>
+            <p data-i18n="f3Desc">Download .apk, .aab, and build files from private repos via GitHub Classic API. Pick or create a custom folder on first download—every file after saves there automatically.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+              </svg>
+            </div>
+            <h3 data-i18n="f4Title">Smart Routing & Offline Cache</h3>
+            <p data-i18n="f4Desc">Supports smart domain locking (in-app domain links, external links in browser), pull-to-refresh, edge-to-edge UI, cache-first offline support, and OTA web bundle updates.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="6" width="20" height="12" rx="3"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="16" cy="11" r="1"/><circle cx="18" cy="13" r="1"/>
+              </svg>
+            </div>
+            <h3 data-i18n="f5Title">Built-In Offline Arcade</h3>
+            <p data-i18n="f5Desc">No internet? Play 4 smooth Play Store-style monochrome games (Dino Dash, Sky Balloon, Classic Snake, 2048 Merge) and get a clean notification when connection returns.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10"/>
+              </svg>
+            </div>
+            <h3 data-i18n="f6Title">20 Languages + RTL Support</h3>
+            <p data-i18n="f6Desc">Localized web studio in 20 languages including English, Bengali (বাংলা), Hindi, Spanish, Chinese, and full Arabic RTL support.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- GitHub Action YAML & GHBridge API -->
+    <section class="section" style="padding-top: 10px;">
+      <div class="container tech-grid">
+        <div class="code-card">
+          <div>
+            <div class="code-header">
+              <span class="mono">.github/workflows/build.yml</span>
+              <button type="button" class="copy-btn" id="copyYamlBtn" data-i18n="copyBtn">Copy YAML</button>
+            </div>
+            <pre id="yamlCode">name: Build Android App
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: gh-builder-android/GHbuilder@v1.0.0
+        with:
+          app_name: "My Web App"
+          package_name: "com.example.webapp"
+          web_dir: "dist"
+          output_format: "apk"
+          build_variant: "release"</pre>
+          </div>
+        </div>
+
+        <div class="bridge-card">
+          <div>
+            <span class="section-eyebrow" style="margin-bottom: 6px;" data-i18n="bridgeEyebrow">Native JS Integration</span>
+            <h3 style="font-size: 1.4rem; margin-bottom: 10px;" data-i18n="bridgeTitle">GHBridge Native Android APIs</h3>
+            <p style="font-size: 0.92rem; color: var(--ink-muted); margin-bottom: 16px;" data-i18n="bridgeDesc">
+              When enabled, web pages inside GHbuilder-built apps can trigger native Android hardware & OS controls directly through JavaScript:
+            </p>
+            <div class="chip-wrap">
+              <span class="api-chip" data-i18n="bChip1">Native Toasts</span>
+              <span class="api-chip" data-i18n="bChip2">Haptic Vibration</span>
+              <span class="api-chip" data-i18n="bChip3">System Share Sheet</span>
+              <span class="api-chip" data-i18n="bChip4">Status Bar Color</span>
+              <span class="api-chip" data-i18n="bChip5">Battery Status</span>
+              <span class="api-chip" data-i18n="bChip6">Torch / Flashlight</span>
+              <span class="api-chip" data-i18n="bChip7">Custom Domain Lock</span>
+              <span class="api-chip" data-i18n="bChip8">QR Code Install</span>
+            </div>
+          </div>
+
+          <div>
+            <a href="https://github.com/gh-builder-android/GHbuilder" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="width: 100%;" data-i18n="bridgeBtn">
+              Explore Docs on GitHub →
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works -->
+    <section id="workflow" class="section" style="padding-top: 16px;">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow" data-i18n="workEyebrow">Simple 3-Step Flow</span>
+          <h2 data-i18n="workTitle">From Project to Signed APK in Minutes</h2>
+          <p data-i18n="workSubtitle">Start building via Live Studio on the web or right inside the official GHbuilder Android app.</p>
+        </div>
+
+        <div class="steps-grid">
+          <div class="step-card">
+            <div class="step-num">01</div>
+            <h3 data-i18n="s1Title">Connect GitHub & Choose Source</h3>
+            <p data-i18n="s1Desc">Sign in with your GitHub Classic Token (repo & workflow scopes), then pick a URL, HTML folder, ZIP file, or repository.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">02</div>
+            <h3 data-i18n="s2Title">Customize & Run Cloud Build</h3>
+            <p data-i18n="s2Desc">Configure app name, package ID, icon, splash screen, and keystore signing—GitHub Actions compiles APK or AAB outputs automatically.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">03</div>
+            <h3 data-i18n="s3Title">Install via QR or Save to Custom Folder</h3>
+            <p data-i18n="s3Desc">Download built APKs and AABs straight from your release history. Pick or create a custom folder once for automatic saving thereafter.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download Section -->
+    <section id="download" class="section">
+      <div class="container">
+        <div class="download-box">
+          <div>
+            <h2 data-i18n="dlTitle">Get the Official GHbuilder Android App</h2>
+            <p data-i18n="dlDesc">Run ghbuilder.web.app in a distraction-free mobile portal with private GitHub Classic API artifact downloads, custom folder saving, and built-in offline games.</p>
+            <div class="release-tags">
+              <span class="release-tag mono">GHbuilder-1.0.2.apk</span>
+              <span class="release-tag mono">Tag V1.0.1</span>
+              <span class="release-tag mono">com.ghbuilder.web.app</span>
+            </div>
+          </div>
+
+          <div class="download-actions">
+            <a
+              href="https://github.com/gh-builder-android/GHbuilder/releases/download/V1.0.1/GHbuilder-1.0.2.apk"
+              download
+              class="btn btn-white"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span data-i18n="dlApkBtn">Download GHbuilder-1.0.2.apk</span>
+            </a>
+            <a
+              href="https://ghbuilder.web.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-outline-light"
+            >
+              <span data-i18n="dlWebBtn">Launch Web App →</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot Preview">
+    <div class="lightbox-panel">
+      <button type="button" class="lightbox-close" id="lightboxClose" aria-label="Close">✕</button>
+      <div class="lightbox-body" id="lightboxBody"></div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container footer-inner">
+      <div data-i18n="footerCopy">© 2026 GHbuilder. Zero-Server Cloud Android APK & AAB Builder powered by GitHub Actions.</div>
+      <div class="footer-links">
+        <a href="https://ghbuilder.web.app/" target="_blank" rel="noopener noreferrer">ghbuilder.web.app</a>
+        <a href="https://github.com/gh-builder-android/GHbuilder" target="_blank" rel="noopener noreferrer" data-i18n="footerRepo">GitHub Repository</a>
+        <a href="https://github.com/gh-builder-android/GHbuilder/releases/download/V1.0.1/GHbuilder-1.0.2.apk" download data-i18n="footerApk">Download APK v1.0.2</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const translations = {
+      en: {
+        navShots: "Screenshots",
+        navFeatures: "Features",
+        navWorkflow: "How It Works",
+        navDownload: "Download APK",
+        navRepo: "GitHub Repo",
+        navCta: "Download APK",
+        heroBadge: "Zero-Server Cloud Android Builder",
+        heroTitle: "Build & Sign Android APKs and Play-Ready AABs Directly From Your Browser",
+        heroSubtitle: "GHbuilder connects your web studio with GitHub Actions and GitHub Classic API to turn website URLs, HTML folders, chunked ZIPs, or repositories (Android, Flutter, Capacitor, Web) into release-signed APK and AAB builds—no Android Studio or local SDK needed.",
+        heroDownloadBtn: "Download Android App (v1.0.2)",
+        heroWebBtn: "Open ghbuilder.web.app",
+        metaVersion: "Version 1.0.2 • Release V1.0.1",
+        metaSigning: "Persistent Keystore Signing",
+        metaFree: "100% Free & Private GitHub Runners",
+        previewSub: "GitHub Actions + Classic API Pipeline",
+        previewStatus: "Cloud Ready",
+        pipe1Title: "4 Build Input Modes",
+        pipe1Sub: "Website URL, HTML, Chunked ZIP, GitHub Repo",
+        pipe2Title: "Pre-Build Audits & Cloud Runner",
+        pipe2Sub: "assetlinks.json, app-ads.txt & icon checks",
+        pipe3Title: "Persistent Keystore Signing",
+        pipe3Sub: "Release-signed APK & Play Store AAB",
+        pipe4Title: "Custom Folder & QR Install",
+        pipe4Sub: "Choose folder once, auto-save every build",
+        stat1Val: "Zero Server",
+        stat1Lbl: "Runs inside your own GitHub account",
+        stat2Val: "APK & AAB",
+        stat2Lbl: "Release-signed builds for Play Store",
+        stat3Val: "20 Languages",
+        stat3Lbl: "English, বাংলা, Arabic RTL & more",
+        stat4Val: "GHBridge API",
+        stat4Lbl: "Native Toast, Vibrate, Share & Torch",
+        shotEyebrow: "App & Studio Previews",
+        shotTitle: "Inside GHbuilder: Web Studio & Android App",
+        shotSubtitle: "Explore the Live Studio builder flow, Keystore release signing, custom folder downloads from private repos, and built-in offline games. Tap any screen to inspect.",
+        sc1Item1Title: "Website to APK",
+        sc1Item1Sub: "https://your-site.web.app",
+        sc1Item2Title: "HTML / Chunked ZIP",
+        sc1Item2Sub: "Auto-split & reassemble assets",
+        sc1Item3Title: "GitHub Repo Build",
+        sc1Item3Sub: "Android, Flutter, Capacitor, Web",
+        sc1Btn: "Build Signed APK / AAB",
+        sc1Title: "Live Studio & 4 Input Modes",
+        sc1Desc: "Pick Website URL, HTML, ZIP, or GitHub repository with starter templates.",
+        sc2Btn: "Ready for Play Store",
+        sc2Title: "Cloud Signing & Audits",
+        sc2Desc: "Automated release signing, persistent keystores, and pre-build compliance checks.",
+        sc3FolderTitle: "Custom Folder Saved",
+        sc3FolderSub: "1st time: Pick/Create Folder → 2nd+ time: Auto-save",
+        sc3Btn: "Saved to Chosen Folder",
+        sc3Title: "Smart Custom Folder Save",
+        sc3Desc: "Download private repo APKs & AABs into any custom phone folder automatically.",
+        sc4Btn: "Alerts When Internet Returns",
+        sc4Title: "Play Store Monochrome Offline Mode",
+        sc4Desc: "Play 4 crisp English games offline; non-intrusive notice lets you return anytime.",
+        repoStatusChecking: "Checking official GitHub repository for additional screenshots…",
+        repoStatusLoaded: "Loaded screenshots directly from gh-builder-android/GHbuilder:",
+        repoStatusFallback: "Interactive UI previews shown above. Explore full source & releases on GitHub:",
+        repoViewLink: "View Repository on GitHub →",
+        featEyebrow: "Everything Built In",
+        featTitle: "Why Developers & Creators Use GHbuilder",
+        featSubtitle: "Powerful cloud compilation paired with smart Android portal features—built to ship fast without heavy PC setups.",
+        f1Title: "4 Source Modes & Starter Templates",
+        f1Desc: "Convert Website URLs, HTML snippets, chunked ZIP archives, or GitHub repos (Android/Gradle, Flutter, Capacitor, React/Vite), or start from Bio Card, Quiz, Radio & News templates.",
+        f2Title: "Keystore Signing & Audits",
+        f2Desc: "Generate Play-ready AABs and release APKs with persistent keystore signing plus automated checks for assetlinks.json, app-ads.txt, privacy policy, and app icons.",
+        f3Title: "Private Repo Downloads & Custom Folder",
+        f3Desc: "Download .apk, .aab, and build files from private repos via GitHub Classic API. Pick or create a custom folder on first download—every file after saves there automatically.",
+        f4Title: "Smart Routing & Offline Cache",
+        f4Desc: "Supports smart domain locking (in-app domain links, external links in browser), pull-to-refresh, edge-to-edge UI, cache-first offline support, and OTA web bundle updates.",
+        f5Title: "Built-In Offline Arcade",
+        f5Desc: "No internet? Play 4 smooth Play Store-style monochrome games (Dino Dash, Sky Balloon, Classic Snake, 2048 Merge) and get a clean notification when connection returns.",
+        f6Title: "20 Languages + RTL Support",
+        f6Desc: "Localized web studio in 20 languages including English, Bengali (বাংলা), Hindi, Spanish, Chinese, and full Arabic RTL support.",
+        copyBtn: "Copy YAML",
+        copiedBtn: "Copied!",
+        bridgeEyebrow: "Native JS Integration",
+        bridgeTitle: "GHBridge Native Android APIs",
+        bridgeDesc: "When enabled, web pages inside GHbuilder-built apps can trigger native Android hardware & OS controls directly through JavaScript:",
+        bChip1: "Native Toasts",
+        bChip2: "Haptic Vibration",
+        bChip3: "System Share Sheet",
+        bChip4: "Status Bar Color",
+        bChip5: "Battery Status",
+        bChip6: "Torch / Flashlight",
+        bChip7: "Custom Domain Lock",
+        bChip8: "QR Code Install",
+        bridgeBtn: "Explore Docs on GitHub →",
+        workEyebrow: "Simple 3-Step Flow",
+        workTitle: "From Project to Signed APK in Minutes",
+        workSubtitle: "Start building via Live Studio on the web or right inside the official GHbuilder Android app.",
+        s1Title: "Connect GitHub & Choose Source",
+        s1Desc: "Sign in with your GitHub Classic Token (repo & workflow scopes), then pick a URL, HTML folder, ZIP file, or repository.",
+        s2Title: "Customize & Run Cloud Build",
+        s2Desc: "Configure app name, package ID, icon, splash screen, and keystore signing—GitHub Actions compiles APK or AAB outputs automatically.",
+        s3Title: "Install via QR or Save to Custom Folder",
+        s3Desc: "Download built APKs and AABs straight from your release history. Pick or create a custom folder once for automatic saving thereafter.",
+        dlTitle: "Get the Official GHbuilder Android App",
+        dlDesc: "Run ghbuilder.web.app in a distraction-free mobile portal with private GitHub Classic API artifact downloads, custom folder saving, and built-in offline games.",
+        dlApkBtn: "Download GHbuilder-1.0.2.apk",
+        dlWebBtn: "Launch Web App →",
+        footerCopy: "© 2026 GHbuilder. Zero-Server Cloud Android APK & AAB Builder powered by GitHub Actions.",
+        footerRepo: "GitHub Repository",
+        footerApk: "Download APK v1.0.2"
+      },
+      bn: {
+        navShots: "স্ক্রিনশট",
+        navFeatures: "ফিচারসমূহ",
+        navWorkflow: "কীভাবে কাজ করে",
+        navDownload: "APK ডাউনলোড",
+        navRepo: "গিটহাব রিপো",
+        navCta: "APK ডাউনলোড",
+        heroBadge: "সার্ভারবিহীন ক্লাউড অ্যান্ড্রয়েড বিল্ডার",
+        heroTitle: "ব্রাউজার থেকেই তৈরি ও সাইন করুন অ্যান্ড্রয়েড APK এবং প্লে-স্টোর উপযোগী AAB",
+        heroSubtitle: "GHbuilder আপনার ওয়েব স্টুডিওকে GitHub Actions এবং GitHub Classic API-এর সাথে যুক্ত করে—যাতে ওয়েবসাইট URL, HTML ফোল্ডার, চাঙ্কড ZIP কিংবা রিপোজিটরি (Android, Flutter, Capacitor, Web) থেকে কোনো Android Studio বা লোকাল SDK ছাড়াই রিলিজ-সাইনড APK ও AAB তৈরি করা যায়।",
+        heroDownloadBtn: "অ্যান্ড্রয়েড অ্যাপ ডাউনলোড (v1.0.2)",
+        heroWebBtn: "ghbuilder.web.app খুলুন",
+        metaVersion: "ভার্সন ১.০.২ • রিলিজ V1.0.1",
+        metaSigning: "পার্সিস্ট্যান্ট কিস্টোর সাইনিং",
+        metaFree: "১০০% ফ্রি ও প্রাইভেট গিটহাব রানার",
+        previewSub: "GitHub Actions + Classic API পাইপলাইন",
+        previewStatus: "ক্লাউড প্রস্তুত",
+        pipe1Title: "৪টি বিল্ড ইনপুট মোড",
+        pipe1Sub: "ওয়েবসাইট URL, HTML, চাঙ্কড ZIP, গিটহাব রিপো",
+        pipe2Title: "প্রি-বিল্ড অডিট ও ক্লাউড রানার",
+        pipe2Sub: "assetlinks.json, app-ads.txt ও আইকন চেক",
+        pipe3Title: "পার্সিস্ট্যান্ট কিস্টোর সাইনিং",
+        pipe3Sub: "রিলিজ-সাইনড APK ও প্লে-স্টোর AAB",
+        pipe4Title: "কাস্টম ফোল্ডার ও QR ইনস্টল",
+        pipe4Sub: "একবার ফোল্ডার সিলেক্ট করলে পরের সব বিল্ড অটো-সেভ হবে",
+        stat1Val: "জিরো সার্ভার",
+        stat1Lbl: "নিজের GitHub অ্যাকাউন্টেই চলে",
+        stat2Val: "APK ও AAB",
+        stat2Lbl: "প্লে স্টোরের জন্য রিলিজ-সাইনড বিল্ড",
+        stat3Val: "২০টি ভাষা",
+        stat3Lbl: "ইংরেজি, বাংলা, আরবি RTL ও আরও",
+        stat4Val: "GHBridge API",
+        stat4Lbl: "নেটিভ Toast, Vibrate, Share ও Torch",
+        shotEyebrow: "অ্যাপ ও স্টুডিও প্রিভিউ",
+        shotTitle: "GHbuilder-এর ভেতরের ঝলক: ওয়েব স্টুডিও ও অ্যান্ড্রয়েড অ্যাপ",
+        shotSubtitle: "লাইভ স্টুডিও বিল্ডার, কিস্টোর রিলিজ সাইনিং, প্রাইভেট রিপো থেকে কাস্টম ফোল্ডারে ডাউনলোড এবং অফলাইন গেম দেখুন। বড় করে দেখতে যেকোনো স্ক্রিনে ট্যাপ করুন।",
+        sc1Item1Title: "ওয়েবসাইট থেকে APK",
+        sc1Item1Sub: "https://your-site.web.app",
+        sc1Item2Title: "HTML / চাঙ্কড ZIP",
+        sc1Item2Sub: "স্বয়ংক্রিয় ফাইল স্প্লিট ও অ্যাসেম্বল",
+        sc1Item3Title: "গিটহাব রিপো বিল্ড",
+        sc1Item3Sub: "Android, Flutter, Capacitor, Web",
+        sc1Btn: "সাইনড APK / AAB তৈরি করুন",
+        sc1Title: "লাইভ স্টুডিও ও ৪টি ইনপুট মোড",
+        sc1Desc: "স্টার্টার টেমপ্লেটসহ Website URL, HTML, ZIP বা GitHub রিপোজিটরি বাছাই করুন।",
+        sc2Btn: "প্লে স্টোরের জন্য প্রস্তুত",
+        sc2Title: "ক্লাউড সাইনিং ও অডিট",
+        sc2Desc: "অটোমেটেড রিলিজ সাইনিং, পার্সিস্ট্যান্ট কিস্টোর এবং প্রি-বিল্ড কমপ্লায়েন্স চেক।",
+        sc3FolderTitle: "কাস্টম ফোল্ডার সেভড",
+        sc3FolderSub: "প্রথমবার: ফোল্ডার বাছাই/তৈরি → পরের বার: অটো-সেভ",
+        sc3Btn: "নির্ধারিত ফোল্ডারে সেভ হয়েছে",
+        sc3Title: "স্মার্ট কাস্টম ফোল্ডার সেভ",
+        sc3Desc: "প্রাইভেট রিপো থেকে APK ও AAB ডাউনলোড হয়ে সরাসরি আপনার ফোল্ডারে সেভ হবে।",
+        sc4Btn: "নেট এলে নোটিফিকেশন দেয়",
+        sc4Title: "প্লে স্টোর স্টাইল অফলাইন মোড",
+        sc4Desc: "অফলাইনে ৪টি গেম খেলুন; ইন্টারনেট ফিরে এলে গেম না কেটেই নোটিফিকেশন পাবেন।",
+        repoStatusChecking: "অফিসিয়াল GitHub রিপোজিটরি থেকে অতিরিক্ত স্ক্রিনশট খোঁজা হচ্ছে…",
+        repoStatusLoaded: "অফিসিয়াল রিপো (gh-builder-android/GHbuilder) থেকে লোড করা স্ক্রিনশট:",
+        repoStatusFallback: "উপরে ইন্টারেক্টিভ UI প্রিভিউ দেখানো হয়েছে। সম্পূর্ণ সোর্স ও রিলিজ দেখতে GitHub-এ যান:",
+        repoViewLink: "GitHub রিপোজিটরি দেখুন →",
+        featEyebrow: "সবকিছু এক জায়গায়",
+        featTitle: "কেন ডেভেলপাররা GHbuilder ব্যবহার করেন",
+        featSubtitle: "ভারী পিসি সেটআপ ছাড়াই দ্রুত ক্লাউড কম্পাইলেশন ও স্মার্ট অ্যান্ড্রয়েড পোর্টাল অভিজ্ঞতা।",
+        f1Title: "৪টি সোর্স মোড ও স্টার্টার টেমপ্লেট",
+        f1Desc: "ওয়েবসাইট URL, HTML, চাঙ্কড ZIP কিংবা GitHub রিপো (Android, Flutter, Capacitor, React/Vite) রূপান্তর করুন—অথবা Bio Card, Quiz, Radio ও News টেমপ্লেট দিয়ে শুরু করুন।",
+        f2Title: "কিস্টোর সাইনিং ও প্রি-বিল্ড অডিট",
+        f2Desc: "পার্সিস্ট্যান্ট কিস্টোরের মাধ্যমে প্লে-রেডি AAB ও রিলিজ APK তৈরি করুন—সাথে থাকছে assetlinks.json, app-ads.txt, প্রাইভেসি পলিসি ও আইকন অডিট।",
+        f3Title: "প্রাইভেট রিপো ডাউনলোড ও কাস্টম ফোল্ডার",
+        f3Desc: "GitHub Classic API দিয়ে প্রাইভেট রিপো থেকে .apk ও .aab ডাউনলোড করুন। প্রথমবার ফোল্ডার বাছাই বা তৈরি করলে পরের সব ফাইল সরাসরি সেখানেই সেভ হবে।",
+        f4Title: "স্মার্ট লিংক রাউটিং ও অফলাইন ক্যাশ",
+        f4Desc: "স্মার্ট ডোমেইন লক (নিজ ডোমেইন অ্যাপের ভেতরে ও বাইরের লিংক ব্রাউজারে), পুল-টু-রিফ্রেশ, এজ-টু-এজ UI, ক্যাশ-ফার্স্ট অফলাইন মোড ও OTA আপডেট সাপোর্ট করে।",
+        f5Title: "বিল্ট-ইন অফলাইন আর্কেড",
+        f5Desc: "ইন্টারনেট না থাকলে ৪টি প্লে স্টোর-স্টাইল গেম (Dino Dash, Sky Balloon, Classic Snake, 2048 Merge) খেলুন এবং নেট ফিরলে স্মার্ট নোটিফিকেশন পান।",
+        f6Title: "২০টি ভাষা ও RTL সাপোর্ট",
+        f6Desc: "ইংরেজি, বাংলা, হিন্দি, স্প্যানিশ, চাইনিজ এবং সম্পূর্ণ আরবি RTL সাপোর্টসহ ২০টি ভাষায় ওয়েব স্টুডিও ব্যবহার করুন।",
+        copyBtn: "YAML কপি করুন",
+        copiedBtn: "কপি হয়েছে!",
+        bridgeEyebrow: "নেটিভ JS ইন্টিগ্রেশন",
+        bridgeTitle: "GHBridge নেটিভ অ্যান্ড্রয়েড API",
+        bridgeDesc: "সক্রিয় থাকলে GHbuilder দিয়ে তৈরি অ্যাপের ওয়েব পেজগুলো JavaScript থেকেই সরাসরি ফোনের নেটিভ ফিচার নিয়ন্ত্রণ করতে পারে:",
+        bChip1: "নেটিভ Toast",
+        bChip2: "হ্যাপটিক ভাইব্রেশন",
+        bChip3: "সিস্টেম শেয়ার শিট",
+        bChip4: "স্ট্যাটাস বার কালার",
+        bChip5: "ব্যাটারি স্ট্যাটাস",
+        bChip6: "টর্চ / ফ্ল্যাশলাইট",
+        bChip7: "ডোমেইন লক",
+        bChip8: "QR কোড ইনস্টল",
+        bridgeBtn: "GitHub-এ ডকুমেন্টেশন দেখুন →",
+        workEyebrow: "সহজ ৩টি ধাপ",
+        workTitle: "কয়েক মিনিটেই প্রজেক্ট থেকে সাইনড APK",
+        workSubtitle: "ওয়েবের লাইভ স্টুডিও অথবা সরাসরি অফিসিয়াল GHbuilder অ্যান্ড্রয়েড অ্যাপ থেকেই বিল্ড শুরু করুন।",
+        s1Title: "GitHub যুক্ত করুন ও সোর্স বাছুন",
+        s1Desc: "repo ও workflow পারমিশনসহ GitHub Classic Token দিয়ে লগইন করুন এবং URL, HTML, ZIP বা রিপোজিটরি বাছাই করুন।",
+        s2Title: "কনফিগার করে ক্লাউড বিল্ড চালান",
+        s2Desc: "অ্যাপের নাম, প্যাকেজ আইডি, আইকন, স্প্ল্যাশ ও কিস্টোর সেট করুন—GitHub Actions স্বয়ংক্রিয়ভাবে APK বা AAB কম্পাইল করে দেবে।",
+        s3Title: "QR দিয়ে ইনস্টল বা কাস্টম ফোল্ডারে সেভ করুন",
+        s3Desc: "রিলিজ হিস্ট্রি থেকে সরাসরি APK/AAB ডাউনলোড করুন। প্রথমবার পছন্দের ফোল্ডার বাছাই করলে পরের সব ডাউনলোড অটো-সেভ হবে।",
+        dlTitle: "অফিসিয়াল GHbuilder অ্যান্ড্রয়েড অ্যাপ ডাউনলোড করুন",
+        dlDesc: "প্রাইভেট GitHub Classic API ডাউনলোড, কাস্টম ফোল্ডার সেভিং এবং ৪টি অফলাইন গেমসহ আপনার ফোনেই ব্যবহার করুন ghbuilder.web.app।",
+        dlApkBtn: "ডাউনলোড GHbuilder-1.0.2.apk",
+        dlWebBtn: "ওয়েব অ্যাপ চালু করুন →",
+        footerCopy: "© ২০২৬ GHbuilder। GitHub Actions চালিত সার্ভারবিহীন ক্লাউড অ্যান্ড্রয়েড APK ও AAB বিল্ডার।",
+        footerRepo: "গিটহাব রিপোজিটরি",
+        footerApk: "APK v1.0.2 ডাউনলোড"
+      }
+    };
+
+    let currentLang = "en";
+    const langToggleBtn = document.getElementById("langToggle");
+    const langBadge = document.getElementById("langBadge");
+
+    function applyLanguage(lang) {
+      currentLang = translations[lang] ? lang : "en";
+      document.documentElement.lang = currentLang;
+
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (translations[currentLang][key]) {
+          el.textContent = translations[currentLang][key];
+        }
+      });
+
+      langBadge.textContent = currentLang === "en" ? "বাংলায় দেখুন" : "English";
+    }
+
+    langToggleBtn.addEventListener("click", () => {
+      applyLanguage(currentLang === "en" ? "bn" : "en");
+    });
+
+    // Copy YAML helper
+    const copyYamlBtn = document.getElementById("copyYamlBtn");
+    copyYamlBtn.addEventListener("click", async () => {
+      const code = document.getElementById("yamlCode").textContent;
+      try {
+        await navigator.clipboard.writeText(code);
+        copyYamlBtn.textContent = translations[currentLang].copiedBtn;
+        setTimeout(() => {
+          copyYamlBtn.textContent = translations[currentLang].copyBtn;
+        }, 1800);
+      } catch (_) {}
+    });
+
+    // Lightbox modal for inspecting mockup cards or repo images
+    const lightbox = document.getElementById("lightbox");
+    const lightboxBody = document.getElementById("lightboxBody");
+    const lightboxClose = document.getElementById("lightboxClose");
+
+    function openLightboxWithHtml(html) {
+      lightboxBody.innerHTML = html;
+      lightbox.classList.add("open");
+    }
+
+    lightboxClose.addEventListener("click", () => lightbox.classList.remove("open"));
+    lightbox.addEventListener("click", (e) => {
+      if (e.target === lightbox) lightbox.classList.remove("open");
+    });
+
+    document.querySelectorAll(".shot-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        const frame = card.querySelector(".phone-frame").cloneNode(true);
+        frame.style.maxWidth = "290px";
+        frame.style.margin = "0 auto";
+        const caption = card.querySelector(".shot-meta").cloneNode(true);
+        caption.style.marginTop = "14px";
+        caption.style.textAlign = "center";
+        const wrap = document.createElement("div");
+        wrap.appendChild(frame);
+        wrap.appendChild(caption);
+        openLightboxWithHtml(wrap.innerHTML);
+      });
+    });
+
+    // Auto-fetch any real screenshot images from official GitHub repo when opened in browser
+    (async function loadOfficialRepoScreenshots() {
+      const statusEl = document.getElementById("repoShotsStatus");
+      const gridEl = document.getElementById("repoScreenshotsGrid");
+      try {
+        const res = await fetch("https://api.github.com/repos/gh-builder-android/GHbuilder/git/trees/HEAD?recursive=1");
+        if (!res.ok) throw new Error("API unavailable");
+        const data = await res.json();
+        const imageRegex = /\.(png|jpe?g|webp|gif)$/i;
+        const shots = (data.tree || []).filter((item) =>
+          item.type === "blob" &&
+          imageRegex.test(item.path) &&
+          !/mipmap|launcher|favicon|ic_launcher/i.test(item.path)
+        ).slice(0, 8);
+
+        if (shots.length === 0) {
+          statusEl.setAttribute("data-i18n", "repoStatusFallback");
+          statusEl.textContent = translations[currentLang].repoStatusFallback;
+          return;
+        }
+
+        gridEl.innerHTML = "";
+        shots.forEach((file) => {
+          const rawUrl = `https://raw.githubusercontent.com/gh-builder-android/GHbuilder/HEAD/${encodeURI(file.path)}`;
+          const card = document.createElement("div");
+          card.className = "repo-img-card";
+          card.innerHTML = `
+            <img src="${rawUrl}" alt="GHbuilder screenshot: ${file.path}" loading="lazy" />
+            <div class="repo-img-caption mono">${file.path}</div>
+          `;
+          card.addEventListener("click", () => {
+            openLightboxWithHtml(`<img src="${rawUrl}" alt="${file.path}" />`);
+          });
+          gridEl.appendChild(card);
+        });
+
+        gridEl.classList.add("active");
+        statusEl.setAttribute("data-i18n", "repoStatusLoaded");
+        statusEl.textContent = translations[currentLang].repoStatusLoaded;
+      } catch (_) {
+        statusEl.setAttribute("data-i18n", "repoStatusFallback");
+        statusEl.textContent = translations[currentLang].repoStatusFallback;
+      }
+    })();
+
+    // Always start in English by default
+    applyLanguage("en");
+  </script>
+</body>
+</html>
