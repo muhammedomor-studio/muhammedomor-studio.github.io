@@ -162,7 +162,11 @@ async function startServer() {
         };
 
         const parsed = mod.parseRouteFromLocation(req.path);
-        if (parsed.route.view === 'admin' || parsed.route.view === 'extra') {
+        if (
+          parsed.route.view === 'admin' ||
+          parsed.route.view === 'admin-ga' ||
+          parsed.route.view === 'extra'
+        ) {
           if (req.method === 'HEAD') {
             return res.status(200).set({ 'Content-Type': 'text/html' }).end();
           }

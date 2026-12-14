@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  BarChart3,
   BookOpen,
   Check,
   ChevronDown,
@@ -55,6 +56,7 @@ import {
   STARTER_EXTRA_HTML,
   stripHtmlExtension,
 } from '../utils/extraHtml';
+import { DEFAULT_ANALYTICS_CONFIG } from '../utils/dataLoader';
 import {
   AdminSessionConfig,
   clearAdminSession,
@@ -63,6 +65,7 @@ import {
   getGateQuestion,
   getRepoSettings,
   getStoredAdminSession,
+  grantAdminGaPortalAccess,
   loadBundleFromGitHub,
   PagesBuildType,
   RepoShas,
@@ -1171,6 +1174,64 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 <p className="font-display mt-1 text-3xl font-bold tabular-nums text-[#F5B614]">
                   {draft.extraPages.pages.length}
                 </p>
+              </div>
+            </div>
+
+            {/* Dedicated Google Analytics 4 Studio Portal Card */}
+            <div className="flex flex-col gap-4 rounded-2xl border border-[#F5B614]/35 bg-[#071A4A] p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#F5B614]/35 bg-[#040C24] text-[#F5B614]">
+                  <BarChart3 className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-display text-xl font-bold text-[#F4F6FB]">
+                      {lang === 'bn'
+                        ? 'Google Analytics 4 স্টুডিও (/admin/ga/)'
+                        : 'Google Analytics 4 Studio (/admin/ga/)'}
+                    </h2>
+                    <span
+                      className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                        draft.site.analytics?.enabled && draft.site.analytics?.measurementId
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : 'bg-white/10 text-[#A9B7D6]'
+                      }`}
+                    >
+                      {draft.site.analytics?.enabled && draft.site.analytics?.measurementId
+                        ? lang === 'bn'
+                          ? 'ট্র্যাকিং চালু'
+                          : 'Tracking Active'
+                        : lang === 'bn'
+                          ? 'সেটআপ বাকি'
+                          : 'Needs Setup'}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-[#A9B7D6]">
+                    {lang === 'bn'
+                      ? 'ভিজিটর, রিয়ালটাইম, প্রজেক্ট/গল্প পড়ার সময়, দেশ/সোর্স, মাল্টি-ডোমেইন ফিল্টার ও CSV ডাউনলোড — শুধুমাত্র এখান থেকেই নিরাপদে খোলা যাবে।'
+                      : 'View realtime visitors, project/writing dwell times, sources, countries, custom domains & CSV exports. Accessible strictly from this Admin Panel.'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('settings')}
+                  className="min-h-[44px] rounded-xl border border-white/15 bg-[#040C24] px-3.5 py-2 text-xs font-medium text-[#A9B7D6] hover:text-[#F4F6FB] cursor-pointer"
+                >
+                  {lang === 'bn' ? 'GA4 সেটিংস' : 'GA4 Settings'}
+                </button>
+                <a
+                  href={appHref('/admin/ga/')}
+                  onClick={() => grantAdminGaPortalAccess(sessionCfg.repo)}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#F5B614] px-4 py-2 text-xs font-bold text-[#040C24] hover:bg-[#FFE08A] whitespace-nowrap"
+                >
+                  <BarChart3 className="h-4 w-4" />
+                  <span>
+                    {lang === 'bn' ? 'অ্যানালিটিক্স ড্যাশবোর্ড খুলুন' : 'Open Analytics Studio'}
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </a>
               </div>
             </div>
 
@@ -3895,6 +3956,139 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         : 'Update Token'}
                   </button>
                 </div>
+              </div>
+            </div>
+
+            {/* Google Analytics 4 & Multi-Domain Studio Access Box */}
+            <div className="rounded-2xl border border-[#F5B614]/40 bg-[#071A4A] p-5 sm:p-6">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <div className="flex items-center gap-2 text-[#F5B614]">
+                    <BarChart3 className="h-5 w-5" />
+                    <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
+                      {lang === 'bn'
+                        ? 'Google Analytics 4 ও ভিজিটর স্ট্যাটিস্টিক্স'
+                        : 'Google Analytics 4 & Visitor Statistics'}
+                    </h2>
+                  </div>
+                  <p className="mt-1 text-xs text-[#A9B7D6]">
+                    {lang === 'bn'
+                      ? 'এখানে প্রাইমারি GA4 ID সংরক্ষণ করুন এবং সম্পূর্ণ রিপোর্ট, কাস্টম ডোমেইন ও CSV এক্সপোর্টের জন্য /admin/ga/ খুলুন। সরাসরি বাইরে থেকে কেউ /admin/ga/ খুলতে পারবে না।'
+                      : 'Configure your primary GA4 IDs below or open /admin/ga/ for full reports, custom domain profiles, and CSV downloads. Direct outside access to /admin/ga/ is strictly blocked.'}
+                  </p>
+                </div>
+                <a
+                  href={appHref('/admin/ga/')}
+                  onClick={() => grantAdminGaPortalAccess(sessionCfg.repo)}
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#F5B614] px-4 py-2 text-xs font-bold text-[#040C24] hover:bg-[#FFE08A] whitespace-nowrap"
+                >
+                  <BarChart3 className="h-4 w-4" />
+                  <span>
+                    {lang === 'bn'
+                      ? 'অ্যানালিটিক্স স্টুডিও খুলুন (/admin/ga/)'
+                      : 'Open Analytics Studio (/admin/ga/)'}
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </a>
+              </div>
+
+              <div className="mt-4">
+                <label className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#040C24] px-4 py-3 text-sm text-[#F4F6FB] cursor-pointer">
+                  <span>
+                    {lang === 'bn'
+                      ? 'পাবলিক সাইটে Google Analytics 4 ট্র্যাকিং চালু রাখুন'
+                      : 'Enable Google Analytics 4 Tracking on Public Pages'}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(draft.site.analytics?.enabled)}
+                    onChange={(e) =>
+                      mutateDraft((prev) => {
+                        const base = prev.site.analytics || { ...DEFAULT_ANALYTICS_CONFIG, profiles: [] };
+                        prev.site.analytics = {
+                          ...base,
+                          enabled: e.target.checked,
+                        };
+                        return prev;
+                      })
+                    }
+                    className="h-4 w-4 accent-[#F5B614]"
+                  />
+                </label>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <label className={labelCls}>Measurement ID (G-...)</label>
+                  <input
+                    className={inputCls}
+                    placeholder="G-XXXXXXXXXX"
+                    value={draft.site.analytics?.measurementId || ''}
+                    onChange={(e) =>
+                      mutateDraft((prev) => {
+                        const base = prev.site.analytics || { ...DEFAULT_ANALYTICS_CONFIG, profiles: [] };
+                        prev.site.analytics = {
+                          ...base,
+                          measurementId: e.target.value.trim(),
+                        };
+                        return prev;
+                      })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>
+                    {lang === 'bn' ? 'GA4 Numeric Property ID' : 'GA4 Numeric Property ID'}
+                  </label>
+                  <input
+                    className={inputCls}
+                    placeholder="481234567"
+                    value={draft.site.analytics?.propertyId || ''}
+                    onChange={(e) =>
+                      mutateDraft((prev) => {
+                        const base = prev.site.analytics || { ...DEFAULT_ANALYTICS_CONFIG, profiles: [] };
+                        prev.site.analytics = {
+                          ...base,
+                          propertyId: e.target.value.replace(/[^\d]/g, ''),
+                        };
+                        return prev;
+                      })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Google OAuth Web Client ID</label>
+                  <input
+                    className={inputCls}
+                    placeholder="1234567890-abc....apps.googleusercontent.com"
+                    value={draft.site.analytics?.oauthClientId || ''}
+                    onChange={(e) =>
+                      mutateDraft((prev) => {
+                        const base = prev.site.analytics || { ...DEFAULT_ANALYTICS_CONFIG, profiles: [] };
+                        prev.site.analytics = {
+                          ...base,
+                          oauthClientId: e.target.value.trim(),
+                        };
+                        return prev;
+                      })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#A9B7D6]">
+                <span>
+                  {lang === 'bn'
+                    ? `সংযুক্ত কাস্টম ডোমেইন প্রোফাইল: ${draft.site.analytics?.profiles?.length || 0}টি (আরো যোগ ও ম্যানেজ করতে /admin/ga/ খুলুন)`
+                    : `Custom domain profiles configured: ${draft.site.analytics?.profiles?.length || 0} (add or manage more inside /admin/ga/)`}
+                </span>
+                {dirty && (
+                  <span className="text-[#FFE08A]">
+                    {lang === 'bn'
+                      ? 'লাইভ সাইটে প্রয়োগ করতে উপরে "সংরক্ষণ ও প্রকাশ" চাপুন।'
+                      : 'Click "Save & Publish" above to apply changes to the live site.'}
+                  </span>
+                )}
               </div>
             </div>
 

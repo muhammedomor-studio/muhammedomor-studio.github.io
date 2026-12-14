@@ -117,6 +117,30 @@ export function renderDocumentHtml(options: {
     ? `\n  <script id="__PORTFOLIO_DATA__" type="application/json">${safeJsonForScript(bundle)}</script>`
     : '';
 
+  const analyticsCfg = bundle?.site?.analytics;
+  let gaHeadSnippet = '';
+  if (analyticsCfg?.enabled && !meta.noindex) {
+    const primaryId = (analyticsCfg.measurementId || '').trim();
+    const hostMap: Record<string, string> = {};
+    for (const p of analyticsCfg.profiles || []) {
+      const h = (p.hostname || '').trim().toLowerCase();
+      const mid = (p.measurementId || '').trim();
+      if (h && /^G-[A-Z0-9]{4,}$/i.test(mid)) {
+        hostMap[h] = mid;
+        const bare = h.replace(/^www\./, '');
+        if (!hostMap[bare]) hostMap[bare] = mid;
+      }
+    }
+    const validPrimary = /^G-[A-Z0-9]{4,}$/i.test(primaryId) ? primaryId : '';
+    if (validPrimary || Object.keys(hostMap).length > 0) {
+      gaHeadSnippet = `\n  <script>(function(){var m=${safeJsonForScript(hostMap)};var d=${safeJsonForScript(validPrimary)};var h=(location.hostname||'').toLowerCase();var id=m[h]||m[h.replace(/^www\\./,'')]||d;if(!id)return;window.__omorGaInitializedId=id;window.dataLayer=window.dataLayer||[];window.gtag=function(){window.dataLayer.push(arguments);};var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(id);document.head.appendChild(s);window.gtag('js',new Date());window.gtag('config',id,{send_page_view:false,anonymize_ip:true});})();</script>`;
+    }
+  }
+
+  if (gaHeadSnippet) {
+    out = out.replace('</head>', `${gaHeadSnippet}\n</head>`);
+  }
+
   out = out.replace(
     /<div id="root"><\/div>/,
     `<div id="root">${bodyHtml}</div>${payloadScript}`

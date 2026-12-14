@@ -1,4 +1,5 @@
 import {
+  AnalyticsConfig,
   AnimationTimings,
   ExtraPagesData,
   PortfolioBundle,
@@ -81,10 +82,25 @@ const DEFAULT_SITE_FALLBACK: SiteConfig = {
     hireMeEnabled: false,
     paymentMethodsEnabled: true,
   },
+  analytics: {
+    enabled: false,
+    measurementId: '',
+    propertyId: '',
+    oauthClientId: '',
+    profiles: [],
+  },
   footerNote: {
     en: 'Muhammed Omor. All rights reserved.',
     bn: 'মুহাম্মদ ওমর। সর্বস্বত্ব সংরক্ষিত।',
   },
+};
+
+export const DEFAULT_ANALYTICS_CONFIG: AnalyticsConfig = {
+  enabled: false,
+  measurementId: '',
+  propertyId: '',
+  oauthClientId: '',
+  profiles: [],
 };
 
 export function normalizeSiteConfig(raw: Partial<SiteConfig> | null | undefined): SiteConfig {
@@ -112,6 +128,19 @@ export function normalizeSiteConfig(raw: Partial<SiteConfig> | null | undefined)
     timeline: Array.isArray(s.timeline) ? s.timeline : [],
     salam: { ...DEFAULT_SITE_FALLBACK.salam, ...(s.salam || {}) },
     sections: { ...DEFAULT_SITE_FALLBACK.sections, ...(s.sections || {}) },
+    analytics: {
+      ...DEFAULT_ANALYTICS_CONFIG,
+      ...(s.analytics || {}),
+      profiles: Array.isArray(s.analytics?.profiles)
+        ? s.analytics.profiles.map((p, idx) => ({
+            id: p?.id || `domain-${idx + 1}`,
+            label: p?.label || p?.hostname || 'Custom Domain',
+            hostname: (p?.hostname || '').trim().toLowerCase(),
+            measurementId: (p?.measurementId || '').trim(),
+            propertyId: (p?.propertyId || '').trim(),
+          }))
+        : [],
+    },
     footerNote: { ...DEFAULT_SITE_FALLBACK.footerNote, ...(s.footerNote || {}) },
   };
 }

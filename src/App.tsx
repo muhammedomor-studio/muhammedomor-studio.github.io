@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ParsedLocation, parseRouteFromLocation, PortfolioShell } from './PortfolioShell';
+import { AdminGaPage } from './pages/AdminGaPage';
 import { AdminPage } from './pages/AdminPage';
 import { ExtraPageView } from './pages/ExtraPageView';
 import { ExtraPagesData, Lang, PortfolioBundle } from './types/portfolio';
@@ -110,7 +111,8 @@ export const App: React.FC = () => {
   }, [parsed.route.view, embedded]);
 
   useEffect(() => {
-    document.documentElement.lang = parsed.route.view === 'admin' ? adminLang : parsed.lang;
+    document.documentElement.lang =
+      parsed.route.view === 'admin' || parsed.route.view === 'admin-ga' ? adminLang : parsed.lang;
   }, [parsed.lang, parsed.route.view, adminLang]);
 
   // 100% Isolated Extra Page (/p/<slug>)
@@ -144,6 +146,17 @@ export const App: React.FC = () => {
   if (parsed.route.view === 'admin') {
     return (
       <AdminPage
+        initialBundle={bundle}
+        lang={adminLang}
+        onToggleLang={() => setAdminLang((prev) => (prev === 'en' ? 'bn' : 'en'))}
+        onBundleUpdated={(next) => setBundle(next)}
+      />
+    );
+  }
+
+  if (parsed.route.view === 'admin-ga') {
+    return (
+      <AdminGaPage
         initialBundle={bundle}
         lang={adminLang}
         onToggleLang={() => setAdminLang((prev) => (prev === 'en' ? 'bn' : 'en'))}

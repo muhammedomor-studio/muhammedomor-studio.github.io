@@ -424,7 +424,7 @@ async function run(): Promise<void> {
   });
   await writeFileEnsuringDir(path.join(DIST_DIR, '404.html'), notFoundHtml);
 
-  // 3. Generate clean noindex /admin/ entry
+  // 3. Generate clean noindex /admin/ and /admin/ga/ entries
   const adminHtml = templateHtml
     .replace(/<html\s+lang="[^"]*"/i, '<html lang="en"')
     .replace(
@@ -432,6 +432,14 @@ async function run(): Promise<void> {
       `<!-- SEO_HEAD_START -->\n  <title>Admin Studio — ${escapeHtml(bundle.site.name)}</title>\n  <meta name="robots" content="noindex, nofollow" />\n  <!-- SEO_HEAD_END -->`
     );
   await writeFileEnsuringDir(path.join(DIST_DIR, 'admin/index.html'), adminHtml);
+
+  const adminGaHtml = templateHtml
+    .replace(/<html\s+lang="[^"]*"/i, '<html lang="en"')
+    .replace(
+      /<!-- SEO_HEAD_START -->[\s\S]*?<!-- SEO_HEAD_END -->/,
+      `<!-- SEO_HEAD_START -->\n  <title>Analytics Studio — ${escapeHtml(bundle.site.name)}</title>\n  <meta name="robots" content="noindex, nofollow" />\n  <!-- SEO_HEAD_END -->`
+    );
+  await writeFileEnsuringDir(path.join(DIST_DIR, 'admin/ga/index.html'), adminGaHtml);
 
   // 4. Generate static standalone Extra Pages (/p/<slug>/)
   const faviconTagsBlock = [

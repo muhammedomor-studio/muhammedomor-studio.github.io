@@ -22,6 +22,7 @@ import {
 
 export const ADMIN_TOKEN_KEY = 'omorAdminTokenSession';
 export const ADMIN_REPO_SETTINGS_KEY = 'omorAdminRepoSettings';
+export const ADMIN_GA_PORTAL_GRANT_KEY = 'omorAdminGaPortalGrant';
 
 // Preserved SHA-256 gate hash from the original admin panel
 const GATE_QUESTION = 'পোর্টফোলিওর মালিকের প্রথম নাম কী?';
@@ -133,9 +134,42 @@ export function storeAdminSession(cfg: AdminSessionConfig): void {
   );
 }
 
+export function grantAdminGaPortalAccess(repo: string): void {
+  try {
+    sessionStorage.setItem(
+      ADMIN_GA_PORTAL_GRANT_KEY,
+      JSON.stringify({ grantedAt: Date.now(), repo })
+    );
+  } catch {
+    // ignore storage restriction
+  }
+}
+
+export function hasAdminGaPortalGrant(): boolean {
+  try {
+    const raw = sessionStorage.getItem(ADMIN_GA_PORTAL_GRANT_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { grantedAt?: number; repo?: string };
+    if (!parsed.grantedAt || typeof parsed.grantedAt !== 'number') return false;
+    // Grant valid for up to 12 hours in the active browser tab session
+    return Date.now() - parsed.grantedAt < 12 * 60 * 60 * 1000;
+  } catch {
+    return false;
+  }
+}
+
+export function revokeAdminGaPortalAccess(): void {
+  try {
+    sessionStorage.removeItem(ADMIN_GA_PORTAL_GRANT_KEY);
+  } catch {
+    // ignore storage restriction
+  }
+}
+
 export function clearAdminSession(): void {
   sessionStorage.removeItem(ADMIN_TOKEN_KEY);
   localStorage.removeItem(ADMIN_TOKEN_KEY);
+  revokeAdminGaPortalAccess();
 }
 
 interface GitHubResponse {

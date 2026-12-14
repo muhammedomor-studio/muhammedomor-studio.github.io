@@ -12,6 +12,7 @@ export type RoutePath =
   | { view: 'about' }
   | { view: 'contact' }
   | { view: 'admin' }
+  | { view: 'admin-ga' }
   | { view: 'extra'; slug: string }
   | { view: 'not-found'; attemptedPath?: string };
 

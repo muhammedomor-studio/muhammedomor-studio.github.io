@@ -149,6 +149,13 @@
     "hireMeEnabled": false,
     "paymentMethodsEnabled": false
   },
+  "analytics": {
+    "enabled": true,
+    "measurementId": "G-VGKQYFRJ0C",
+    "propertyId": "569599322",
+    "oauthClientId": "783632951237-30ba9hdnoe3s39r20ekgc9vhitlcqnr8.apps.googleusercontent.com",
+    "profiles": []
+  },
   "footerNote": {
     "en": "Muhammed Omor. All rights reserved.",
     "bn": "মুহাম্মদ ওমর। সর্বস্বত্ব সংরক্ষিত।"

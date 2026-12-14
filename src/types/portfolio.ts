@@ -50,6 +50,22 @@ export interface AnimationTimings {
   perPageSec?: Partial<Record<AnimatablePageKey, number>>;
 }
 
+export interface AnalyticsDomainProfile {
+  id: string;
+  label: string;
+  hostname: string;
+  measurementId: string;
+  propertyId: string;
+}
+
+export interface AnalyticsConfig {
+  enabled: boolean;
+  measurementId: string;
+  propertyId: string;
+  oauthClientId: string;
+  profiles: AnalyticsDomainProfile[];
+}
+
 export interface SiteConfig {
   name: string;
   brandMark: string;
@@ -81,6 +97,7 @@ export interface SiteConfig {
   timeline: TimelineEntry[];
   salam: SalamSettings;
   sections: SectionToggles;
+  analytics?: AnalyticsConfig;
   paymentInstructions?: BilingualText;
   footerNote: BilingualText;
 }

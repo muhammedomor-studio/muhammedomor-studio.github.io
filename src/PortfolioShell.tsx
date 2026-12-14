@@ -11,6 +11,7 @@ import { StorePage } from './pages/StorePage';
 import { WritingsPage } from './pages/WritingsPage';
 import { AnimatablePageKey, Lang, PortfolioBundle } from './types/portfolio';
 import { DEFAULT_ANIMATION_TIMINGS } from './utils/dataLoader';
+import { trackPortfolioNavigation } from './utils/analytics';
 import { UI_TEXT } from './utils/i18n';
 import { localizedHref, stripBasePath } from './utils/paths';
 import { findProjectBySlug, findStoreProductBySlug, findWritingBySlug } from './utils/seo';
@@ -85,6 +86,9 @@ export function parseRouteFromLocation(pathname: string, hash = ''): ParsedLocat
 
   if (head === 'admin' && rest.length === 0 && lang === 'en' && !hadExplicitEn) {
     return { route: { view: 'admin' }, lang: 'en', canonicalPath: '/admin/' };
+  }
+  if (head === 'admin' && rest.length === 1 && rest[0] === 'ga' && lang === 'en' && !hadExplicitEn) {
+    return { route: { view: 'admin-ga' }, lang: 'en', canonicalPath: '/admin/ga/' };
   }
   if (head === 'p' && rest.length > 0 && lang === 'en' && !hadExplicitEn) {
     return { route: { view: 'extra', slug: rest[rest.length - 1] }, lang: 'en', canonicalPath: `/p/${rest[rest.length - 1]}` };
@@ -207,6 +211,10 @@ export const PortfolioShell: React.FC<PortfolioShellProps> = ({
       window.location.replace(`${targetPath}${window.location.search}`);
     }
   }, [bundle.projects, bundle.store, bundle.writings, lang, route]);
+
+  useEffect(() => {
+    return trackPortfolioNavigation({ bundle, route, lang, canonicalPath });
+  }, [bundle, route, lang, canonicalPath]);
 
   const handleSalamDone = useCallback(() => {
     if (typeof sessionStorage !== 'undefined') {
