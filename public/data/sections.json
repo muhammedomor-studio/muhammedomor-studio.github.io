@@ -13,7 +13,7 @@
       },
       "template": "editorial",
       "enabled": true,
-      "showInNavbar": true,
+      "showInNavbar": false,
       "showOnHome": true,
       "order": 1
     }
