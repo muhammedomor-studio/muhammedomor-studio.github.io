@@ -19,10 +19,10 @@ import {
   ShieldAlert,
   ShoppingBag,
   Sparkles,
-  Trash2,
   Users,
   X,
 } from 'lucide-react';
+import { DelayedDeleteButton } from '../components/DelayedDeleteButton';
 import {
   AnalyticsConfig,
   AnalyticsDomainProfile,
@@ -2928,19 +2928,21 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                       />
                     </div>
                     <div className="sm:col-span-1 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() =>
+                      <DelayedDeleteButton
+                        lang={lang}
+                        delaySeconds={10}
+                        targetTitle={prof.label || prof.hostname || prof.id}
+                        importanceLabel={{ en: 'GA4 Domain Profile', bn: 'GA4 ডোমেইন প্রোফাইল' }}
+                        iconOnly
+                        ariaLabel="Remove domain profile"
+                        className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center rounded-xl border border-red-400/35 px-3 text-red-200 hover:bg-red-950/50 cursor-pointer"
+                        onConfirm={() =>
                           setAnalyticsDraft((prev) => ({
                             ...prev,
                             profiles: prev.profiles.filter((item) => item.id !== prof.id),
                           }))
                         }
-                        className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center rounded-xl border border-red-400/35 px-3 text-red-200 hover:bg-red-950/50 cursor-pointer"
-                        aria-label="Remove domain profile"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      />
                     </div>
                   </div>
                 ))}

@@ -35,7 +35,6 @@ import {
   Settings,
   ShoppingBag,
   Sparkles,
-  Trash2,
   Upload,
   User,
   X,
@@ -44,6 +43,7 @@ import { AdminCustomSectionsPanel } from '../components/AdminCustomSectionsPanel
 import { AdminCustomizeSection } from '../components/AdminCustomizeSection';
 import { AdminImageField } from '../components/AdminImageField';
 import { AdminLinksTab } from '../components/AdminLinksTab';
+import { DelayedDeleteButton } from '../components/DelayedDeleteButton';
 import { extractYouTubeVideoId } from '../components/YouTubeEmbed';
 import { YouTubeField } from '../components/YouTubeField';
 import {
@@ -269,7 +269,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [inlineSubfolderParentId, setInlineSubfolderParentId] = useState<string | null>(null);
   const [inlineSubfolderName, setInlineSubfolderName] = useState('');
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
-  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [manualSlugKeys, setManualSlugKeys] = useState<Record<string, boolean>>({});
   const [slugErrorTarget, setSlugErrorTarget] = useState<{
     kind: 'project' | 'writing' | 'store' | 'custom';
@@ -781,41 +780,23 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     return Array.from(map.entries());
   }, [draft.store]);
 
-  const renderDeleteButton = (key: string, onConfirm: () => void) => {
-    if (confirmDeleteKey === key) {
-      return (
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              onConfirm();
-              setConfirmDeleteKey(null);
-            }}
-            className="rounded bg-red-600 px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
-          >
-            {txt.confirmDelete}
-          </button>
-          <button
-            type="button"
-            onClick={() => setConfirmDeleteKey(null)}
-            className="rounded border border-white/20 px-2 py-1 text-xs text-[#A9B7D6] cursor-pointer"
-          >
-            {txt.cancel}
-          </button>
-        </div>
-      );
+  const renderDeleteButton = (
+    _key: string,
+    onConfirm: () => void,
+    opts?: {
+      delaySeconds?: number;
+      targetTitle?: string;
+      importanceLabel?: { en: string; bn: string };
     }
-    return (
-      <button
-        type="button"
-        onClick={() => setConfirmDeleteKey(key)}
-        className="inline-flex items-center gap-1 rounded border border-red-400/35 px-2.5 py-1 text-xs text-red-300 hover:bg-red-950/60 cursor-pointer"
-      >
-        <Trash2 className="h-3.5 w-3.5" />
-        <span>{txt.delete}</span>
-      </button>
-    );
-  };
+  ) => (
+    <DelayedDeleteButton
+      lang={lang}
+      delaySeconds={opts?.delaySeconds ?? 15}
+      targetTitle={opts?.targetTitle}
+      importanceLabel={opts?.importanceLabel}
+      onConfirm={onConfirm}
+    />
+  );
 
   // ==================== GATE SCREEN ====================
   if (!gatePassed) {
@@ -2008,13 +1989,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               >
                                 {txt.edit}
                               </button>
-                              {renderDeleteButton(`proj-${proj.id}`, () => {
-                                if (editingProjectId === proj.id) setEditingProjectId(null);
-                                mutateDraft((p) => {
-                                  p.projects.splice(globalIdx, 1);
-                                  return p;
-                                });
-                              })}
+                              {renderDeleteButton(
+                                `proj-${proj.id}`,
+                                () => {
+                                  if (editingProjectId === proj.id) setEditingProjectId(null);
+                                  mutateDraft((p) => {
+                                    p.projects.splice(globalIdx, 1);
+                                    return p;
+                                  });
+                                },
+                                {
+                                  delaySeconds: 15,
+                                  targetTitle: proj.title,
+                                  importanceLabel: { en: 'Project / App', bn: 'প্রজেক্ট ও অ্যাপ' },
+                                }
+                              )}
                             </div>
                           </div>
                         );
@@ -2486,13 +2475,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               >
                                 {txt.edit}
                               </button>
-                              {renderDeleteButton(`writing-${w.id}`, () => {
-                                if (editingWritingId === w.id) setEditingWritingId(null);
-                                mutateDraft((p) => {
-                                  p.writings.splice(globalIdx, 1);
-                                  return p;
-                                });
-                              })}
+                              {renderDeleteButton(
+                                `writing-${w.id}`,
+                                () => {
+                                  if (editingWritingId === w.id) setEditingWritingId(null);
+                                  mutateDraft((p) => {
+                                    p.writings.splice(globalIdx, 1);
+                                    return p;
+                                  });
+                                },
+                                {
+                                  delaySeconds: 15,
+                                  targetTitle: w.title[lang] || w.title.bn || w.title.en,
+                                  importanceLabel: { en: 'Writing / Story', bn: 'গল্প / কবিতা / লেখা' },
+                                }
+                              )}
                             </div>
                           </div>
                         );
@@ -3008,13 +3005,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               >
                                 {txt.edit}
                               </button>
-                              {renderDeleteButton(`store-${item.id}`, () => {
-                                if (editingProductId === item.id) setEditingProductId(null);
-                                mutateDraft((p) => {
-                                  p.store.splice(globalIdx, 1);
-                                  return p;
-                                });
-                              })}
+                              {renderDeleteButton(
+                                `store-${item.id}`,
+                                () => {
+                                  if (editingProductId === item.id) setEditingProductId(null);
+                                  mutateDraft((p) => {
+                                    p.store.splice(globalIdx, 1);
+                                    return p;
+                                  });
+                                },
+                                {
+                                  delaySeconds: 15,
+                                  targetTitle: item.title[lang] || item.title.bn || item.title.en,
+                                  importanceLabel: { en: 'Store Product', bn: 'স্টোর পণ্য' },
+                                }
+                              )}
                             </div>
                           </div>
                         );
@@ -3829,13 +3834,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               >
                                 {txt.edit}
                               </button>
-                              {renderDeleteButton(`ep-grid-${pg.id}`, () => {
-                                if (editingExtraPageId === pg.id) setEditingExtraPageId(null);
-                                mutateDraft((p) => {
-                                  p.extraPages.pages.splice(pIdx, 1);
-                                  return p;
-                                });
-                              })}
+                              {renderDeleteButton(
+                                `ep-grid-${pg.id}`,
+                                () => {
+                                  if (editingExtraPageId === pg.id) setEditingExtraPageId(null);
+                                  mutateDraft((p) => {
+                                    p.extraPages.pages.splice(pIdx, 1);
+                                    return p;
+                                  });
+                                },
+                                {
+                                  delaySeconds: 15,
+                                  targetTitle: pg.title,
+                                  importanceLabel: { en: 'Extra Page', bn: 'এক্সট্রা পেজ' },
+                                }
+                              )}
                             </div>
                           </div>
                         </article>
@@ -4018,18 +4031,29 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                             />
                           </label>
 
-                          {renderDeleteButton(`extra-folder-${folder.id}`, () => {
-                            const toRemove = collectDescendantIds(folder.id);
-                            mutateDraft((p) => {
-                              p.extraPages.folders = p.extraPages.folders.filter(
-                                (f) => !toRemove.has(f.id)
-                              );
-                              p.extraPages.pages = p.extraPages.pages.filter(
-                                (pg) => !toRemove.has(pg.folderId)
-                              );
-                              return p;
-                            });
-                          })}
+                          {renderDeleteButton(
+                            `extra-folder-${folder.id}`,
+                            () => {
+                              const toRemove = collectDescendantIds(folder.id);
+                              mutateDraft((p) => {
+                                p.extraPages.folders = p.extraPages.folders.filter(
+                                  (f) => !toRemove.has(f.id)
+                                );
+                                p.extraPages.pages = p.extraPages.pages.filter(
+                                  (pg) => !toRemove.has(pg.folderId)
+                                );
+                                return p;
+                              });
+                            },
+                            {
+                              delaySeconds: 30,
+                              targetTitle: folder.name,
+                              importanceLabel: {
+                                en: 'Entire Folder & Nested Pages',
+                                bn: 'সম্পূর্ণ ফোল্ডার ও ভেতরের পেজসমূহ',
+                              },
+                            }
+                          )}
                         </div>
                       </div>
 
@@ -4139,13 +4163,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                             {txt.edit}
                                           </button>
 
-                                          {renderDeleteButton(`ep-${pg.id}`, () => {
-                                            if (editingExtraPageId === pg.id) setEditingExtraPageId(null);
-                                            mutateDraft((p) => {
-                                              p.extraPages.pages.splice(pIdx, 1);
-                                              return p;
-                                            });
-                                          })}
+                                          {renderDeleteButton(
+                                            `ep-${pg.id}`,
+                                            () => {
+                                              if (editingExtraPageId === pg.id) setEditingExtraPageId(null);
+                                              mutateDraft((p) => {
+                                                p.extraPages.pages.splice(pIdx, 1);
+                                                return p;
+                                              });
+                                            },
+                                            {
+                                              delaySeconds: 15,
+                                              targetTitle: pg.title,
+                                              importanceLabel: { en: 'Extra Page', bn: 'এক্সট্রা পেজ' },
+                                            }
+                                          )}
                                         </div>
                                       </div>
                                     );
@@ -4379,11 +4411,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       <div key={idx} className="rounded-xl border border-white/10 bg-[#040C24] p-4">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-semibold text-[#FFE08A]">#{idx + 1}</span>
-                          {renderDeleteButton(`para-${idx}`, () =>
-                            mutateDraft((p) => {
-                              p.site.about.paragraphs.splice(idx, 1);
-                              return p;
-                            })
+                          {renderDeleteButton(
+                            `para-${idx}`,
+                            () =>
+                              mutateDraft((p) => {
+                                p.site.about.paragraphs.splice(idx, 1);
+                                return p;
+                              }),
+                            {
+                              delaySeconds: 8,
+                              targetTitle:
+                                lang === 'bn' ? `পরিচিতি অনুচ্ছেদ #${idx + 1}` : `About Paragraph #${idx + 1}`,
+                              importanceLabel: { en: 'About Paragraph', bn: 'পরিচিতি অনুচ্ছেদ' },
+                            }
                           )}
                         </div>
                         <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -4446,11 +4486,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       <div key={tl.id} className="rounded-xl border border-white/10 bg-[#040C24] p-4">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-[#F5B614]">{tl.year}</span>
-                          {renderDeleteButton(`tl-${tl.id}`, () =>
-                            mutateDraft((p) => {
-                              p.site.timeline.splice(idx, 1);
-                              return p;
-                            })
+                          {renderDeleteButton(
+                            `tl-${tl.id}`,
+                            () =>
+                              mutateDraft((p) => {
+                                p.site.timeline.splice(idx, 1);
+                                return p;
+                              }),
+                            {
+                              delaySeconds: 8,
+                              targetTitle: `${tl.year} — ${tl.title[lang] || tl.title.en}`,
+                              importanceLabel: { en: 'Timeline Milestone', bn: 'মাইলফলক' },
+                            }
                           )}
                         </div>
                         <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">

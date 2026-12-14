@@ -9,7 +9,6 @@ import {
   PlayCircle,
   Plus,
   Save,
-  Trash2,
   X,
 } from 'lucide-react';
 import {
@@ -24,6 +23,7 @@ import { sanitizeCustomSectionSlug } from '../utils/dataLoader';
 import { AdminSessionConfig, sanitizeSlug } from '../utils/githubApi';
 import { fullShareUrl, tryAutoSlug } from '../utils/paths';
 import { AdminImageField } from './AdminImageField';
+import { DelayedDeleteButton } from './DelayedDeleteButton';
 import { extractYouTubeVideoId } from './YouTubeEmbed';
 import { YouTubeField } from './YouTubeField';
 
@@ -82,7 +82,6 @@ export const AdminCustomSectionsPanel: React.FC<AdminCustomSectionsPanelProps> =
   const [editingMetaOpen, setEditingMetaOpen] = useState(false);
   const [openFolders, setOpenFolders] = useState<Record<string, boolean>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [manualSlugMap, setManualSlugMap] = useState<Record<string, boolean>>({});
 
   const inputCls =
@@ -548,46 +547,31 @@ export const AdminCustomSectionsPanel: React.FC<AdminCustomSectionsPanelProps> =
                 </label>
               </div>
 
-              {confirmDeleteKey === `sec-${activeSection.id}` ? (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      mutateDraft((p) => {
-                        p.customSections.sections = p.customSections.sections.filter(
-                          (s) => s.id !== activeSection.id
-                        );
-                        p.customSections.items = p.customSections.items.filter(
-                          (it) => it.sectionId !== activeSection.id
-                        );
-                        return p;
-                      });
-                      setConfirmDeleteKey(null);
-                      setEditingMetaOpen(false);
-                      onEditItem(null);
-                    }}
-                    className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
-                  >
-                    {lang === 'bn' ? 'হ্যাঁ, পুরো সেকশন মুছুন' : 'Yes, Delete Section'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDeleteKey(null)}
-                    className="rounded-lg border border-white/20 px-2.5 py-1.5 text-xs text-[#A9B7D6] cursor-pointer"
-                  >
-                    {lang === 'bn' ? 'না' : 'Cancel'}
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmDeleteKey(`sec-${activeSection.id}`)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-red-400/35 px-3 py-1.5 text-xs text-red-300 hover:bg-red-950/60 cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>{lang === 'bn' ? 'সেকশন ডিলিট' : 'Delete Section'}</span>
-                </button>
-              )}
+              <DelayedDeleteButton
+                lang={lang}
+                delaySeconds={30}
+                targetTitle={activeSection.title[lang] || activeSection.title.bn || activeSection.title.en}
+                importanceLabel={{
+                  en: 'Entire Section & All Posts',
+                  bn: 'সম্পূর্ণ সেকশন ও ভেতরের সব পোস্ট',
+                }}
+                buttonLabel={{ en: 'Delete Section', bn: 'সেকশন ডিলিট' }}
+                confirmLabel={{ en: 'Yes, Delete Section', bn: 'হ্যাঁ, পুরো সেকশন মুছুন' }}
+                className="inline-flex items-center gap-1 rounded-lg border border-red-400/35 px-3 py-1.5 text-xs text-red-300 hover:bg-red-950/60 cursor-pointer"
+                onConfirm={() => {
+                  mutateDraft((p) => {
+                    p.customSections.sections = p.customSections.sections.filter(
+                      (s) => s.id !== activeSection.id
+                    );
+                    p.customSections.items = p.customSections.items.filter(
+                      (it) => it.sectionId !== activeSection.id
+                    );
+                    return p;
+                  });
+                  setEditingMetaOpen(false);
+                  onEditItem(null);
+                }}
+              />
             </div>
           </div>
         )}
@@ -1063,40 +1047,19 @@ export const AdminCustomSectionsPanel: React.FC<AdminCustomSectionsPanelProps> =
                             {lang === 'bn' ? 'এডিট' : 'Edit'}
                           </button>
 
-                          {confirmDeleteKey === `ci-${item.id}` ? (
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (editingItemId === item.id) onEditItem(null);
-                                  mutateDraft((p) => {
-                                    p.customSections.items.splice(globalIdx, 1);
-                                    return p;
-                                  });
-                                  setConfirmDeleteKey(null);
-                                }}
-                                className="rounded bg-red-600 px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
-                              >
-                                {lang === 'bn' ? 'নিশ্চিত?' : 'Confirm?'}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteKey(null)}
-                                className="rounded border border-white/20 px-2 py-1 text-xs text-[#A9B7D6] cursor-pointer"
-                              >
-                                {lang === 'bn' ? 'না' : 'No'}
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteKey(`ci-${item.id}`)}
-                              className="inline-flex items-center gap-1 rounded border border-red-400/35 px-2.5 py-1 text-xs text-red-300 hover:bg-red-950/60 cursor-pointer"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              <span>{lang === 'bn' ? 'মুছুন' : 'Delete'}</span>
-                            </button>
-                          )}
+                          <DelayedDeleteButton
+                            lang={lang}
+                            delaySeconds={15}
+                            targetTitle={item.title[lang] || item.title.bn || item.title.en}
+                            importanceLabel={{ en: 'Section Entry', bn: 'সেকশন পোস্ট' }}
+                            onConfirm={() => {
+                              if (editingItemId === item.id) onEditItem(null);
+                              mutateDraft((p) => {
+                                p.customSections.items.splice(globalIdx, 1);
+                                return p;
+                              });
+                            }}
+                          />
                         </div>
                       </div>
                     );

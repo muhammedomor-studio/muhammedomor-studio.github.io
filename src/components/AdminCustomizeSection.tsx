@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Clock, Globe, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { Clock, Globe, Plus, RefreshCw, Sparkles } from 'lucide-react';
 import { AnimatablePageKey, AnimationLevel, AnimationTimings, Lang, PortfolioBundle } from '../types/portfolio';
 import { DEFAULT_ANIMATION_TIMINGS } from '../utils/dataLoader';
 import {
@@ -8,6 +8,7 @@ import {
   updateCustomDomainOnGitHub,
 } from '../utils/githubApi';
 import { AdminImageField } from './AdminImageField';
+import { DelayedDeleteButton } from './DelayedDeleteButton';
 
 interface AdminCustomizeSectionProps {
   draft: PortfolioBundle;
@@ -130,14 +131,20 @@ export const AdminCustomizeSection: React.FC<AdminCustomizeSectionProps> = ({
             {lang === 'bn' ? 'ডোমেইন সেট ও লাইভ করুন' : 'Save Domain & Rebuild'}
           </button>
           {pagesCname && (
-            <button
-              type="button"
+            <DelayedDeleteButton
+              lang={lang}
+              delaySeconds={25}
+              targetTitle={pagesCname}
+              importanceLabel={{
+                en: 'Custom Domain Connection',
+                bn: 'কাস্টম ডোমেইন সংযোগ',
+              }}
+              buttonLabel={{ en: 'Remove Domain', bn: 'ডোমেইন ডিলিট করুন' }}
+              confirmLabel={{ en: 'Yes, Remove Domain', bn: 'হ্যাঁ, ডোমেইন সরান' }}
               disabled={domainBusy}
-              onClick={() => void handleApplyDomain(null)}
-              className="min-h-[44px] rounded-xl border border-red-400/45 px-4 py-2 text-xs font-semibold text-red-200 hover:bg-red-950/60 disabled:opacity-50 cursor-pointer whitespace-nowrap"
-            >
-              {lang === 'bn' ? 'ডোমেইন ডিলিট করুন' : 'Remove Domain'}
-            </button>
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-red-400/45 px-4 py-2 text-xs font-semibold text-red-200 hover:bg-red-950/60 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              onConfirm={() => void handleApplyDomain(null)}
+            />
           )}
           <button
             type="button"
@@ -291,19 +298,21 @@ export const AdminCustomizeSection: React.FC<AdminCustomizeSectionProps> = ({
                     })
                   }
                 />
-                <button
-                  type="button"
-                  onClick={() =>
+                <DelayedDeleteButton
+                  lang={lang}
+                  delaySeconds={5}
+                  targetTitle={role[lang] || role.en || role.bn}
+                  importanceLabel={{ en: 'Hero Role Label', bn: 'হিরো পদবি' }}
+                  iconOnly
+                  ariaLabel="Remove role"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-red-400/35 px-3 text-red-300 hover:bg-red-950/60 sm:col-span-1 cursor-pointer"
+                  onConfirm={() =>
                     mutateDraft((p) => {
                       p.site.roles.splice(idx, 1);
                       return p;
                     })
                   }
-                  aria-label="Remove role"
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-red-400/35 px-3 text-red-300 hover:bg-red-950/60 sm:col-span-1 cursor-pointer"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                />
               </div>
             ))}
           </div>
