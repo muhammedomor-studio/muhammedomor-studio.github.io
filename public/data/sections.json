@@ -57,7 +57,8 @@
       "actionLabel": {
         "en": "Watch on YouTube",
         "bn": "YouTube-এ দেখুন"
-      }
+      },
+      "actionUrl": "https://youtu.be/wJVXl1vm9vY"
     }
   ]
 }
