@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Menu, Search, X } from 'lucide-react';
-import { Lang, SiteConfig } from '../types/portfolio';
+import { CustomSectionDefinition, Lang, SiteConfig } from '../types/portfolio';
 import { UI_TEXT } from '../utils/i18n';
 import { localizedHref } from '../utils/paths';
 
@@ -9,6 +9,7 @@ export type RoutePath =
   | { view: 'projects'; id?: string }
   | { view: 'writings'; id?: string }
   | { view: 'store'; id?: string }
+  | { view: 'custom-section'; sectionSlug: string; id?: string }
   | { view: 'about' }
   | { view: 'contact' }
   | { view: 'admin' }
@@ -18,6 +19,7 @@ export type RoutePath =
 
 interface NavbarProps {
   site: SiteConfig;
+  customSections?: CustomSectionDefinition[];
   lang: Lang;
   currentRoute: RoutePath;
   canonicalPath: string;
@@ -26,6 +28,7 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({
   site,
+  customSections = [],
   lang,
   currentRoute,
   canonicalPath,
@@ -39,14 +42,37 @@ export const Navbar: React.FC<NavbarProps> = ({
     targetLang
   );
 
-  const rawNavItems: Array<{ key: RoutePath['view']; label: string; path: string; enabled: boolean }> = [
-    { key: 'projects', label: t.nav.projects, path: '/apps', enabled: site.sections.projectsEnabled },
-    { key: 'writings', label: t.nav.writings, path: '/writings', enabled: site.sections.writingsEnabled },
-    { key: 'store', label: t.nav.store, path: '/store', enabled: site.sections.storeEnabled },
-    { key: 'about', label: t.nav.about, path: '/about', enabled: site.sections.aboutEnabled },
-    { key: 'contact', label: t.nav.contact, path: '/contact', enabled: site.sections.contactEnabled },
+  const dynamicNavItems: Array<{
+    key: string;
+    label: string;
+    path: string;
+    active: boolean;
+  }> = [
+    ...(site.sections.projectsEnabled
+      ? [{ key: 'projects', label: t.nav.projects, path: '/apps', active: currentRoute.view === 'projects' }]
+      : []),
+    ...(site.sections.writingsEnabled
+      ? [{ key: 'writings', label: t.nav.writings, path: '/writings', active: currentRoute.view === 'writings' }]
+      : []),
+    ...(site.sections.storeEnabled
+      ? [{ key: 'store', label: t.nav.store, path: '/store', active: currentRoute.view === 'store' }]
+      : []),
+    ...customSections
+      .filter((sec) => sec.enabled && sec.showInNavbar)
+      .sort((a, b) => a.order - b.order)
+      .map((sec) => ({
+        key: `custom-${sec.slug}`,
+        label: sec.title[lang] || sec.title.bn || sec.title.en,
+        path: `/${sec.slug}`,
+        active: currentRoute.view === 'custom-section' && currentRoute.sectionSlug === sec.slug,
+      })),
+    ...(site.sections.aboutEnabled
+      ? [{ key: 'about', label: t.nav.about, path: '/about', active: currentRoute.view === 'about' }]
+      : []),
+    ...(site.sections.contactEnabled
+      ? [{ key: 'contact', label: t.nav.contact, path: '/contact', active: currentRoute.view === 'contact' }]
+      : []),
   ];
-  const navItems = rawNavItems.filter((item) => item.enabled);
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-[#040C24]/92 backdrop-blur-md">
@@ -60,28 +86,25 @@ export const Navbar: React.FC<NavbarProps> = ({
         </a>
 
         {/* Zone 2: Clean single-line nav links */}
-        <nav className="hidden md:flex items-center gap-7" aria-label="Primary Navigation">
-          {navItems.map((item) => {
-            const active = currentRoute.view === item.key;
-            return (
-              <a
-                key={item.key}
-                href={localizedHref(item.path, lang)}
-                aria-current={active ? 'page' : undefined}
-                className={`relative py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  active ? 'text-[#F5B614]' : 'text-[#A9B7D6] hover:text-[#F4F6FB]'
-                }`}
-              >
-                {item.label}
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[#F5B614]"
-                  />
-                )}
-              </a>
-            );
-          })}
+        <nav className="hidden md:flex items-center gap-6 overflow-x-auto" aria-label="Primary Navigation">
+          {dynamicNavItems.map((item) => (
+            <a
+              key={item.key}
+              href={localizedHref(item.path, lang)}
+              aria-current={item.active ? 'page' : undefined}
+              className={`relative py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                item.active ? 'text-[#F5B614]' : 'text-[#A9B7D6] hover:text-[#F4F6FB]'
+              }`}
+            >
+              {item.label}
+              {item.active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[#F5B614]"
+                />
+              )}
+            </a>
+          ))}
         </nav>
 
         {/* Zone 3: Quick Search + Language link + mobile menu trigger */}
@@ -129,13 +152,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               {t.nav.home}
             </a>
-            {navItems.map((item) => (
+            {dynamicNavItems.map((item) => (
               <a
                 key={item.key}
                 href={localizedHref(item.path, lang)}
                 onClick={() => setMobileOpen(false)}
                 className={`rounded-lg px-3 py-2.5 text-sm font-medium ${
-                  currentRoute.view === item.key ? 'bg-[#0B2158] text-[#F5B614]' : 'text-[#F4F6FB]'
+                  item.active ? 'bg-[#0B2158] text-[#F5B614]' : 'text-[#F4F6FB]'
                 }`}
               >
                 {item.label}

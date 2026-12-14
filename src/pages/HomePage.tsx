@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ArrowRight, BookOpen, ShoppingBag, Sparkles } from 'lucide-react';
+import { ArrowRight, BookOpen, PlayCircle, ShoppingBag, Sparkles } from 'lucide-react';
 import { Lang, PortfolioBundle } from '../types/portfolio';
 import { estimateReadingTime, formatBDT, UI_TEXT } from '../utils/i18n';
 import { assetUrl, localizedHref } from '../utils/paths';
+import { extractYouTubeVideoId, getYouTubeThumbnailUrl } from '../components/YouTubeEmbed';
 import {
   AnimatedCounter,
   EditorialMarquee,
@@ -39,6 +40,10 @@ export const HomePage: React.FC<HomePageProps> = ({
   const visibleProducts = store.filter((item) => item.status !== 'hidden');
   const featuredStore = visibleProducts.filter((item) => item.featured).slice(0, 3);
   const displayStore = featuredStore.length ? featuredStore : visibleProducts.slice(0, 3);
+
+  const customSectionsList = [...(bundle.customSections?.sections || [])]
+    .filter((sec) => sec.enabled && sec.showOnHome)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
   const bgPath = assetUrl(site.heroBackground || 'assets/background.png');
   const [heroSpot, setHeroSpot] = useState<{ x: number; y: number; active: boolean }>({
@@ -290,9 +295,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                     href={localizedHref(`/apps/${project.slug || project.id}`, lang)}
                     className="flex h-full flex-col"
                   >
-                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
                       <ResilientImage
-                        src={project.image}
+                        src={project.image || getYouTubeThumbnailUrl(project.videoUrl)}
                         alt={project.title}
                         fallbackTitle={project.title}
                         width={1200}
@@ -300,6 +305,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
+                      {extractYouTubeVideoId(project.videoUrl) && (
+                        <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-md bg-[#040C24]/85 px-2 py-1 text-[11px] font-semibold text-[#FFE08A] backdrop-blur-xs">
+                          <PlayCircle className="h-3.5 w-3.5 text-[#F5B614]" />
+                          <span>Video</span>
+                        </span>
+                      )}
                     </div>
                     <div className="flex flex-1 flex-col p-5">
                       <div className="flex items-center gap-2 text-xs text-[#FFE08A]">
@@ -360,9 +371,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                         href={localizedHref(`/writings/${item.slug || item.id}`, lang)}
                         className="flex h-full flex-col"
                       >
-                        <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
+                        <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
                           <ResilientImage
-                            src={item.coverImage}
+                            src={item.coverImage || getYouTubeThumbnailUrl(item.videoUrl)}
                             alt={item.title[lang] || item.title.bn || item.title.en}
                             fallbackTitle={item.title[lang] || item.title.bn || item.title.en}
                             width={1200}
@@ -370,6 +381,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                             loading="lazy"
                             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                           />
+                          {extractYouTubeVideoId(item.videoUrl) && (
+                            <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-md bg-[#040C24]/85 px-2 py-1 text-[11px] font-semibold text-[#FFE08A] backdrop-blur-xs">
+                              <PlayCircle className="h-3.5 w-3.5 text-[#F5B614]" />
+                              <span>Video</span>
+                            </span>
+                          )}
                         </div>
                         <div className="flex flex-1 flex-col p-5">
                           <div className="flex items-center gap-2 text-xs text-[#A9B7D6]">
@@ -427,12 +444,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <ScrollReveal key={product.id} delayMs={idx * 85} animationLevel={anim}>
                   <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#071A4A]/75 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55">
                     <a
-                      href={localizedHref(`/store/${product.id}`, lang)}
+                      href={localizedHref(`/store/${product.slug || product.id}`, lang)}
                       className="flex h-full flex-col"
                     >
-                      <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
                         <ResilientImage
-                          src={product.image}
+                          src={product.image || getYouTubeThumbnailUrl(product.videoUrl)}
                           alt={product.title[lang] || product.title.bn || product.title.en}
                           fallbackTitle={product.title[lang] || product.title.bn || product.title.en}
                           width={1200}
@@ -440,6 +457,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                           loading="lazy"
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
+                        {extractYouTubeVideoId(product.videoUrl) && (
+                          <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-md bg-[#040C24]/85 px-2 py-1 text-[11px] font-semibold text-[#FFE08A] backdrop-blur-xs">
+                            <PlayCircle className="h-3.5 w-3.5 text-[#F5B614]" />
+                            <span>Video</span>
+                          </span>
+                        )}
                       </div>
                       <div className="flex flex-1 flex-col p-5">
                         <div className="flex items-center gap-2 text-xs text-[#A9B7D6]">
@@ -478,6 +501,106 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </section>
       )}
+
+      {/* USER-CREATED CUSTOM SECTIONS */}
+      {customSectionsList.map((sec, secIdx) => {
+        const secItems = (bundle.customSections?.items || []).filter(
+          (item) => item.sectionId === sec.id && item.status === 'published'
+        );
+        const featuredSecItems = secItems.filter((item) => item.featured).slice(0, 3);
+        const displaySecItems = featuredSecItems.length ? featuredSecItems : secItems.slice(0, 3);
+        if (displaySecItems.length === 0) return null;
+
+        const secTitle = sec.title[lang] || sec.title.bn || sec.title.en;
+        const secDesc = sec.subtitle[lang] || sec.subtitle.bn || sec.subtitle.en;
+
+        return (
+          <section
+            key={sec.id}
+            className={`border-t border-white/10 ${secIdx % 2 === 0 ? 'bg-[#050F2B]' : 'bg-[#040C24]'}`}
+          >
+            <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <h2 className="font-display text-3xl font-bold text-[#F4F6FB] sm:text-4xl">
+                    {secTitle}
+                  </h2>
+                  {secDesc && <p className="mt-1 text-sm text-[#A9B7D6]">{secDesc}</p>}
+                </div>
+                <a
+                  href={localizedHref(`/${sec.slug}`, lang)}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F5B614] hover:text-[#FFE08A] whitespace-nowrap"
+                >
+                  <span>{t.sections.viewAll}</span>
+                  <ArrowRight className="h-4 w-4" />
+                </a>
+              </div>
+
+              <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+                {displaySecItems.map((item, idx) => {
+                  const itemTitle = item.title[lang] || item.title.bn || item.title.en;
+                  const itemSummary = item.excerpt[lang] || item.excerpt.bn || item.excerpt.en;
+                  const hasVideo = Boolean(extractYouTubeVideoId(item.videoUrl));
+                  return (
+                    <ScrollReveal key={item.id} delayMs={idx * 85} animationLevel={anim}>
+                      <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#071A4A]/75 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55">
+                        <a
+                          href={localizedHref(`/${sec.slug}/${item.slug || item.id}`, lang)}
+                          className="flex h-full flex-col"
+                        >
+                          <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
+                            <ResilientImage
+                              src={item.coverImage || getYouTubeThumbnailUrl(item.videoUrl)}
+                              alt={itemTitle}
+                              fallbackTitle={itemTitle}
+                              width={1200}
+                              height={900}
+                              loading="lazy"
+                              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                            />
+                            {hasVideo && (
+                              <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-md bg-[#040C24]/85 px-2 py-1 text-[11px] font-semibold text-[#FFE08A] backdrop-blur-xs">
+                                <PlayCircle className="h-3.5 w-3.5 text-[#F5B614]" />
+                                <span>Video</span>
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-1 flex-col p-5">
+                            <div className="flex items-center gap-2 text-xs text-[#A9B7D6]">
+                              {item.folder && (
+                                <span className="text-[#FFE08A]">{item.folder}</span>
+                              )}
+                              {item.folder && item.publishedAt && <span aria-hidden="true">·</span>}
+                              {item.publishedAt && (
+                                <span className="tabular-nums">{item.publishedAt}</span>
+                              )}
+                            </div>
+                            <h3 className="mt-2 text-lg font-semibold text-[#F4F6FB] group-hover:text-[#F5B614] transition-colors">
+                              {itemTitle}
+                            </h3>
+                            <p className="mt-2 flex-1 text-sm text-[#A9B7D6] line-clamp-2">
+                              {itemSummary}
+                            </p>
+                            {sec.template === 'catalog' && typeof item.priceBDT === 'number' && item.priceBDT > 0 ? (
+                              <div className="mt-4 text-lg font-bold tabular-nums text-[#F5B614]">
+                                {formatBDT(item.priceBDT)}
+                              </div>
+                            ) : (
+                              <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#F5B614]">
+                                {lang === 'bn' ? 'আরও দেখুন' : 'Explore'} <ArrowRight className="h-3.5 w-3.5" />
+                              </span>
+                            )}
+                          </div>
+                        </a>
+                      </article>
+                    </ScrollReveal>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 };

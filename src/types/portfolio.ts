@@ -111,6 +111,7 @@ export interface ProjectItem {
   featured: boolean;
   tags: string[];
   image: string;
+  videoUrl?: string;
   link: string;
   repoLink?: string;
   year?: string;
@@ -132,6 +133,7 @@ export interface WritingItem {
   status: PublishStatus;
   featured: boolean;
   coverImage: string;
+  videoUrl?: string;
   publishedAt: string;
   tags: string[];
   excerpt: BilingualText;
@@ -161,6 +163,7 @@ export interface StoreProduct {
   originalPriceBDT?: number;
   priceUSD?: number;
   image: string;
+  videoUrl?: string;
   summary: BilingualText;
   description: BilingualText;
   highlights: BilingualList | string[];
@@ -195,10 +198,52 @@ export interface ExtraPagesData {
   pages: ExtraPageItem[];
 }
 
+export type CustomSectionTemplate = 'editorial' | 'showcase' | 'catalog';
+
+export interface CustomSectionDefinition {
+  id: string;
+  slug: string;
+  title: BilingualText;
+  subtitle: BilingualText;
+  template: CustomSectionTemplate;
+  enabled: boolean;
+  showInNavbar: boolean;
+  showOnHome: boolean;
+  order: number;
+}
+
+export interface CustomSectionItem {
+  id: string;
+  sectionId: string;
+  slug: string;
+  legacyIds?: string[];
+  title: BilingualText;
+  category: string;
+  folder?: string;
+  primaryLang: Lang;
+  status: PublishStatus;
+  featured: boolean;
+  publishedAt: string;
+  coverImage: string;
+  videoUrl?: string;
+  tags: string[];
+  excerpt: BilingualText;
+  content: BilingualText;
+  actionLabel?: BilingualText;
+  actionUrl?: string;
+  priceBDT?: number;
+}
+
+export interface CustomSectionsData {
+  sections: CustomSectionDefinition[];
+  items: CustomSectionItem[];
+}
+
 export interface PortfolioBundle {
   site: SiteConfig;
   projects: ProjectItem[];
   writings: WritingItem[];
   store: StoreProduct[];
   extraPages: ExtraPagesData;
+  customSections: CustomSectionsData;
 }

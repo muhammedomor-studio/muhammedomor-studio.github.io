@@ -1,6 +1,15 @@
 import siteConfig from '../../site.config.json';
 import { RoutePath } from '../components/Navbar';
-import { Lang, PortfolioBundle, ProjectItem, StoreProduct, WritingItem } from '../types/portfolio';
+import { getYouTubeThumbnailUrl } from '../components/YouTubeEmbed';
+import {
+  CustomSectionDefinition,
+  CustomSectionItem,
+  Lang,
+  PortfolioBundle,
+  ProjectItem,
+  StoreProduct,
+  WritingItem,
+} from '../types/portfolio';
 import { localizedHref, normalizeCanonicalRoute, SITE_BASE_URL } from './paths';
 
 export interface PageMeta {
@@ -73,6 +82,29 @@ export function findStoreProductBySlug(products: StoreProduct[], slugOrId?: stri
         s.slug === slugOrId ||
         s.id === slugOrId ||
         (s.legacyIds && s.legacyIds.includes(slugOrId))
+    ) || null
+  );
+}
+
+export function findCustomSectionBySlug(
+  sections: CustomSectionDefinition[],
+  sectionSlug?: string
+): CustomSectionDefinition | null {
+  if (!sectionSlug) return null;
+  return sections.find((s) => s.slug.toLowerCase() === sectionSlug.toLowerCase()) || null;
+}
+
+export function findCustomSectionItemBySlug(
+  items: CustomSectionItem[],
+  slugOrId?: string
+): CustomSectionItem | null {
+  if (!slugOrId) return null;
+  return (
+    items.find(
+      (it) =>
+        it.slug === slugOrId ||
+        it.id === slugOrId ||
+        (it.legacyIds && it.legacyIds.includes(slugOrId))
     ) || null
   );
 }
@@ -164,7 +196,7 @@ export function buildPageMeta(
         enUrl: `${origin}${appEn}`,
         bnUrl: `${origin}${appBn}`,
         ogType: 'website',
-        ogImage: resolveAbsAsset(app.image, origin),
+        ogImage: resolveAbsAsset(app.image || getYouTubeThumbnailUrl(app.videoUrl), origin),
         jsonLd: [
           {
             '@context': 'https://schema.org',
@@ -174,7 +206,7 @@ export function buildPageMeta(
             operatingSystem: app.category === 'android' ? 'Android' : 'Web, Cross-Platform',
             description: desc,
             url: `${origin}${appCanon}`,
-            image: resolveAbsAsset(app.image, origin),
+            image: resolveAbsAsset(app.image || getYouTubeThumbnailUrl(app.videoUrl), origin),
             author: {
               '@type': 'Person',
               name: site.name,
@@ -256,14 +288,14 @@ export function buildPageMeta(
         enUrl: `${origin}${wEn}`,
         bnUrl: `${origin}${wBn}`,
         ogType: 'article',
-        ogImage: resolveAbsAsset(piece.coverImage, origin),
+        ogImage: resolveAbsAsset(piece.coverImage || getYouTubeThumbnailUrl(piece.videoUrl), origin),
         jsonLd: [
           {
             '@context': 'https://schema.org',
             '@type': 'Article',
             headline: pieceTitle,
             description: pieceDesc,
-            image: resolveAbsAsset(piece.coverImage, origin),
+            image: resolveAbsAsset(piece.coverImage || getYouTubeThumbnailUrl(piece.videoUrl), origin),
             datePublished: piece.publishedAt || '2026-01-01',
             dateModified: piece.publishedAt || '2026-01-01',
             inLanguage: lang,
@@ -343,14 +375,14 @@ export function buildPageMeta(
         enUrl: `${origin}${sEn}`,
         bnUrl: `${origin}${sBn}`,
         ogType: 'website',
-        ogImage: resolveAbsAsset(prod.image, origin),
+        ogImage: resolveAbsAsset(prod.image || getYouTubeThumbnailUrl(prod.videoUrl), origin),
         jsonLd: [
           {
             '@context': 'https://schema.org',
             '@type': 'Product',
             name: prodTitle,
             description: prodDesc,
-            image: resolveAbsAsset(prod.image, origin),
+            image: resolveAbsAsset(prod.image || getYouTubeThumbnailUrl(prod.videoUrl), origin),
             offers: {
               '@type': 'Offer',
               price: String(prod.priceBDT),
@@ -383,6 +415,90 @@ export function buildPageMeta(
         },
       ],
     };
+  }
+
+  if (route.view === 'custom-section') {
+    const sec = findCustomSectionBySlug(bundle.customSections.sections, route.sectionSlug);
+    if (sec) {
+      const secTitle = sec.title[lang] || sec.title.bn || sec.title.en;
+      const secSub = sec.subtitle[lang] || sec.subtitle.bn || sec.subtitle.en || secTitle;
+      const secItems = bundle.customSections.items.filter(
+        (it) => it.sectionId === sec.id && it.status === 'published'
+      );
+      const item = route.id ? findCustomSectionItemBySlug(secItems, route.id) : null;
+
+      if (item) {
+        const itemSlug = item.slug || item.id;
+        const itemTitle = item.title[lang] || item.title.bn || item.title.en;
+        const itemDesc =
+          item.excerpt[lang]?.trim() ||
+          item.excerpt.bn?.trim() ||
+          item.excerpt.en?.trim() ||
+          summarizePlainText(item.content[lang] || item.content.bn || item.content.en) ||
+          itemTitle;
+        const cCanon = localizedHref(`/${sec.slug}/${itemSlug}/`, lang);
+        const cEn = localizedHref(`/${sec.slug}/${itemSlug}/`, 'en');
+        const cBn = localizedHref(`/${sec.slug}/${itemSlug}/`, 'bn');
+        const cImg = resolveAbsAsset(
+          item.coverImage || getYouTubeThumbnailUrl(item.videoUrl),
+          origin
+        );
+        return {
+          title: `${itemTitle} — ${site.name}`,
+          description: itemDesc,
+          canonicalUrl: `${origin}${cCanon}`,
+          enUrl: `${origin}${cEn}`,
+          bnUrl: `${origin}${cBn}`,
+          ogType: 'article',
+          ogImage: cImg,
+          jsonLd: [
+            {
+              '@context': 'https://schema.org',
+              '@type': 'Article',
+              headline: itemTitle,
+              description: itemDesc,
+              image: cImg,
+              datePublished: item.publishedAt || '2026-01-01',
+              inLanguage: lang,
+              url: `${origin}${cCanon}`,
+              author: { '@type': 'Person', name: site.name, url: `${origin}/` },
+            },
+            {
+              '@context': 'https://schema.org',
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: homeName, item: `${origin}${localizedHref('/', lang)}` },
+                { '@type': 'ListItem', position: 2, name: secTitle, item: `${origin}${localizedHref(`/${sec.slug}/`, lang)}` },
+                { '@type': 'ListItem', position: 3, name: itemTitle, item: `${origin}${cCanon}` },
+              ],
+            },
+          ],
+        };
+      }
+
+      const sCanon = localizedHref(`/${sec.slug}/`, lang);
+      const sEn = localizedHref(`/${sec.slug}/`, 'en');
+      const sBn = localizedHref(`/${sec.slug}/`, 'bn');
+      return {
+        title: `${secTitle} — ${site.name}`,
+        description: secSub,
+        canonicalUrl: `${origin}${sCanon}`,
+        enUrl: `${origin}${sEn}`,
+        bnUrl: `${origin}${sBn}`,
+        ogType: 'website',
+        ogImage: defaultOgImage,
+        jsonLd: [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'CollectionPage',
+            name: secTitle,
+            url: `${origin}${sCanon}`,
+            inLanguage: lang,
+            description: secSub,
+          },
+        ],
+      };
+    }
   }
 
   if (route.view === 'about') {

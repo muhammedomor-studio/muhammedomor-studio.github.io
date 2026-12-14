@@ -1,8 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, GitBranch, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, GitBranch, PlayCircle, Search } from 'lucide-react';
 import { AnimationLevel, Lang, ProjectItem } from '../types/portfolio';
 import { UI_TEXT } from '../utils/i18n';
 import { fullShareUrl, localizedHref } from '../utils/paths';
+import {
+  extractYouTubeVideoId,
+  getYouTubeThumbnailUrl,
+  YouTubeEmbedPlayer,
+} from '../components/YouTubeEmbed';
 import {
   Breadcrumb,
   IslamicDivider,
@@ -148,17 +153,35 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
         </div>
 
         <article className="overflow-hidden rounded-2xl border border-[#F5B614]/30 bg-[#071A4A]/90 shadow-2xl">
-          <div className="aspect-[16/9] w-full overflow-hidden bg-[#040C24]">
-            <ResilientImage
-              src={selected.image}
-              alt={selected.title}
-              fallbackTitle={selected.title}
-              width={1200}
-              height={675}
-              loading="lazy"
-              className="h-full w-full object-cover"
-            />
-          </div>
+          {selected.image ? (
+            <div className="aspect-[16/9] w-full overflow-hidden bg-[#040C24]">
+              <ResilientImage
+                src={selected.image}
+                alt={selected.title}
+                fallbackTitle={selected.title}
+                width={1200}
+                height={675}
+                loading="lazy"
+                className="h-full w-full object-cover"
+              />
+            </div>
+          ) : extractYouTubeVideoId(selected.videoUrl) ? (
+            <div className="p-4 sm:p-6 bg-[#040C24]">
+              <YouTubeEmbedPlayer url={selected.videoUrl!} title={selected.title} />
+            </div>
+          ) : (
+            <div className="aspect-[16/9] w-full overflow-hidden bg-[#040C24]">
+              <ResilientImage
+                src=""
+                alt={selected.title}
+                fallbackTitle={selected.title}
+                width={1200}
+                height={675}
+                loading="lazy"
+                className="h-full w-full object-cover"
+              />
+            </div>
+          )}
 
           <div className="p-6 sm:p-10">
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#FFE08A]">
@@ -184,6 +207,12 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
             <p className="mt-5 text-base leading-relaxed text-[#D8E1F5] sm:text-lg">
               {selected.desc[lang] || selected.desc.bn || selected.desc.en}
             </p>
+
+            {selected.image && extractYouTubeVideoId(selected.videoUrl) && (
+              <div className="mt-6">
+                <YouTubeEmbedPlayer url={selected.videoUrl!} title={selected.title} />
+              </div>
+            )}
 
             {(selected.details?.[lang] || selected.details?.bn || selected.details?.en) && (
               <div className="mt-7 border-t border-white/10 pt-6">
@@ -245,9 +274,9 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
                     href={localizedHref(`/apps/${app.slug || app.id}`, lang)}
                     className="flex h-full flex-col"
                   >
-                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
                       <ResilientImage
-                        src={app.image}
+                        src={app.image || getYouTubeThumbnailUrl(app.videoUrl)}
                         alt={app.title}
                         fallbackTitle={app.title}
                         width={1200}
@@ -255,6 +284,12 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
+                      {extractYouTubeVideoId(app.videoUrl) && (
+                        <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-md bg-[#040C24]/85 px-2 py-1 text-[11px] font-semibold text-[#FFE08A] backdrop-blur-xs">
+                          <PlayCircle className="h-3.5 w-3.5 text-[#F5B614]" />
+                          <span>Video</span>
+                        </span>
+                      )}
                     </div>
                     <div className="flex flex-1 flex-col p-5">
                       <span className="text-xs text-[#FFE08A]">{app.category.toUpperCase()}</span>
@@ -340,9 +375,9 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
                   href={localizedHref(`/apps/${project.slug || project.id}`, lang)}
                   className="flex h-full flex-col"
                 >
-                  <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
+                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
                     <ResilientImage
-                      src={project.image}
+                      src={project.image || getYouTubeThumbnailUrl(project.videoUrl)}
                       alt={project.title}
                       fallbackTitle={project.title}
                       width={1200}
@@ -350,6 +385,12 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({
                       loading="lazy"
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
+                    {extractYouTubeVideoId(project.videoUrl) && (
+                      <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-md bg-[#040C24]/85 px-2 py-1 text-[11px] font-semibold text-[#FFE08A] backdrop-blur-xs">
+                        <PlayCircle className="h-3.5 w-3.5 text-[#F5B614]" />
+                        <span>Video</span>
+                      </span>
+                    )}
                   </div>
                   <div className="flex flex-1 flex-col p-5">
                     <div className="flex items-center gap-2 text-xs text-[#FFE08A]">

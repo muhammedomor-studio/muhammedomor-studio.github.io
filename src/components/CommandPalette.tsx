@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, FolderKanban, Search, ShoppingBag, X } from 'lucide-react';
+import { ArrowRight, BookOpen, FolderKanban, Search, ShoppingBag, Sparkles, X } from 'lucide-react';
 import { Lang, PortfolioBundle } from '../types/portfolio';
 import { formatBDT, UI_TEXT } from '../utils/i18n';
 import { localizedHref } from '../utils/paths';
@@ -13,7 +13,8 @@ interface CommandPaletteProps {
 
 interface SearchHit {
   id: string;
-  group: 'project' | 'writing' | 'store';
+  group: 'project' | 'writing' | 'store' | 'custom';
+  sectionLabel?: string;
   title: string;
   subtitle: string;
   path: string;
@@ -82,7 +83,33 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         });
     }
 
-    return list.slice(0, 12);
+    const enabledSectionsMap = new Map(
+      (bundle.customSections?.sections || [])
+        .filter((s) => s.enabled)
+        .map((s) => [s.id, s])
+    );
+
+    (bundle.customSections?.items || [])
+      .filter((it) => it.status === 'published' && enabledSectionsMap.has(it.sectionId))
+      .forEach((it) => {
+        const sec = enabledSectionsMap.get(it.sectionId)!;
+        const secTitle = sec.title[lang] || sec.title.bn || sec.title.en;
+        const itTitle = it.title[lang] || it.title.bn || it.title.en;
+        const itSummary = it.excerpt[lang] || it.excerpt.bn || it.excerpt.en;
+        const hay = `${it.title.en} ${it.title.bn} ${it.excerpt.en} ${it.excerpt.bn} ${it.folder || ''} ${it.tags.join(' ')} ${secTitle}`.toLowerCase();
+        if (!q || hay.includes(q)) {
+          list.push({
+            id: `csec-${it.id}`,
+            group: 'custom',
+            sectionLabel: secTitle,
+            title: itTitle,
+            subtitle: `${it.folder ? `${it.folder} · ` : ''}${itSummary.slice(0, 65)}`,
+            path: localizedHref(`/${sec.slug}/${it.slug || it.id}`, lang),
+          });
+        }
+      });
+
+    return list.slice(0, 14);
   }, [bundle, lang, query]);
 
   useEffect(() => {
@@ -113,15 +140,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   if (!open) return null;
 
-  const groupLabel = (group: SearchHit['group']) => {
-    if (group === 'project') return t.projectsGroup;
-    if (group === 'writing') return t.writingsGroup;
-    return t.storeGroup;
+  const groupLabel = (hit: SearchHit) => {
+    if (hit.group === 'project') return t.projectsGroup;
+    if (hit.group === 'writing') return t.writingsGroup;
+    if (hit.group === 'store') return t.storeGroup;
+    return hit.sectionLabel || (lang === 'bn' ? 'সেকশন' : 'Section');
   };
 
   const groupIcon = (group: SearchHit['group']) => {
     if (group === 'project') return <FolderKanban className="h-4 w-4 text-[#F5B614]" />;
     if (group === 'writing') return <BookOpen className="h-4 w-4 text-[#FFE08A]" />;
+    if (group === 'custom') return <Sparkles className="h-4 w-4 text-[#FFE08A]" />;
     return <ShoppingBag className="h-4 w-4 text-[#F5B614]" />;
   };
 
@@ -182,7 +211,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="text-[11px] font-medium text-[#FFE08A]">
-                    {groupLabel(hit.group)}
+                    {groupLabel(hit)}
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 text-[#A9B7D6]" />
                 </div>

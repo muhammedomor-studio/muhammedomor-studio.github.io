@@ -1,4 +1,5 @@
 import {
+  CustomSectionsData,
   ExtraPagesData,
   PortfolioBundle,
   ProjectItem,
@@ -13,6 +14,7 @@ import {
   setCachedLiveCommitSha,
 } from './paths';
 import {
+  normalizeCustomSections,
   normalizeExtraPages,
   normalizeProjects,
   normalizeSiteConfig,
@@ -53,6 +55,7 @@ export interface RepoShas {
   writings?: string;
   store?: string;
   extraPages?: string;
+  customSections?: string;
 }
 
 export function getGateQuestion(): string {
@@ -367,12 +370,18 @@ export async function loadBundleFromGitHub(
   }
 
   const refToUse = latestSha || cfg.branch;
-  const [siteRes, projectsRes, writingsRes, storeRes, pagesRes] = await Promise.all([
+  const [siteRes, projectsRes, writingsRes, storeRes, pagesRes, sectionsRes] = await Promise.all([
     readRepoJsonOrFallback<SiteConfig>(cfg, 'public/data/site.json', assetUrl('data/site.json'), refToUse),
     readRepoJsonOrFallback<ProjectItem[]>(cfg, 'public/data/projects.json', assetUrl('data/projects.json'), refToUse),
     readRepoJsonOrFallback<WritingItem[]>(cfg, 'public/data/writings.json', assetUrl('data/writings.json'), refToUse),
     readRepoJsonOrFallback<StoreProduct[]>(cfg, 'public/data/store.json', assetUrl('data/store.json'), refToUse),
     readRepoJsonOrFallback<ExtraPagesData>(cfg, 'public/data/pages.json', assetUrl('data/pages.json'), refToUse),
+    readRepoJsonOrFallback<CustomSectionsData>(
+      cfg,
+      'public/data/sections.json',
+      assetUrl('data/sections.json'),
+      refToUse
+    ).catch(() => ({ data: { sections: [], items: [] } as CustomSectionsData, sha: undefined })),
   ]);
 
   return {
@@ -382,6 +391,7 @@ export async function loadBundleFromGitHub(
       writings: normalizeWritings(writingsRes.data),
       store: normalizeStore(storeRes.data),
       extraPages: normalizeExtraPages(pagesRes.data),
+      customSections: normalizeCustomSections(sectionsRes.data),
     },
     shas: {
       site: siteRes.sha,
@@ -389,6 +399,7 @@ export async function loadBundleFromGitHub(
       writings: writingsRes.sha,
       store: storeRes.sha,
       extraPages: pagesRes.sha,
+      customSections: sectionsRes.sha,
     },
   };
 }
@@ -431,6 +442,7 @@ export async function commitBundleAtomically(
     { path: 'public/data/writings.json', payload: bundle.writings },
     { path: 'public/data/store.json', payload: bundle.store },
     { path: 'public/data/pages.json', payload: bundle.extraPages },
+    { path: 'public/data/sections.json', payload: bundle.customSections },
   ];
 
   const attemptCommit = async (): Promise<string> => {

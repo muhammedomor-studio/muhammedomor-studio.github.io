@@ -11,7 +11,7 @@ interface AdminLinksTabProps {
 
 interface LinkEntry {
   id: string;
-  group: 'main' | 'projects' | 'writings' | 'store' | 'pages';
+  group: 'main' | 'projects' | 'writings' | 'store' | 'custom' | 'pages';
   title: string;
   meta: string;
   routePath: string;
@@ -119,6 +119,28 @@ export const AdminLinksTab: React.FC<AdminLinksTabProps> = ({ draft, lang, pages
       });
     });
 
+    draft.customSections.sections.forEach((sec) => {
+      const secTitle = sec.title[lang] || sec.title.bn || sec.title.en || sec.slug;
+      list.push({
+        id: `csec-idx-${sec.id}`,
+        group: 'custom',
+        title: `${secTitle} (${lang === 'bn' ? 'সেকশন' : 'Section'})`,
+        meta: `${sec.enabled ? 'active' : 'hidden'} · ${sec.template}`,
+        routePath: `/${sec.slug}/`,
+      });
+      draft.customSections.items
+        .filter((it) => it.sectionId === sec.id)
+        .forEach((it) => {
+          list.push({
+            id: `csec-item-${it.id}`,
+            group: 'custom',
+            title: `${secTitle}: ${it.title[lang] || it.title.bn || it.title.en || it.id}`,
+            meta: `${it.category || sec.slug} · ${it.status}`,
+            routePath: `/${sec.slug}/${it.slug || it.id}/`,
+          });
+        });
+    });
+
     return list;
   }, [draft, lang]);
 
@@ -138,6 +160,7 @@ export const AdminLinksTab: React.FC<AdminLinksTabProps> = ({ draft, lang, pages
     { key: 'store', en: 'Store Products', bn: 'স্টোরের প্রতিটি পণ্য' },
     { key: 'writings', en: 'Writings (Stories & Poems)', bn: 'গল্প ও কবিতাসমূহ' },
     { key: 'projects', en: 'Projects', bn: 'প্রজেক্টসমূহ' },
+    { key: 'custom', en: 'Custom Sections & Entries', bn: 'কাস্টম সেকশন ও পোস্ট' },
     { key: 'pages', en: 'Standalone Extra Pages', bn: 'এক্সট্রা পেজ (/p/...)' },
   ];
 

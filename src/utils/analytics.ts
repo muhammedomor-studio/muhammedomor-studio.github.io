@@ -1,7 +1,13 @@
 import { RoutePath } from '../components/Navbar';
 import { AnalyticsConfig, Lang, PortfolioBundle } from '../types/portfolio';
 import { localizedHref } from './paths';
-import { findProjectBySlug, findStoreProductBySlug, findWritingBySlug } from './seo';
+import {
+  findCustomSectionBySlug,
+  findCustomSectionItemBySlug,
+  findProjectBySlug,
+  findStoreProductBySlug,
+  findWritingBySlug,
+} from './seo';
 
 declare global {
   interface Window {
@@ -138,6 +144,24 @@ export function trackPortfolioNavigation(options: {
           content_slug: prod.slug || prod.id,
           content_title: prod.title[lang] || prod.title.en || prod.title.bn,
           content_category: prod.category,
+          site_lang: lang,
+        });
+      }
+    } else if (route.view === 'custom-section' && route.id) {
+      const sec = findCustomSectionBySlug(bundle.customSections.sections, route.sectionSlug);
+      const item = sec
+        ? findCustomSectionItemBySlug(
+            bundle.customSections.items.filter((it) => it.sectionId === sec.id),
+            route.id
+          )
+        : null;
+      if (sec && item) {
+        window.gtag('event', 'view_custom_section_item', {
+          send_to: measurementId,
+          section_slug: sec.slug,
+          content_slug: item.slug || item.id,
+          content_title: item.title[lang] || item.title.en || item.title.bn,
+          content_category: item.folder || sec.slug,
           site_lang: lang,
         });
       }

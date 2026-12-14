@@ -1,8 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Bookmark, Check, Copy, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bookmark, Check, Copy, PlayCircle, Search } from 'lucide-react';
 import { AnimationLevel, Lang, WritingCategory, WritingItem } from '../types/portfolio';
 import { estimateReadingTime, UI_TEXT } from '../utils/i18n';
 import { fullShareUrl, localizedHref } from '../utils/paths';
+import {
+  extractYouTubeVideoId,
+  getYouTubeThumbnailUrl,
+  YouTubeEmbedPlayer,
+} from '../components/YouTubeEmbed';
 import {
   Breadcrumb,
   IslamicDivider,
@@ -314,6 +319,12 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
             <IslamicDivider />
           </div>
 
+          {extractYouTubeVideoId(selectedPiece.videoUrl) && (
+            <div className="mb-8">
+              <YouTubeEmbedPlayer url={selectedPiece.videoUrl!} title={pieceTitle} />
+            </div>
+          )}
+
           {selectedPiece.category === 'poem' ? (
             <div
               className="mx-auto max-w-xl whitespace-pre-line text-center leading-loose"
@@ -470,9 +481,9 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
                     href={localizedHref(`/writings/${item.slug || item.id}`, lang)}
                     className="flex h-full flex-col"
                   >
-                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#040C24]">
                       <ResilientImage
-                        src={item.coverImage}
+                        src={item.coverImage || getYouTubeThumbnailUrl(item.videoUrl)}
                         alt={item.title[lang] || item.title.bn || item.title.en}
                         fallbackTitle={item.title[lang] || item.title.bn || item.title.en}
                         width={1200}
@@ -480,6 +491,12 @@ export const WritingsPage: React.FC<WritingsPageProps> = ({
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
+                      {extractYouTubeVideoId(item.videoUrl) && (
+                        <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-md bg-[#040C24]/85 px-2 py-1 text-[11px] font-semibold text-[#FFE08A] backdrop-blur-xs">
+                          <PlayCircle className="h-3.5 w-3.5 text-[#F5B614]" />
+                          <span>Video</span>
+                        </span>
+                      )}
                     </div>
                     <div className="flex flex-1 flex-col p-5">
                       <div className="flex items-center justify-between gap-2 text-xs text-[#A9B7D6]">

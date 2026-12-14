@@ -100,14 +100,14 @@ export const AdminCustomizeSection: React.FC<AdminCustomizeSectionProps> = ({
             : 'Add or remove a custom domain here and trigger an automatic Pages rebuild without touching GitHub Actions.'}
         </p>
 
-        <div className="mt-4 rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5 text-xs">
+        <div className="mt-4 min-w-0 rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5 text-xs">
           <p className="text-[#A9B7D6]">
             {lang === 'bn' ? 'বর্তমান লাইভ ঠিকানা: ' : 'Active Live URL: '}
-            <span className="font-mono text-[#FFE08A]">{pagesHtmlUrl || '—'}</span>
+            <span className="break-all font-mono text-[#FFE08A]">{pagesHtmlUrl || '—'}</span>
           </p>
           <p className="mt-1 text-[#A9B7D6]">
             {lang === 'bn' ? 'কাস্টম ডোমেইন: ' : 'Custom Domain: '}
-            <span className="font-mono text-[#F4F6FB]">
+            <span className="break-all font-mono text-[#F4F6FB]">
               {pagesCname || (lang === 'bn' ? 'যুক্ত নেই (ডিফল্ট github.io)' : 'None (default github.io)')}
             </span>
           </p>
@@ -119,7 +119,7 @@ export const AdminCustomizeSection: React.FC<AdminCustomizeSectionProps> = ({
             value={domainInput}
             onChange={(e) => setDomainInput(e.target.value)}
             placeholder="example.com"
-            className="min-h-[44px] flex-1 rounded-xl border border-white/15 bg-[#040C24] px-3.5 py-2 text-sm text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none"
+            className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-white/15 bg-[#040C24] px-3.5 py-2 text-sm text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none"
           />
           <button
             type="button"

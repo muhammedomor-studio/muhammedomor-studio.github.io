@@ -8,6 +8,7 @@ import { RoutePath } from '../src/components/Navbar';
 import { PortfolioShell } from '../src/PortfolioShell';
 import { Lang, PortfolioBundle, SiteConfig } from '../src/types/portfolio';
 import {
+  normalizeCustomSections,
   normalizeExtraPages,
   normalizeProjects,
   normalizeSiteConfig,
@@ -38,12 +39,13 @@ async function readJsonFile(relPath: string, fallback: unknown): Promise<unknown
 }
 
 async function loadBundleFromDisk(): Promise<PortfolioBundle> {
-  const [rawSite, rawProjects, rawWritings, rawStore, rawPages] = await Promise.all([
+  const [rawSite, rawProjects, rawWritings, rawStore, rawPages, rawSections] = await Promise.all([
     readJsonFile('data/site.json', {}),
     readJsonFile('data/projects.json', []),
     readJsonFile('data/writings.json', []),
     readJsonFile('data/store.json', []),
     readJsonFile('data/pages.json', { folders: [], pages: [] }),
+    readJsonFile('data/sections.json', { sections: [], items: [] }),
   ]);
 
   return {
@@ -52,6 +54,7 @@ async function loadBundleFromDisk(): Promise<PortfolioBundle> {
     writings: normalizeWritings(rawWritings),
     store: normalizeStore(rawStore),
     extraPages: normalizeExtraPages(rawPages),
+    customSections: normalizeCustomSections(rawSections),
   };
 }
 
@@ -112,6 +115,22 @@ function buildRouteMatrix(bundle: PortfolioBundle): StaticRouteEntry[] {
     for (const item of bundle.store.filter((s) => s.status !== 'hidden')) {
       const slug = item.slug || item.id;
       addBoth({ view: 'store', id: slug }, `/store/${slug}/`, '0.6', 'monthly');
+    }
+  }
+
+  for (const sec of bundle.customSections.sections.filter((s) => s.enabled)) {
+    addBoth({ view: 'custom-section', sectionSlug: sec.slug }, `/${sec.slug}/`, '0.8', 'weekly');
+    const secItems = bundle.customSections.items.filter(
+      (it) => it.sectionId === sec.id && it.status === 'published'
+    );
+    for (const item of secItems) {
+      const slug = item.slug || item.id;
+      addBoth(
+        { view: 'custom-section', sectionSlug: sec.slug, id: slug },
+        `/${sec.slug}/${slug}/`,
+        '0.7',
+        'monthly'
+      );
     }
   }
 
@@ -216,6 +235,20 @@ function generateLlmsTxt(bundle: PortfolioBundle, baseUrl: string): string {
     lines.push(
       `- [${w.title.en} / ${w.title.bn}](${baseUrl}/writings/${slug}/) ([বাংলা](${baseUrl}/bn/writings/${slug}/)): ${w.excerpt.en}`
     );
+  }
+
+  for (const sec of bundle.customSections.sections.filter((s) => s.enabled)) {
+    const secItems = bundle.customSections.items.filter(
+      (it) => it.sectionId === sec.id && it.status === 'published'
+    );
+    lines.push('', `## ${sec.title.en || sec.title.bn}`);
+    lines.push(`- [Index (${sec.title.en || sec.slug})](${baseUrl}/${sec.slug}/)`);
+    for (const item of secItems) {
+      const slug = item.slug || item.id;
+      lines.push(
+        `- [${item.title.en || item.title.bn}](${baseUrl}/${sec.slug}/${slug}/): ${item.excerpt.en || item.excerpt.bn || ''}`
+      );
+    }
   }
 
   lines.push('');
@@ -552,6 +585,30 @@ async function run(): Promise<void> {
         `/bn/store/${slug}/`,
         `Redirecting to ${item.title.bn || item.title.en || slug}`
       );
+    }
+  }
+
+  for (const sec of bundle.customSections.sections.filter((s) => s.enabled)) {
+    const secItems = bundle.customSections.items.filter(
+      (it) => it.sectionId === sec.id && it.status === 'published'
+    );
+    for (const item of secItems) {
+      const slug = item.slug || item.id;
+      const oldKeys = new Set(
+        [...(item.legacyIds || []), item.id !== slug ? item.id : ''].filter((k) => k && k !== slug)
+      );
+      for (const oldKey of oldKeys) {
+        addRedirect(
+          `/${sec.slug}/${oldKey}/`,
+          `/${sec.slug}/${slug}/`,
+          `Redirecting to ${item.title.en || item.title.bn || slug}`
+        );
+        addRedirect(
+          `/bn/${sec.slug}/${oldKey}/`,
+          `/bn/${sec.slug}/${slug}/`,
+          `Redirecting to ${item.title.bn || item.title.en || slug}`
+        );
+      }
     }
   }
 

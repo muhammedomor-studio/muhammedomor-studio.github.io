@@ -97,6 +97,31 @@ export interface GaDashboardSnapshot {
   realtime: GaRealtimeSnapshot | null;
 }
 
+export interface GaDrilldownTarget {
+  kind: 'section' | 'page';
+  title: string;
+  subtitle?: string;
+  pathOrPrefix: string;
+}
+
+export interface GaDrilldownReport {
+  fetchedAt: string;
+  kind: 'section' | 'page';
+  title: string;
+  pathOrPrefix: string;
+  totalViews: number;
+  totalUsers: number;
+  totalSessions: number;
+  totalEngagementSec: number;
+  avgEngagementPerViewSec: number;
+  engagementRate: number;
+  bounceRate: number;
+  countries: GaGeoRow[];
+  sources: GaSourceRow[];
+  tech: GaTechRow[];
+  subPages: GaPageRow[];
+}
+
 interface TokenClientLike {
   requestAccessToken: (opts?: { prompt?: string }) => void;
 }
@@ -270,6 +295,62 @@ function buildHostFilter(hostFilter: string) {
         value: clean,
         caseSensitive: false,
       },
+    },
+  };
+}
+
+function escapeRegexForGa(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function buildPathAndHostFilter(
+  matchType: 'EXACT' | 'SECTION',
+  pathOrPrefix: string,
+  hostFilter: string
+) {
+  let pathExpr: Record<string, unknown>;
+  if (matchType === 'SECTION') {
+    const cleanSeg = (pathOrPrefix || '/')
+      .split('?')[0]
+      .split('#')[0]
+      .replace(/^\/+|\/+$/g, '')
+      .toLowerCase();
+
+    let regexPattern = '^/(bn/?)?$';
+    if (cleanSeg === 'apps' || cleanSeg === 'projects') {
+      regexPattern = '^/(bn/)?(apps|projects)(/|$)';
+    } else if (cleanSeg) {
+      regexPattern = `^/(bn/)?${escapeRegexForGa(cleanSeg)}(/|$)`;
+    }
+
+    pathExpr = {
+      filter: {
+        fieldName: 'pagePath',
+        stringFilter: {
+          matchType: 'FULL_REGEXP',
+          value: regexPattern,
+          caseSensitive: false,
+        },
+      },
+    };
+  } else {
+    pathExpr = {
+      filter: {
+        fieldName: 'pagePath',
+        stringFilter: {
+          matchType: 'EXACT',
+          value: pathOrPrefix || '/',
+          caseSensitive: true,
+        },
+      },
+    };
+  }
+
+  const hostExpr = buildHostFilter(hostFilter);
+  if (!hostExpr) return pathExpr;
+  return {
+    andGroup: {
+      expressions: [pathExpr, hostExpr],
     },
   };
 }
@@ -593,6 +674,170 @@ export async function fetchGa4DashboardSnapshot(options: {
     hosts,
     events,
     realtime,
+  };
+}
+
+export async function fetchGa4PageDrilldown(options: {
+  propertyId: string;
+  accessToken: string;
+  startDate: string;
+  endDate: string;
+  hostFilter?: string;
+  matchType: 'EXACT' | 'SECTION';
+  pathOrPrefix: string;
+  title: string;
+}): Promise<GaDrilldownReport> {
+  const {
+    propertyId,
+    accessToken,
+    startDate,
+    endDate,
+    hostFilter = '',
+    matchType,
+    pathOrPrefix,
+    title,
+  } = options;
+  const dateRanges = [{ startDate, endDate }];
+  const dimensionFilter = buildPathAndHostFilter(matchType, pathOrPrefix, hostFilter);
+
+  const summaryPromise = callRunReport(propertyId, accessToken, {
+    dateRanges,
+    dimensionFilter,
+    metrics: [
+      { name: 'screenPageViews' },
+      { name: 'activeUsers' },
+      { name: 'sessions' },
+      { name: 'userEngagementDuration' },
+      { name: 'averageSessionDuration' },
+      { name: 'engagementRate' },
+      { name: 'bounceRate' },
+    ],
+  });
+
+  const countriesPromise = callRunReport(propertyId, accessToken, {
+    dateRanges,
+    dimensionFilter,
+    dimensions: [{ name: 'country' }, { name: 'city' }],
+    metrics: [
+      { name: 'activeUsers' },
+      { name: 'sessions' },
+      { name: 'screenPageViews' },
+      { name: 'userEngagementDuration' },
+    ],
+    orderBys: [{ metric: { metricName: 'screenPageViews' }, desc: true }],
+    limit: 80,
+  });
+
+  const sourcesPromise = callRunReport(propertyId, accessToken, {
+    dateRanges,
+    dimensionFilter,
+    dimensions: [{ name: 'sessionSourceMedium' }, { name: 'pageReferrer' }],
+    metrics: [
+      { name: 'activeUsers' },
+      { name: 'sessions' },
+      { name: 'screenPageViews' },
+      { name: 'engagementRate' },
+    ],
+    orderBys: [{ metric: { metricName: 'sessions' }, desc: true }],
+    limit: 50,
+  });
+
+  const techPromise = callRunReport(propertyId, accessToken, {
+    dateRanges,
+    dimensionFilter,
+    dimensions: [{ name: 'deviceCategory' }, { name: 'operatingSystem' }, { name: 'browser' }],
+    metrics: [{ name: 'activeUsers' }, { name: 'sessions' }, { name: 'screenPageViews' }],
+    orderBys: [{ metric: { metricName: 'activeUsers' }, desc: true }],
+    limit: 50,
+  });
+
+  const subPagesPromise = callRunReport(propertyId, accessToken, {
+    dateRanges,
+    dimensionFilter,
+    dimensions: [{ name: 'pagePath' }, { name: 'pageTitle' }, { name: 'hostName' }],
+    metrics: [
+      { name: 'screenPageViews' },
+      { name: 'activeUsers' },
+      { name: 'userEngagementDuration' },
+      { name: 'averageSessionDuration' },
+      { name: 'engagementRate' },
+      { name: 'bounceRate' },
+    ],
+    orderBys: [{ metric: { metricName: 'screenPageViews' }, desc: true }],
+    limit: 80,
+  });
+
+  const [summaryRes, countriesRes, sourcesRes, techRes, subPagesRes] = await Promise.all([
+    summaryPromise,
+    countriesPromise,
+    sourcesPromise,
+    techPromise,
+    subPagesPromise,
+  ]);
+
+  const ovRow = summaryRes.rows?.[0];
+  const totalViews = numVal(ovRow, 0);
+  const totalEngagementSec = numVal(ovRow, 3);
+
+  const countries: GaGeoRow[] = (countriesRes.rows || []).map((row) => ({
+    country: dimVal(row, 0) || '(not set)',
+    city: dimVal(row, 1) || '(not set)',
+    activeUsers: numVal(row, 0),
+    sessions: numVal(row, 1),
+    screenPageViews: numVal(row, 2),
+    userEngagementDurationSec: numVal(row, 3),
+  }));
+
+  const sources: GaSourceRow[] = (sourcesRes.rows || []).map((row) => ({
+    sourceMedium: dimVal(row, 0) || '(direct) / (none)',
+    pageReferrer: dimVal(row, 1) || '(none)',
+    activeUsers: numVal(row, 0),
+    sessions: numVal(row, 1),
+    screenPageViews: numVal(row, 2),
+    engagementRate: numVal(row, 3),
+  }));
+
+  const tech: GaTechRow[] = (techRes.rows || []).map((row) => ({
+    deviceCategory: dimVal(row, 0) || 'unknown',
+    operatingSystem: dimVal(row, 1) || 'unknown',
+    browser: dimVal(row, 2) || 'unknown',
+    activeUsers: numVal(row, 0),
+    sessions: numVal(row, 1),
+    screenPageViews: numVal(row, 2),
+  }));
+
+  const subPages: GaPageRow[] = (subPagesRes.rows || []).map((row) => {
+    const views = numVal(row, 0);
+    const totalDur = numVal(row, 2);
+    return {
+      pagePath: dimVal(row, 0) || '/',
+      pageTitle: dimVal(row, 1) || '(untitled)',
+      hostName: dimVal(row, 2) || '',
+      screenPageViews: views,
+      activeUsers: numVal(row, 1),
+      userEngagementDurationSec: totalDur,
+      avgEngagementPerViewSec: views > 0 ? totalDur / views : numVal(row, 3),
+      engagementRate: numVal(row, 4),
+      bounceRate: numVal(row, 5),
+    };
+  });
+
+  return {
+    fetchedAt: new Date().toISOString(),
+    kind: matchType === 'SECTION' ? 'section' : 'page',
+    title,
+    pathOrPrefix,
+    totalViews,
+    totalUsers: numVal(ovRow, 1),
+    totalSessions: numVal(ovRow, 2),
+    totalEngagementSec,
+    avgEngagementPerViewSec: totalViews > 0 ? totalEngagementSec / totalViews : numVal(ovRow, 4),
+    engagementRate: numVal(ovRow, 5),
+    bounceRate: numVal(ovRow, 6),
+    countries,
+    sources,
+    tech,
+    subPages,
   };
 }
 

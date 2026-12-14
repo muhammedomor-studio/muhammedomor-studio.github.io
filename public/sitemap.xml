@@ -254,6 +254,78 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://muhammedomor-studio.github.io/writings/offline-first-craft/" />
   </url>
   <url>
+    <loc>https://muhammedomor-studio.github.io/store/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://muhammedomor-studio.github.io/store/" />
+    <xhtml:link rel="alternate" hreflang="bn" href="https://muhammedomor-studio.github.io/bn/store/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://muhammedomor-studio.github.io/store/" />
+  </url>
+  <url>
+    <loc>https://muhammedomor-studio.github.io/bn/store/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://muhammedomor-studio.github.io/store/" />
+    <xhtml:link rel="alternate" hreflang="bn" href="https://muhammedomor-studio.github.io/bn/store/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://muhammedomor-studio.github.io/store/" />
+  </url>
+  <url>
+    <loc>https://muhammedomor-studio.github.io/store/offline-builder-handbook/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://muhammedomor-studio.github.io/store/offline-builder-handbook/" />
+    <xhtml:link rel="alternate" hreflang="bn" href="https://muhammedomor-studio.github.io/bn/store/offline-builder-handbook/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://muhammedomor-studio.github.io/store/offline-builder-handbook/" />
+  </url>
+  <url>
+    <loc>https://muhammedomor-studio.github.io/bn/store/offline-builder-handbook/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://muhammedomor-studio.github.io/store/offline-builder-handbook/" />
+    <xhtml:link rel="alternate" hreflang="bn" href="https://muhammedomor-studio.github.io/bn/store/offline-builder-handbook/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://muhammedomor-studio.github.io/store/offline-builder-handbook/" />
+  </url>
+  <url>
+    <loc>https://muhammedomor-studio.github.io/store/deepfocus-pro-edition/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://muhammedomor-studio.github.io/store/deepfocus-pro-edition/" />
+    <xhtml:link rel="alternate" hreflang="bn" href="https://muhammedomor-studio.github.io/bn/store/deepfocus-pro-edition/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://muhammedomor-studio.github.io/store/deepfocus-pro-edition/" />
+  </url>
+  <url>
+    <loc>https://muhammedomor-studio.github.io/bn/store/deepfocus-pro-edition/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://muhammedomor-studio.github.io/store/deepfocus-pro-edition/" />
+    <xhtml:link rel="alternate" hreflang="bn" href="https://muhammedomor-studio.github.io/bn/store/deepfocus-pro-edition/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://muhammedomor-studio.github.io/store/deepfocus-pro-edition/" />
+  </url>
+  <url>
+    <loc>https://muhammedomor-studio.github.io/store/lantern-poetry-collection/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://muhammedomor-studio.github.io/store/lantern-poetry-collection/" />
+    <xhtml:link rel="alternate" hreflang="bn" href="https://muhammedomor-studio.github.io/bn/store/lantern-poetry-collection/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://muhammedomor-studio.github.io/store/lantern-poetry-collection/" />
+  </url>
+  <url>
+    <loc>https://muhammedomor-studio.github.io/bn/store/lantern-poetry-collection/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://muhammedomor-studio.github.io/store/lantern-poetry-collection/" />
+    <xhtml:link rel="alternate" hreflang="bn" href="https://muhammedomor-studio.github.io/bn/store/lantern-poetry-collection/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://muhammedomor-studio.github.io/store/lantern-poetry-collection/" />
+  </url>
+  <url>
     <loc>https://muhammedomor-studio.github.io/about/</loc>
     <lastmod>2026-12-14</lastmod>
     <changefreq>monthly</changefreq>

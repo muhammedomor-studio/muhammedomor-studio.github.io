@@ -7,6 +7,7 @@ import {
   Mail,
   MessageCircle,
   Minus,
+  PlayCircle,
   Plus,
   Search,
   ShoppingBag,
@@ -16,6 +17,11 @@ import {
 import { Lang, SiteConfig, StoreProduct } from '../types/portfolio';
 import { formatBDT, UI_TEXT } from '../utils/i18n';
 import { fullShareUrl, localizedHref } from '../utils/paths';
+import {
+  extractYouTubeVideoId,
+  getYouTubeThumbnailUrl,
+  YouTubeEmbedPlayer,
+} from '../components/YouTubeEmbed';
 import { Breadcrumb, ResilientImage, ScrollReveal, StaggeredHeadline } from '../components/MotionPrimitives';
 
 interface BagEntry {
@@ -229,20 +235,29 @@ export const StorePage: React.FC<StorePageProps> = ({
         </a>
 
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-6">
-            <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#071A4A]">
-              <div className="aspect-[4/3] w-full">
-                <ResilientImage
-                  src={selectedProduct.image}
-                  alt={selectedProduct.title[lang] || selectedProduct.title.bn || selectedProduct.title.en}
-                  fallbackTitle={selectedProduct.title[lang] || selectedProduct.title.bn || selectedProduct.title.en}
-                  width={1200}
-                  height={900}
-                  loading="lazy"
-                  className="h-full w-full object-cover"
-                />
+          <div className="space-y-4 lg:col-span-6">
+            {selectedProduct.image || !extractYouTubeVideoId(selectedProduct.videoUrl) ? (
+              <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#071A4A]">
+                <div className="aspect-[4/3] w-full">
+                  <ResilientImage
+                    src={selectedProduct.image}
+                    alt={selectedProduct.title[lang] || selectedProduct.title.bn || selectedProduct.title.en}
+                    fallbackTitle={selectedProduct.title[lang] || selectedProduct.title.bn || selectedProduct.title.en}
+                    width={1200}
+                    height={900}
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
               </div>
-            </div>
+            ) : null}
+
+            {extractYouTubeVideoId(selectedProduct.videoUrl) && (
+              <YouTubeEmbedPlayer
+                url={selectedProduct.videoUrl!}
+                title={selectedProduct.title[lang] || selectedProduct.title.bn || selectedProduct.title.en}
+              />
+            )}
           </div>
 
           <div className="lg:col-span-6">
@@ -480,10 +495,10 @@ export const StorePage: React.FC<StorePageProps> = ({
               <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#071A4A]/80 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F5B614]/55">
                 <a
                   href={localizedHref(`/store/${product.slug || product.id}`, lang)}
-                  className="aspect-[4/3] block w-full overflow-hidden bg-[#040C24]"
+                  className="relative aspect-[4/3] block w-full overflow-hidden bg-[#040C24]"
                 >
                   <ResilientImage
-                    src={product.image}
+                    src={product.image || getYouTubeThumbnailUrl(product.videoUrl)}
                     alt={product.title[lang] || product.title.bn || product.title.en}
                     fallbackTitle={product.title[lang] || product.title.bn || product.title.en}
                     width={1200}
@@ -491,6 +506,12 @@ export const StorePage: React.FC<StorePageProps> = ({
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
+                  {extractYouTubeVideoId(product.videoUrl) && (
+                    <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-md bg-[#040C24]/85 px-2 py-1 text-[11px] font-semibold text-[#FFE08A] backdrop-blur-xs">
+                      <PlayCircle className="h-3.5 w-3.5 text-[#F5B614]" />
+                      <span>Video</span>
+                    </span>
+                  )}
                 </a>
 
                 <div className="flex flex-1 flex-col p-5">

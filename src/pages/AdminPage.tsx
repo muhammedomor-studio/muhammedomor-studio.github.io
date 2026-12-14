@@ -19,24 +19,33 @@ import {
   FolderKanban,
   FolderPlus,
   KeyRound,
+  Layers,
   LayoutDashboard,
   LayoutGrid,
   Link2,
+  List,
   Lock,
   LogOut,
+  MoreVertical,
+  PlayCircle,
   Plus,
   RefreshCw,
   Save,
+  Search,
   Settings,
   ShoppingBag,
+  Sparkles,
   Trash2,
   Upload,
   User,
   X,
 } from 'lucide-react';
+import { AdminCustomSectionsPanel } from '../components/AdminCustomSectionsPanel';
 import { AdminCustomizeSection } from '../components/AdminCustomizeSection';
 import { AdminImageField } from '../components/AdminImageField';
 import { AdminLinksTab } from '../components/AdminLinksTab';
+import { extractYouTubeVideoId } from '../components/YouTubeEmbed';
+import { YouTubeField } from '../components/YouTubeField';
 import {
   ExtraPageFolder,
   ExtraPageItem,
@@ -56,7 +65,7 @@ import {
   STARTER_EXTRA_HTML,
   stripHtmlExtension,
 } from '../utils/extraHtml';
-import { DEFAULT_ANALYTICS_CONFIG } from '../utils/dataLoader';
+import { DEFAULT_ANALYTICS_CONFIG, sanitizeCustomSectionSlug } from '../utils/dataLoader';
 import {
   AdminSessionConfig,
   clearAdminSession,
@@ -102,18 +111,14 @@ function buildSlugSnapshot(bundle: PortfolioBundle): Record<string, string> {
   bundle.store.forEach((s) => {
     snap[`store:${s.id}`] = s.slug || s.id;
   });
+  bundle.customSections.items.forEach((it) => {
+    snap[`custom:${it.id}`] = it.slug || it.id;
+  });
   return snap;
 }
 
-type AdminTab =
-  | 'overview'
-  | 'projects'
-  | 'writings'
-  | 'store'
-  | 'pages'
-  | 'links'
-  | 'about'
-  | 'settings';
+type AdminTab = 'home' | 'pages' | 'sections' | 'settings';
+type SettingsSubTab = 'general' | 'about' | 'links';
 
 interface AdminPageProps {
   initialBundle: PortfolioBundle;
@@ -146,14 +151,10 @@ const ADMIN_COPY = {
     viewLiveSite: 'Open Live Site',
     logout: 'Sign Out',
     tabs: {
-      overview: 'Overview',
-      projects: 'Projects',
-      writings: 'Writings',
-      store: 'Store',
+      home: 'Home',
       pages: 'Extra Pages',
-      links: 'Links & Share',
-      about: 'About',
-      settings: 'Customize & Settings',
+      sections: 'Sections',
+      settings: 'Settings',
     },
     edit: 'Edit',
     closeEditor: 'Done',
@@ -190,14 +191,10 @@ const ADMIN_COPY = {
     viewLiveSite: 'লাইভ সাইট দেখুন',
     logout: 'লগআউট',
     tabs: {
-      overview: 'ওভারভিউ',
-      projects: 'প্রজেক্ট',
-      writings: 'গল্প ও কবিতা',
-      store: 'স্টোর ও বিক্রয়',
+      home: 'হোম',
       pages: 'এক্সট্রা পেজ',
-      links: 'লিংক ও শেয়ার',
-      about: 'পরিচিতি',
-      settings: 'কাস্টমাইজ ও সেটিংস',
+      sections: 'সেকশন',
+      settings: 'সেটিংস',
     },
     edit: 'এডিট',
     closeEditor: 'সম্পন্ন',
@@ -251,14 +248,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [pagesMode, setPagesMode] = useState<PagesBuildType>('unknown');
   const [pagesCname, setPagesCname] = useState<string | null>(null);
   const [pagesHtmlUrl, setPagesHtmlUrl] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [activeTab, setActiveTab] = useState<AdminTab>('home');
+  const [sectionsSubTab, setSectionsSubTab] = useState<string>('projects');
+  const [settingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>('general');
   const [studioMenuOpen, setStudioMenuOpen] = useState(false);
+  const [pagesViewMode, setPagesViewMode] = useState<'grid' | 'tree'>('grid');
+  const [pagesSearch, setPagesSearch] = useState('');
+  const [pagesFilter, setPagesFilter] = useState<'all' | 'published' | 'draft' | 'html' | 'markdown'>('all');
 
   // Folder collapse & single-item focused editors
   const [openFolders, setOpenFolders] = useState<Record<string, boolean>>({});
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
   const [editingWritingId, setEditingWritingId] = useState<string | null>(null);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [editingCustomItemId, setEditingCustomItemId] = useState<string | null>(null);
   const [editingExtraPageId, setEditingExtraPageId] = useState<string | null>(null);
   const [htmlPreviewOpen, setHtmlPreviewOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
@@ -269,8 +272,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [manualSlugKeys, setManualSlugKeys] = useState<Record<string, boolean>>({});
   const [slugErrorTarget, setSlugErrorTarget] = useState<{
-    kind: 'project' | 'writing' | 'store';
+    kind: 'project' | 'writing' | 'store' | 'custom';
     id: string;
+    sectionId?: string;
     message: string;
   } | null>(null);
   const initialSlugsRef = React.useRef<Record<string, string>>(buildSlugSnapshot(initialBundle));
@@ -482,16 +486,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       const snap = initialSlugsRef.current;
 
       const failSlug = (
-        kind: 'project' | 'writing' | 'store',
+        kind: 'project' | 'writing' | 'store' | 'custom',
         id: string,
-        tab: AdminTab,
-        msg: string
+        subTab: string,
+        msg: string,
+        sectionId?: string
       ) => {
-        setActiveTab(tab);
+        setActiveTab('sections');
+        setSectionsSubTab(subTab);
         if (kind === 'project') setEditingProjectId(id);
         else if (kind === 'writing') setEditingWritingId(id);
-        else setEditingProductId(id);
-        setSlugErrorTarget({ kind, id, message: msg });
+        else if (kind === 'store') setEditingProductId(id);
+        else setEditingCustomItemId(id);
+        setSlugErrorTarget({ kind, id, sectionId, message: msg });
         setBannerMsg({ type: 'err', text: msg });
       };
 
@@ -607,6 +614,57 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         seenStore.add(cleanSlug);
         item.slug = cleanSlug;
         item.legacyIds = mergeLegacy(item.legacyIds, item.id, snap[`store:${item.id}`], cleanSlug);
+      }
+
+      const seenSecSlugs = new Set<string>();
+      for (const sec of next.customSections.sections) {
+        let candidate = sanitizeCustomSectionSlug(sec.slug || sec.title.en || sec.id);
+        while (seenSecSlugs.has(candidate)) {
+          candidate = `${candidate}-2`;
+        }
+        seenSecSlugs.add(candidate);
+        sec.slug = candidate;
+      }
+
+      const seenPerSectionItem = new Map<string, Set<string>>();
+      for (const item of next.customSections.items) {
+        const cleanSlug = tryAutoSlug(item.slug || '');
+        const bnTitle = item.title.bn?.trim();
+        const enTitle = item.title.en?.trim();
+        const label = bnTitle || enTitle || item.id;
+        if (!cleanSlug) {
+          failSlug(
+            'custom',
+            item.id,
+            item.sectionId,
+            lang === 'bn'
+              ? bnTitle && !enTitle
+                ? `«${bnTitle}»-এর জন্য ইংরেজি Custom Slug দেওয়া হয়নি। নিচের Custom Slug ঘরে ইংরেজি স্লাগ লিখে আবার সেভ করুন।`
+                : `«${label}»-এর জন্য একটি বৈধ ইংরেজি Custom Slug দিন এবং তারপর সেভ করুন।`
+              : `Missing Custom Slug for "${label}". Please enter a lowercase English slug before saving.`,
+            item.sectionId
+          );
+          return null;
+        }
+        if (!seenPerSectionItem.has(item.sectionId)) {
+          seenPerSectionItem.set(item.sectionId, new Set());
+        }
+        const used = seenPerSectionItem.get(item.sectionId)!;
+        if (used.has(cleanSlug)) {
+          failSlug(
+            'custom',
+            item.id,
+            item.sectionId,
+            lang === 'bn'
+              ? `«${cleanSlug}» slug-টি এই সেকশনের আরেকটি পোস্টে ব্যবহৃত হয়েছে। আলাদা একটি slug দিন।`
+              : `Duplicate slug "${cleanSlug}" in this section. Please choose a unique slug.`,
+            item.sectionId
+          );
+          return null;
+        }
+        used.add(cleanSlug);
+        item.slug = cleanSlug;
+        item.legacyIds = mergeLegacy(item.legacyIds, item.id, snap[`custom:${item.id}`], cleanSlug);
       }
 
       return next;
@@ -883,13 +941,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   };
 
   const tabs: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> = [
-    { id: 'overview', label: txt.tabs.overview, icon: <LayoutDashboard className="h-4 w-4" /> },
-    { id: 'projects', label: txt.tabs.projects, icon: <FolderKanban className="h-4 w-4" /> },
-    { id: 'writings', label: txt.tabs.writings, icon: <BookOpen className="h-4 w-4" /> },
-    { id: 'store', label: txt.tabs.store, icon: <ShoppingBag className="h-4 w-4" /> },
+    { id: 'home', label: txt.tabs.home, icon: <LayoutDashboard className="h-4 w-4" /> },
     { id: 'pages', label: txt.tabs.pages, icon: <FileText className="h-4 w-4" /> },
-    { id: 'links', label: txt.tabs.links, icon: <Link2 className="h-4 w-4" /> },
-    { id: 'about', label: txt.tabs.about, icon: <User className="h-4 w-4" /> },
+    { id: 'sections', label: txt.tabs.sections, icon: <Layers className="h-4 w-4" /> },
     { id: 'settings', label: txt.tabs.settings, icon: <Settings className="h-4 w-4" /> },
   ];
 
@@ -918,24 +972,27 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       : -1;
 
   const hasActiveMobileEditor =
-    (activeTab === 'projects' && Boolean(editingProject)) ||
-    (activeTab === 'writings' && Boolean(editingWriting)) ||
-    (activeTab === 'store' && Boolean(editingProduct)) ||
+    (activeTab === 'sections' && sectionsSubTab === 'projects' && Boolean(editingProject)) ||
+    (activeTab === 'sections' && sectionsSubTab === 'writings' && Boolean(editingWriting)) ||
+    (activeTab === 'sections' && sectionsSubTab === 'store' && Boolean(editingProduct)) ||
+    (activeTab === 'sections' && Boolean(editingCustomItemId)) ||
     (activeTab === 'pages' && Boolean(editingExtraPage));
 
   const closeActiveMobileEditor = () => {
-    if (activeTab === 'projects') setEditingProjectId(null);
-    else if (activeTab === 'writings') setEditingWritingId(null);
-    else if (activeTab === 'store') setEditingProductId(null);
-    else if (activeTab === 'pages') setEditingExtraPageId(null);
+    if (activeTab === 'sections') {
+      if (sectionsSubTab === 'projects') setEditingProjectId(null);
+      else if (sectionsSubTab === 'writings') setEditingWritingId(null);
+      else if (sectionsSubTab === 'store') setEditingProductId(null);
+      else setEditingCustomItemId(null);
+    } else if (activeTab === 'pages') {
+      setEditingExtraPageId(null);
+    }
   };
 
   const activeTabLabel = tabs.find((t) => t.id === activeTab)?.label || txt.studioTitle;
-  const isStudioSecondaryActive =
-    activeTab === 'pages' || activeTab === 'links' || activeTab === 'about' || activeTab === 'settings';
 
   return (
-    <div className="min-h-screen bg-[#040C24] pb-28 text-[#F4F6FB] md:px-6 md:py-6 md:pb-12">
+    <div className="min-h-screen overflow-x-hidden bg-[#040C24] pb-28 text-[#F4F6FB] md:px-6 md:py-6 md:pb-12">
       {/* Sticky Mobile App Top Bar (56px) */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-white/10 bg-[#051030]/95 px-3 backdrop-blur-md md:hidden">
         <div className="flex min-w-0 items-center gap-2">
@@ -944,7 +1001,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               type="button"
               onClick={closeActiveMobileEditor}
               aria-label={txt.closeEditor}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[#FFE08A] hover:bg-white/5 cursor-pointer"
+              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#FFE08A] hover:bg-white/5 cursor-pointer"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
@@ -963,11 +1020,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={onToggleLang}
-            className="min-h-[44px] rounded-xl border border-white/15 bg-[#071A4A] px-2.5 text-xs font-semibold text-[#FFE08A] cursor-pointer whitespace-nowrap"
+            className="min-h-[40px] rounded-xl border border-white/15 bg-[#071A4A] px-2.5 text-xs font-semibold text-[#FFE08A] cursor-pointer whitespace-nowrap"
           >
             {lang === 'bn' ? 'EN' : 'বাং'}
           </button>
@@ -976,7 +1033,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             onClick={handleReload}
             disabled={busy}
             aria-label={txt.reload}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/15 bg-[#071A4A] text-[#F4F6FB] cursor-pointer"
+            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-white/15 bg-[#071A4A] text-[#F4F6FB] cursor-pointer"
           >
             <RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} />
           </button>
@@ -984,7 +1041,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             type="button"
             onClick={() => handleSaveAll()}
             disabled={busy}
-            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold cursor-pointer whitespace-nowrap ${
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold cursor-pointer whitespace-nowrap ${
               dirty
                 ? 'bg-[#F5B614] text-[#040C24]'
                 : 'border border-[#F5B614]/45 bg-[#071A4A] text-[#FFE08A]'
@@ -993,10 +1050,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             <Save className="h-3.5 w-3.5" />
             <span>{busy ? '...' : lang === 'bn' ? 'লাইভ' : 'Save'}</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setStudioMenuOpen((prev) => !prev)}
+            aria-label="More options"
+            className="inline-flex min-h-[40px] min-w-[38px] items-center justify-center rounded-xl border border-white/15 bg-[#071A4A] text-[#FFE08A] cursor-pointer"
+          >
+            <MoreVertical className="h-4 w-4" />
+          </button>
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-3 pt-4 md:px-0 md:pt-0">
+      <div className="mx-auto max-w-6xl min-w-0 px-3 pt-4 md:px-0 md:pt-0">
         {/* Desktop Top Control Bar */}
         <div className="hidden flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#F5B614]/35 bg-[#071A4A] p-5 md:flex">
           <div>
@@ -1113,7 +1178,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 : 'border-red-500/40 bg-red-950/60 text-red-200'
             }`}
           >
-            <span>{bannerMsg.text}</span>
+            <span className="min-w-0 break-words">{bannerMsg.text}</span>
             {bannerMsg.type === 'ok' && (
               <a
                 href={appHref('/')}
@@ -1128,14 +1193,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
         )}
 
-        {/* Desktop Navigation Tabs */}
-        <div className="mt-6 hidden flex-wrap gap-1.5 rounded-xl border border-white/10 bg-[#071A4A] p-1.5 md:flex">
+        {/* Desktop 4-Hub Navigation Bar */}
+        <div className="mt-6 hidden grid-cols-4 gap-2 rounded-2xl border border-white/10 bg-[#071A4A] p-2 md:grid">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
                 activeTab === tab.id
                   ? 'bg-[#F5B614] text-[#040C24]'
                   : 'text-[#A9B7D6] hover:bg-white/5 hover:text-[#F4F6FB]'
@@ -1147,34 +1212,76 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           ))}
         </div>
 
-        {/* ==================== OVERVIEW TAB ==================== */}
-        {activeTab === 'overview' && (
+        {/* ==================== 1. HOME HUB ==================== */}
+        {activeTab === 'home' && (
           <div className="mt-6 space-y-6">
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <div className="rounded-xl border border-white/10 bg-[#071A4A] p-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('sections');
+                  setSectionsSubTab('projects');
+                }}
+                className="rounded-xl border border-white/10 bg-[#071A4A] p-4 text-left transition-colors hover:border-[#F5B614]/50 cursor-pointer"
+              >
                 <p className="text-xs text-[#A9B7D6]">{lang === 'bn' ? 'প্রজেক্ট' : 'Projects'}</p>
                 <p className="font-display mt-1 text-3xl font-bold tabular-nums text-[#F5B614]">
                   {draft.projects.length}
                 </p>
-              </div>
-              <div className="rounded-xl border border-white/10 bg-[#071A4A] p-5">
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('sections');
+                  setSectionsSubTab('writings');
+                }}
+                className="rounded-xl border border-white/10 bg-[#071A4A] p-4 text-left transition-colors hover:border-[#F5B614]/50 cursor-pointer"
+              >
                 <p className="text-xs text-[#A9B7D6]">{lang === 'bn' ? 'লেখালেখি' : 'Writings'}</p>
                 <p className="font-display mt-1 text-3xl font-bold tabular-nums text-[#F5B614]">
                   {draft.writings.length}
                 </p>
-              </div>
-              <div className="rounded-xl border border-white/10 bg-[#071A4A] p-5">
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('sections');
+                  setSectionsSubTab('store');
+                }}
+                className="rounded-xl border border-white/10 bg-[#071A4A] p-4 text-left transition-colors hover:border-[#F5B614]/50 cursor-pointer"
+              >
                 <p className="text-xs text-[#A9B7D6]">{lang === 'bn' ? 'স্টোর পণ্য' : 'Store Items'}</p>
                 <p className="font-display mt-1 text-3xl font-bold tabular-nums text-[#F5B614]">
                   {draft.store.length}
                 </p>
-              </div>
-              <div className="rounded-xl border border-white/10 bg-[#071A4A] p-5">
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('sections');
+                  setSectionsSubTab(
+                    draft.customSections.sections[0]?.id || '__new__'
+                  );
+                }}
+                className="rounded-xl border border-[#F5B614]/30 bg-[#071A4A] p-4 text-left transition-colors hover:border-[#F5B614] cursor-pointer"
+              >
+                <p className="text-xs text-[#FFE08A]">
+                  {lang === 'bn' ? 'কাস্টম সেকশন' : 'Custom Sections'}
+                </p>
+                <p className="font-display mt-1 text-3xl font-bold tabular-nums text-[#F5B614]">
+                  {draft.customSections.sections.length}
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('pages')}
+                className="col-span-2 rounded-xl border border-white/10 bg-[#071A4A] p-4 text-left transition-colors hover:border-[#F5B614]/50 sm:col-span-1 cursor-pointer"
+              >
                 <p className="text-xs text-[#A9B7D6]">{lang === 'bn' ? 'এক্সট্রা পেজ' : 'Extra Pages'}</p>
                 <p className="font-display mt-1 text-3xl font-bold tabular-nums text-[#F5B614]">
                   {draft.extraPages.pages.length}
                 </p>
-              </div>
+              </button>
             </div>
 
             {/* Dedicated Google Analytics 4 Studio Portal Card */}
@@ -1183,7 +1290,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#F5B614]/35 bg-[#040C24] text-[#F5B614]">
                   <BarChart3 className="h-5 w-5" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="font-display text-xl font-bold text-[#F4F6FB]">
                       {lang === 'bn'
@@ -1208,15 +1315,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   </div>
                   <p className="mt-1 text-xs text-[#A9B7D6]">
                     {lang === 'bn'
-                      ? 'ভিজিটর, রিয়ালটাইম, প্রজেক্ট/গল্প পড়ার সময়, দেশ/সোর্স, মাল্টি-ডোমেইন ফিল্টার ও CSV ডাউনলোড — শুধুমাত্র এখান থেকেই নিরাপদে খোলা যাবে।'
-                      : 'View realtime visitors, project/writing dwell times, sources, countries, custom domains & CSV exports. Accessible strictly from this Admin Panel.'}
+                      ? 'প্রতিটি সেকশন, প্রতিটি পোস্ট/লিংক, দেশ, শহর ও সোর্সভিত্তিক বিস্তারিত অ্যানালিটিক্স রিপোর্ট এবং CSV ডাউনলোড।'
+                      : 'Section-by-section, link-by-link, country & traffic source analytics reports with full CSV export.'}
                   </p>
                 </div>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setActiveTab('settings')}
+                  onClick={() => {
+                    setActiveTab('settings');
+                    setSettingsSubTab('general');
+                  }}
                   className="min-h-[44px] rounded-xl border border-white/15 bg-[#040C24] px-3.5 py-2 text-xs font-medium text-[#A9B7D6] hover:text-[#F4F6FB] cursor-pointer"
                 >
                   {lang === 'bn' ? 'GA4 সেটিংস' : 'GA4 Settings'}
@@ -1228,17 +1338,30 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 >
                   <BarChart3 className="h-4 w-4" />
                   <span>
-                    {lang === 'bn' ? 'অ্যানালিটিক্স ড্যাশবোর্ড খুলুন' : 'Open Analytics Studio'}
+                    {lang === 'bn' ? 'অ্যানালিটিক্স রিপোর্ট খুলুন' : 'Open Analytics Studio'}
                   </span>
                   <ChevronRight className="h-3.5 w-3.5" />
                 </a>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-6">
-              <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
-                {lang === 'bn' ? 'সেকশন ও বিক্রয় মাস্টার সুইচ' : 'Master Section & Sales Switches'}
-              </h2>
+            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
+                  {lang === 'bn' ? 'সেকশন ও বিক্রয় মাস্টার সুইচ' : 'Master Section & Sales Switches'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('sections');
+                    setSectionsSubTab('__new__');
+                  }}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#F5B614]/45 bg-[#040C24] px-3 py-1.5 text-xs font-semibold text-[#FFE08A] hover:border-[#F5B614] cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>{lang === 'bn' ? 'নতুন সেকশন তৈরি' : 'Create Section'}</span>
+                </button>
+              </div>
               <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {[
                   { key: 'projectsEnabled', en: 'Show Projects Section', bn: 'প্রজেক্ট সেকশন দেখান' },
@@ -1290,14 +1413,197 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     className="h-4 w-4 accent-[#F5B614]"
                   />
                 </label>
+
+                {draft.customSections.sections.map((csec) => (
+                  <label
+                    key={csec.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-[#F5B614]/25 bg-[#040C24] px-4 py-3 text-sm text-[#FFE08A] cursor-pointer"
+                  >
+                    <span className="truncate">
+                      {csec.title[lang] || csec.title.bn || csec.title.en} (/{csec.slug}/)
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={csec.enabled}
+                      onChange={(e) =>
+                        mutateDraft((prev) => {
+                          const target = prev.customSections.sections.find((s) => s.id === csec.id);
+                          if (target) target.enabled = e.target.checked;
+                          return prev;
+                        })
+                      }
+                      className="h-4 w-4 accent-[#F5B614]"
+                    />
+                  </label>
+                ))}
               </div>
             </div>
           </div>
         )}
 
-        {/* ==================== PROJECTS TAB (FOLDER ORGANIZED) ==================== */}
-        {activeTab === 'projects' && (
-          <div className="mt-6 space-y-5">
+        {/* ==================== 3. SECTIONS HUB ==================== */}
+        {activeTab === 'sections' && (
+          <div className="mt-6 space-y-6">
+            {/* Unified Section Selector Bar */}
+            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[#F4F6FB]">
+                    {lang === 'bn'
+                      ? 'সব সেকশন ম্যানেজমেন্ট (প্রজেক্ট, লেখালেখি, স্টোর ও কাস্টম সেকশন)'
+                      : 'Portfolio Sections Hub (Built-in & Custom Sections)'}
+                  </h2>
+                  <p className="text-xs text-[#A9B7D6]">
+                    {lang === 'bn'
+                      ? 'যেকোনো সেকশন বেছে নিন অথবা "+ নতুন সেকশন তৈরি করুন" চাপুন — নতুন সেকশনও ঠিক প্রজেক্ট, লেখালেখি ও স্টোরের মতোই কাজ করবে।'
+                      : 'Select any section or create unlimited new sections — custom sections behave identically to Projects, Writings & Store.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingCustomItemId(null);
+                    setSectionsSubTab('__new__');
+                  }}
+                  className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold cursor-pointer whitespace-nowrap ${
+                    sectionsSubTab === '__new__'
+                      ? 'bg-[#FFE08A] text-[#040C24]'
+                      : 'bg-[#F5B614] text-[#040C24] hover:bg-[#FFE08A]'
+                  }`}
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>{lang === 'bn' ? '+ নতুন সেকশন তৈরি করুন' : '+ New Section'}</span>
+                </button>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                {(
+                  [
+                    {
+                      id: 'projects',
+                      label: lang === 'bn' ? 'প্রজেক্ট' : 'Projects',
+                      count: draft.projects.length,
+                      icon: <FolderKanban className="h-3.5 w-3.5" />,
+                      enabled: draft.site.sections.projectsEnabled,
+                    },
+                    {
+                      id: 'writings',
+                      label: lang === 'bn' ? 'গল্প ও কবিতা' : 'Writings',
+                      count: draft.writings.length,
+                      icon: <BookOpen className="h-3.5 w-3.5" />,
+                      enabled: draft.site.sections.writingsEnabled,
+                    },
+                    {
+                      id: 'store',
+                      label: lang === 'bn' ? 'স্টোর ও বিক্রয়' : 'Store',
+                      count: draft.store.length,
+                      icon: <ShoppingBag className="h-3.5 w-3.5" />,
+                      enabled: draft.site.sections.storeEnabled,
+                    },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setEditingCustomItemId(null);
+                      setSectionsSubTab(item.id);
+                    }}
+                    className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold cursor-pointer ${
+                      sectionsSubTab === item.id
+                        ? 'border-[#F5B614] bg-[#F5B614] text-[#040C24]'
+                        : 'border-white/15 bg-[#040C24] text-[#F4F6FB] hover:border-[#F5B614]/50'
+                    }`}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] ${
+                        sectionsSubTab === item.id
+                          ? 'bg-[#040C24]/15 text-[#040C24]'
+                          : 'bg-white/10 text-[#FFE08A]'
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        item.enabled ? 'bg-emerald-400' : 'bg-white/30'
+                      }`}
+                    />
+                  </button>
+                ))}
+
+                {draft.customSections.sections.map((csec) => {
+                  const count = draft.customSections.items.filter(
+                    (it) => it.sectionId === csec.id
+                  ).length;
+                  const active = sectionsSubTab === csec.id;
+                  return (
+                    <button
+                      key={csec.id}
+                      type="button"
+                      onClick={() => {
+                        setEditingCustomItemId(null);
+                        setSectionsSubTab(csec.id);
+                      }}
+                      className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold cursor-pointer ${
+                        active
+                          ? 'border-[#F5B614] bg-[#F5B614] text-[#040C24]'
+                          : 'border-[#F5B614]/35 bg-[#040C24] text-[#FFE08A] hover:border-[#F5B614]'
+                      }`}
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>{csec.title[lang] || csec.title.bn || csec.title.en}</span>
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] ${
+                          active ? 'bg-[#040C24]/15 text-[#040C24]' : 'bg-white/10 text-[#FFE08A]'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          csec.enabled ? 'bg-emerald-400' : 'bg-white/30'
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Custom Sections Creator or Selected Custom Section Manager */}
+            {sectionsSubTab !== 'projects' &&
+              sectionsSubTab !== 'writings' &&
+              sectionsSubTab !== 'store' && (
+                <AdminCustomSectionsPanel
+                  draft={draft}
+                  lang={lang}
+                  sessionCfg={sessionCfg}
+                  selectedSectionId={sectionsSubTab === '__new__' ? null : sectionsSubTab}
+                  creatingNewSection={sectionsSubTab === '__new__'}
+                  editingItemId={editingCustomItemId}
+                  busy={busy}
+                  slugErrorItemId={
+                    slugErrorTarget?.kind === 'custom' ? slugErrorTarget.id : null
+                  }
+                  slugErrorMessage={slugErrorTarget?.message || ''}
+                  onSelectSection={(secId) => setSectionsSubTab(secId)}
+                  onCloseCreator={() =>
+                    setSectionsSubTab(draft.customSections.sections[0]?.id || 'projects')
+                  }
+                  onEditItem={(itemId) => setEditingCustomItemId(itemId)}
+                  onClearSlugError={() => setSlugErrorTarget(null)}
+                  mutateDraft={mutateDraft}
+                  onSaveAll={(msg) => void handleSaveAll(msg)}
+                  setBannerMsg={setBannerMsg}
+                />
+              )}
+
+            {/* PROJECTS INSIDE SECTIONS HUB */}
+            {sectionsSubTab === 'projects' && (
+          <div className="space-y-5">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
                 {lang === 'bn' ? 'প্রজেক্ট ফোল্ডারসমূহ' : 'Project Folders'}
@@ -1317,6 +1623,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       year: String(new Date().getFullYear()),
                       tags: [],
                       image: '',
+                      videoUrl: '',
                       link: '',
                       repoLink: '',
                       desc: { en: '', bn: '' },
@@ -1596,6 +1903,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </div>
 
                 <div className="mt-4">
+                  <YouTubeField
+                    lang={lang}
+                    value={editingProject.videoUrl || ''}
+                    onChange={(nextVal) =>
+                      mutateDraft((p) => {
+                        p.projects[editingProjectIdx].videoUrl = nextVal;
+                        return p;
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="mt-4">
                   <AdminImageField
                     cfg={sessionCfg}
                     lang={lang}
@@ -1642,9 +1962,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                             key={proj.id}
                             className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 bg-[#040C24]/45"
                           >
-                            <div>
-                              <p className="text-sm font-semibold text-[#F4F6FB]">{proj.title}</p>
-                              <p className="text-xs text-[#A9B7D6]">
+                            <div className="min-w-0 flex-1">
+                              <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#F4F6FB]">
+                                <span className="truncate">{proj.title}</span>
+                                {extractYouTubeVideoId(proj.videoUrl) && (
+                                  <span className="inline-flex items-center gap-1 rounded bg-[#F5B614]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#FFE08A]">
+                                    <PlayCircle className="h-3 w-3" />
+                                    Video
+                                  </span>
+                                )}
+                              </p>
+                              <p className="truncate text-xs text-[#A9B7D6]">
                                 {proj.year || '—'} · {proj.tags.join(', ') || 'No tags'}
                               </p>
                             </div>
@@ -1699,10 +2027,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
         )}
 
-        {/* ==================== WRITINGS TAB (FOLDER ORGANIZED) ==================== */}
-        {activeTab === 'writings' && (
-          <div className="mt-6 space-y-5">
-            <div className="flex items-center justify-between">
+        {/* WRITINGS INSIDE SECTIONS HUB */}
+        {sectionsSubTab === 'writings' && (
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
                 {lang === 'bn' ? 'গল্প ও কবিতার ফোল্ডার' : 'Writings Folders'}
               </h2>
@@ -1722,6 +2050,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       status: 'draft',
                       featured: false,
                       coverImage: '',
+                      videoUrl: '',
                       publishedAt: new Date().toISOString().slice(0, 10),
                       tags: [],
                       excerpt: { en: '', bn: '' },
@@ -2076,6 +2405,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </div>
 
                 <div className="mt-4">
+                  <YouTubeField
+                    lang={lang}
+                    value={editingWriting.videoUrl || ''}
+                    onChange={(nextVal) =>
+                      mutateDraft((p) => {
+                        p.writings[editingWritingIdx].videoUrl = nextVal;
+                        return p;
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="mt-4">
                   <AdminImageField
                     cfg={sessionCfg}
                     lang={lang}
@@ -2122,11 +2464,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                             key={w.id}
                             className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 bg-[#040C24]/45"
                           >
-                            <div>
-                              <p className="text-sm font-semibold text-[#F4F6FB]">
-                                {w.title[lang] || w.title.bn || w.title.en}
+                            <div className="min-w-0 flex-1">
+                              <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#F4F6FB]">
+                                <span className="truncate">{w.title[lang] || w.title.bn || w.title.en}</span>
+                                {extractYouTubeVideoId(w.videoUrl) && (
+                                  <span className="inline-flex items-center gap-1 rounded bg-[#F5B614]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#FFE08A]">
+                                    <PlayCircle className="h-3 w-3" />
+                                    Video
+                                  </span>
+                                )}
                               </p>
-                              <p className="text-xs text-[#A9B7D6]">
+                              <p className="truncate text-xs text-[#A9B7D6]">
                                 {w.status} · {w.publishedAt}
                               </p>
                             </div>
@@ -2157,10 +2505,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
         )}
 
-        {/* ==================== STORE TAB (FOLDER ORGANIZED) ==================== */}
-        {activeTab === 'store' && (
-          <div className="mt-6 space-y-5">
-            <div className="flex items-center justify-between">
+        {/* STORE INSIDE SECTIONS HUB */}
+        {sectionsSubTab === 'store' && (
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
                 {lang === 'bn' ? 'স্টোর পণ্যের ফোল্ডার' : 'Store Folders'}
               </h2>
@@ -2179,6 +2527,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       status: 'available',
                       priceBDT: 300,
                       image: '',
+                      videoUrl: '',
                       summary: { en: '', bn: '' },
                       description: { en: '', bn: '' },
                       highlights: { en: [], bn: [] },
@@ -2578,6 +2927,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </div>
 
                 <div className="mt-4">
+                  <YouTubeField
+                    lang={lang}
+                    value={editingProduct.videoUrl || ''}
+                    onChange={(nextVal) =>
+                      mutateDraft((p) => {
+                        p.store[editingProductIdx].videoUrl = nextVal;
+                        return p;
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="mt-4">
                   <AdminImageField
                     cfg={sessionCfg}
                     lang={lang}
@@ -2624,11 +2986,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                             key={item.id}
                             className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 bg-[#040C24]/45"
                           >
-                            <div>
-                              <p className="text-sm font-semibold text-[#F4F6FB]">
-                                {item.title[lang]}
+                            <div className="min-w-0 flex-1">
+                              <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#F4F6FB]">
+                                <span className="truncate">{item.title[lang] || item.title.bn || item.title.en}</span>
+                                {extractYouTubeVideoId(item.videoUrl) && (
+                                  <span className="inline-flex items-center gap-1 rounded bg-[#F5B614]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#FFE08A]">
+                                    <PlayCircle className="h-3 w-3" />
+                                    Video
+                                  </span>
+                                )}
                               </p>
-                              <p className="text-xs tabular-nums text-[#A9B7D6]">
+                              <p className="truncate text-xs tabular-nums text-[#A9B7D6]">
                                 ৳{item.priceBDT} · {item.status}
                               </p>
                             </div>
@@ -2658,21 +3026,54 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             })}
           </div>
         )}
+          </div>
+        )}
 
-        {/* ==================== EXTRA PAGES TAB (/p/<slug>) ==================== */}
+        {/* ==================== 2. EXTRA PAGES HUB (/p/<slug>) ==================== */}
         {activeTab === 'pages' && (
           <div className="mt-6 space-y-6">
-            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-6">
-              <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
-                {lang === 'bn'
-                  ? 'এক্সট্রা পেজ ও প্রাইভেসি পলিসি ফোল্ডার'
-                  : 'Extra Pages & App Policy Folders'}
-              </h2>
-              <p className="mt-1 text-xs text-[#A9B7D6]">
-                {lang === 'bn'
-                  ? 'এই পেজগুলো মূল পোর্টফোলিওতে দেখাবে না। শুধুমাত্র /p/<slug> লিংকে আলাদাভাবে খুলবে।'
-                  : 'Completely hidden from the main portfolio. Accessible strictly via /p/<slug>.'}
-              </p>
+            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-4 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
+                    {lang === 'bn'
+                      ? 'এক্সট্রা পেজ ও ল্যান্ডিং পেজ কালেকশন'
+                      : 'Extra Pages & Custom HTML Collection'}
+                  </h2>
+                  <p className="mt-1 text-xs text-[#A9B7D6]">
+                    {lang === 'bn'
+                      ? 'মূল পোর্টফোলিও থেকে আলাদা। প্রতিটি পেজ /p/<slug> লিংকে দ্রুত লোড হয় — সার্চ, ফিল্টার ও কার্ড গ্রিডে সহজে ম্যানেজ করুন।'
+                      : 'Standalone pages hosted cleanly at /p/<slug> — search, filter, preview & manage as cards or nested folders.'}
+                  </p>
+                </div>
+
+                <div className="flex items-center rounded-xl border border-white/15 bg-[#040C24] p-1">
+                  <button
+                    type="button"
+                    onClick={() => setPagesViewMode('grid')}
+                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                      pagesViewMode === 'grid'
+                        ? 'bg-[#F5B614] text-[#040C24]'
+                        : 'text-[#A9B7D6] hover:text-[#F4F6FB]'
+                    }`}
+                  >
+                    <LayoutGrid className="h-3.5 w-3.5" />
+                    <span>{lang === 'bn' ? 'কার্ড গ্রিড' : 'Cards'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPagesViewMode('tree')}
+                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                      pagesViewMode === 'tree'
+                        ? 'bg-[#F5B614] text-[#040C24]'
+                        : 'text-[#A9B7D6] hover:text-[#F4F6FB]'
+                    }`}
+                  >
+                    <List className="h-3.5 w-3.5" />
+                    <span>{lang === 'bn' ? 'ফোল্ডার ট্রি' : 'Folders'}</span>
+                  </button>
+                </div>
+              </div>
 
               {/* Create Root or Nested Folder Bar */}
               <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -2733,7 +3134,49 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   <span>{txt.newFolder}</span>
                 </button>
               </div>
-              {/* Quick Custom HTML Actions */}
+              {/* Search + Filter Controls for Extra Pages */}
+              <div className="mt-4 flex flex-col gap-3 border-t border-white/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="relative min-w-0 flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A9B7D6]" />
+                  <input
+                    type="text"
+                    value={pagesSearch}
+                    onChange={(e) => setPagesSearch(e.target.value)}
+                    placeholder={
+                      lang === 'bn'
+                        ? 'পেজ খুঁজুন (নাম, slug বা ফোল্ডার)...'
+                        : 'Search pages by title, slug, or folder...'
+                    }
+                    className="min-h-[42px] w-full rounded-xl border border-white/15 bg-[#040C24] pl-9 pr-3 text-xs text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: 'all', en: 'All', bn: 'সব' },
+                      { id: 'published', en: 'Published', bn: 'প্রকাশিত' },
+                      { id: 'draft', en: 'Draft', bn: 'খসড়া' },
+                      { id: 'html', en: 'HTML', bn: 'HTML' },
+                      { id: 'markdown', en: 'Doc', bn: 'ডক' },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setPagesFilter(f.id)}
+                      className={`min-h-[34px] rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                        pagesFilter === f.id
+                          ? 'bg-[#F5B614] text-[#040C24]'
+                          : 'border border-white/15 bg-[#040C24] text-[#A9B7D6] hover:text-[#F4F6FB]'
+                      }`}
+                    >
+                      {f[lang]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Quick Custom HTML & Doc Actions */}
               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
                 <button
                   type="button"
@@ -2771,6 +3214,44 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 >
                   <Code2 className="h-4 w-4" />
                   <span>{lang === 'bn' ? '+ নতুন .html পেজ (কোড পেস্ট)' : '+ New .html Page (Paste Code)'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = `page-${Date.now().toString(36)}`;
+                    let targetFolderId = newRootParentId || draft.extraPages.folders[0]?.id || '';
+                    const autoFolder: ExtraPageFolder | null = targetFolderId
+                      ? null
+                      : { id: `folder-${Date.now().toString(36)}`, name: 'General', parentId: null };
+                    if (autoFolder) targetFolderId = autoFolder.id;
+
+                    const newPage: ExtraPageItem = {
+                      id,
+                      folderId: targetFolderId,
+                      slug: `doc-${Date.now().toString(36)}`,
+                      title: 'New Policy / Document Page',
+                      format: 'markdown',
+                      appName: '',
+                      effectiveDate: new Date().toISOString().slice(0, 10),
+                      status: 'published',
+                      contactEmail: draft.site.email,
+                      bannerImage: '',
+                      body: '## 1. Overview\nDescribe this document cleanly.',
+                    };
+                    mutateDraft((p) => {
+                      if (autoFolder) p.extraPages.folders.push(autoFolder);
+                      p.extraPages.pages.unshift(newPage);
+                      return p;
+                    });
+                    setOpenFolders((prev) => ({ ...prev, [`extra-folder-${targetFolderId}`]: true }));
+                    setHtmlPreviewOpen(false);
+                    setEditingExtraPageId(id);
+                  }}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/20 bg-[#040C24] px-3.5 py-2 text-xs font-semibold text-[#F4F6FB] hover:border-[#F5B614] cursor-pointer"
+                >
+                  <FileText className="h-4 w-4 text-[#FFE08A]" />
+                  <span>{lang === 'bn' ? '+ নতুন ডকুমেন্ট পেজ' : '+ New Document Page'}</span>
                 </button>
 
                 <label className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#F5B614]/45 bg-[#040C24] px-3.5 py-2 text-xs font-semibold text-[#FFE08A] hover:border-[#F5B614] cursor-pointer">
@@ -3224,649 +3705,823 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </div>
             )}
 
-            {/* Recursive Unlimited-Depth Extra Page Folder Tree */}
-            {(() => {
-              const folderIds = new Set(draft.extraPages.folders.map((f) => f.id));
-              const collectDescendantIds = (rootId: string): Set<string> => {
-                const res = new Set<string>([rootId]);
-                let added = true;
-                while (added) {
-                  added = false;
-                  draft.extraPages.folders.forEach((f) => {
-                    if (f.parentId && res.has(f.parentId) && !res.has(f.id)) {
-                      res.add(f.id);
-                      added = true;
-                    }
-                  });
-                }
-                return res;
-              };
+            {/* Large Visual Cards Collection OR Recursive Unlimited-Depth Folder Tree */}
+            {pagesViewMode === 'grid' ? (
+              (() => {
+                const q = pagesSearch.trim().toLowerCase();
+                const filteredPages = draft.extraPages.pages.filter((pg) => {
+                  if (pagesFilter === 'published' && pg.status !== 'published') return false;
+                  if (pagesFilter === 'draft' && pg.status !== 'draft') return false;
+                  if (pagesFilter === 'html' && pg.format !== 'html') return false;
+                  if (pagesFilter === 'markdown' && pg.format === 'html') return false;
+                  if (!q) return true;
+                  const fName =
+                    draft.extraPages.folders.find((f) => f.id === pg.folderId)?.name || '';
+                  return (
+                    pg.title.toLowerCase().includes(q) ||
+                    pg.slug.toLowerCase().includes(q) ||
+                    fName.toLowerCase().includes(q)
+                  );
+                });
 
-              const renderFolderNode = (folder: ExtraPageFolder, depth: number): React.ReactNode => {
-                const fKey = `extra-folder-${folder.id}`;
-                const open = isFolderOpen(fKey);
-                const folderPages = draft.extraPages.pages.filter((pg) => pg.folderId === folder.id);
-                const childFolders = draft.extraPages.folders.filter((f) => f.parentId === folder.id);
-                const isAddingSub = inlineSubfolderParentId === folder.id;
+                if (filteredPages.length === 0) {
+                  return (
+                    <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-8 text-center text-sm text-[#A9B7D6]">
+                      {lang === 'bn'
+                        ? 'কোনো এক্সট্রা পেজ পাওয়া যায়নি। নতুন .html বা ডকুমেন্ট তৈরি করুন।'
+                        : 'No extra pages match your filter. Create a new .html or document page above.'}
+                    </div>
+                  );
+                }
 
                 return (
-                  <div
-                    key={folder.id}
-                    className={`overflow-hidden rounded-2xl border border-white/10 ${
-                      depth === 0 ? 'bg-[#071A4A]' : 'bg-[#051238]'
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
-                      <button
-                        type="button"
-                        onClick={() => toggleFolder(fKey)}
-                        className="flex items-center gap-2 text-sm font-semibold text-[#FFE08A] cursor-pointer"
-                      >
-                        {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                        <Folder className="h-4 w-4 text-[#F5B614]" />
-                        <span>{folder.name}</span>
-                        <span className="text-xs font-normal text-[#A9B7D6]">
-                          ({folderPages.length}
-                          {childFolders.length > 0 ? ` · ${childFolders.length} sub` : ''})
-                        </span>
-                      </button>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {filteredPages.map((pg) => {
+                      const pIdx = draft.extraPages.pages.findIndex((item) => item.id === pg.id);
+                      const folderName =
+                        draft.extraPages.folders.find((f) => f.id === pg.folderId)?.name ||
+                        'General';
+                      const pageRouteHref = appHref(`/p/${pg.slug}`);
+                      const liveUrl = `${window.location.origin}${pageRouteHref}`;
+                      const sizeKb = Math.max(0.1, (pg.body?.length || 0) / 1024).toFixed(1);
 
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setInlineSubfolderParentId(isAddingSub ? null : folder.id);
-                            setInlineSubfolderName('');
-                            setOpenFolders((prev) => ({ ...prev, [fKey]: true }));
-                          }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#F5B614]/45 px-2.5 py-1.5 text-xs font-medium text-[#FFE08A] hover:bg-[#F5B614]/15 cursor-pointer"
+                      return (
+                        <article
+                          key={pg.id}
+                          className="flex min-w-0 flex-col justify-between rounded-2xl border border-white/10 bg-[#071A4A] p-4 transition-colors hover:border-[#F5B614]/50"
                         >
-                          <FolderPlus className="h-3.5 w-3.5" />
-                          <span>{lang === 'bn' ? '+ সাব-ফোল্ডার' : '+ Subfolder'}</span>
-                        </button>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-medium text-[#A9B7D6]">
+                                <Folder className="h-3 w-3 text-[#F5B614]" />
+                                <span className="max-w-[130px] truncate">{folderName}</span>
+                              </span>
+                              <div className="flex flex-wrap items-center gap-1">
+                                <span
+                                  className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                                    pg.format === 'html'
+                                      ? 'bg-[#F5B614]/20 text-[#FFE08A]'
+                                      : 'bg-sky-500/20 text-sky-200'
+                                  }`}
+                                >
+                                  {pg.format === 'html' ? 'HTML' : 'Doc'}
+                                </span>
+                                <span
+                                  className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                                    pg.status === 'published'
+                                      ? 'bg-emerald-500/20 text-emerald-300'
+                                      : 'bg-amber-500/20 text-amber-200'
+                                  }`}
+                                >
+                                  {pg.status}
+                                </span>
+                                <span className="rounded-md bg-[#040C24] px-2 py-0.5 font-mono text-[10px] text-[#A9B7D6]">
+                                  {sizeKb} KB
+                                </span>
+                              </div>
+                            </div>
 
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const id = `page-${Date.now().toString(36)}`;
-                            const newPage: ExtraPageItem = {
-                              id,
-                              folderId: folder.id,
-                              slug: `${sanitizeSlug(folder.name)}-privacy-policy`,
-                              title: `Privacy Policy — ${folder.name}`,
-                              format: 'markdown',
-                              appName: folder.name,
-                              effectiveDate: new Date().toISOString().slice(0, 10),
-                              status: 'published',
-                              contactEmail: draft.site.email,
-                              bannerImage: '',
-                              body: '## 1. Overview\nDescribe how this application handles user data.\n\n## 2. Contact\nReach out if you have any questions.',
-                            };
-                            mutateDraft((p) => {
-                              p.extraPages.pages.unshift(newPage);
-                              return p;
-                            });
-                            setOpenFolders((prev) => ({ ...prev, [fKey]: true }));
-                            setHtmlPreviewOpen(false);
-                            setEditingExtraPageId(id);
-                          }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614] px-3 py-1.5 text-xs font-semibold text-[#040C24] cursor-pointer"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                          <span>{lang === 'bn' ? '+ ডকুমেন্ট' : '+ Doc'}</span>
-                        </button>
+                            <h3 className="mt-3 line-clamp-2 text-base font-bold text-[#F4F6FB]">
+                              {pg.title}
+                            </h3>
+                            <p className="mt-1 break-all font-mono text-[11px] text-[#FFE08A]/85">
+                              {pageRouteHref}
+                            </p>
+                          </div>
 
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const id = `page-${Date.now().toString(36)}`;
-                            const newPage: ExtraPageItem = {
-                              id,
-                              folderId: folder.id,
-                              slug: `${sanitizeSlug(folder.name)}-html-${Date.now().toString(36).slice(-4)}`,
-                              title: `${folder.name} — Custom HTML`,
-                              format: 'html',
-                              appName: folder.name,
-                              effectiveDate: new Date().toISOString().slice(0, 10),
-                              status: 'published',
-                              contactEmail: '',
-                              bannerImage: '',
-                              body: STARTER_EXTRA_HTML,
-                            };
-                            mutateDraft((p) => {
-                              p.extraPages.pages.unshift(newPage);
-                              return p;
-                            });
-                            setOpenFolders((prev) => ({ ...prev, [fKey]: true }));
-                            setHtmlPreviewOpen(false);
-                            setEditingExtraPageId(id);
-                          }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#F5B614]/45 bg-[#040C24] px-2.5 py-1.5 text-xs font-semibold text-[#FFE08A] hover:border-[#F5B614] cursor-pointer"
-                        >
-                          <Code2 className="h-3.5 w-3.5" />
-                          <span>+ HTML</span>
-                        </button>
+                          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await navigator.clipboard.writeText(liveUrl);
+                                  setCopiedSlug(pg.id);
+                                  window.setTimeout(() => setCopiedSlug(null), 1600);
+                                }}
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-white/15 bg-[#040C24] px-2.5 py-1 text-xs text-[#A9B7D6] hover:text-[#F4F6FB] cursor-pointer"
+                              >
+                                {copiedSlug === pg.id ? (
+                                  <Check className="h-3.5 w-3.5 text-[#F5B614]" />
+                                ) : (
+                                  <Copy className="h-3.5 w-3.5" />
+                                )}
+                                <span>{copiedSlug === pg.id ? txt.copied : txt.copyUrl}</span>
+                              </button>
+                              <a
+                                href={pageRouteHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-white/15 bg-[#040C24] px-2.5 py-1 text-xs text-[#FFE08A] hover:border-[#F5B614]"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                                <span>{txt.openPage}</span>
+                              </a>
+                            </div>
 
-                        <label className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#040C24] px-2.5 py-1.5 text-xs font-medium text-[#F4F6FB] hover:border-[#F5B614] cursor-pointer">
-                          <Upload className="h-3.5 w-3.5 text-[#FFE08A]" />
-                          <span>.html</span>
-                          <input
-                            type="file"
-                            accept=".html,.htm,text/html"
-                            className="hidden"
-                            onChange={async (e) => {
-                              const file = e.target.files?.[0];
-                              e.target.value = '';
-                              if (!file) return;
-                              try {
-                                const { html, extractedTitle, baseName } = await readUploadedHtmlFile(file);
-                                const id = `page-${Date.now().toString(36)}`;
-                                const newPage: ExtraPageItem = {
-                                  id,
-                                  folderId: folder.id,
-                                  slug: sanitizeSlug(baseName),
-                                  title: extractedTitle,
-                                  format: 'html',
-                                  appName: folder.name,
-                                  effectiveDate: new Date().toISOString().slice(0, 10),
-                                  status: 'published',
-                                  contactEmail: '',
-                                  bannerImage: '',
-                                  body: html,
-                                };
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setHtmlPreviewOpen(false);
+                                  setEditingExtraPageId(pg.id);
+                                }}
+                                className="min-h-[36px] rounded-lg bg-[#F5B614] px-3 py-1 text-xs font-semibold text-[#040C24] cursor-pointer"
+                              >
+                                {txt.edit}
+                              </button>
+                              {renderDeleteButton(`ep-grid-${pg.id}`, () => {
+                                if (editingExtraPageId === pg.id) setEditingExtraPageId(null);
                                 mutateDraft((p) => {
-                                  p.extraPages.pages.unshift(newPage);
+                                  p.extraPages.pages.splice(pIdx, 1);
                                   return p;
                                 });
-                                setOpenFolders((prev) => ({ ...prev, [fKey]: true }));
-                                setHtmlPreviewOpen(false);
-                                setEditingExtraPageId(id);
-                                setBannerMsg({
-                                  type: 'ok',
-                                  text:
-                                    lang === 'bn'
-                                      ? `"${file.name}" লোড হয়েছে — Save/Publish চাপলে লাইভ হবে।`
-                                      : `Loaded "${file.name}" — tap Publish Live to go live.`,
-                                });
-                              } catch (err) {
-                                setBannerMsg({
-                                  type: 'err',
-                                  text: err instanceof Error ? err.message : String(err),
-                                });
-                              }
-                            }}
-                          />
-                        </label>
-
-                        {renderDeleteButton(`extra-folder-${folder.id}`, () => {
-                          const toRemove = collectDescendantIds(folder.id);
-                          mutateDraft((p) => {
-                            p.extraPages.folders = p.extraPages.folders.filter(
-                              (f) => !toRemove.has(f.id)
-                            );
-                            p.extraPages.pages = p.extraPages.pages.filter(
-                              (pg) => !toRemove.has(pg.folderId)
-                            );
-                            return p;
-                          });
-                        })}
-                      </div>
-                    </div>
-
-                    {isAddingSub && (
-                      <div className="flex flex-wrap items-center gap-2 border-t border-white/10 bg-[#040C24]/70 px-5 py-3">
-                        <input
-                          type="text"
-                          value={inlineSubfolderName}
-                          onChange={(e) => setInlineSubfolderName(e.target.value)}
-                          placeholder={
-                            lang === 'bn'
-                              ? `${folder.name}-এর ভেতরে নতুন সাব-ফোল্ডারের নাম...`
-                              : `New subfolder inside ${folder.name}...`
-                          }
-                          className="min-w-[200px] flex-1 rounded-lg border border-white/15 bg-[#071A4A] px-3 py-1.5 text-xs text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!inlineSubfolderName.trim()) return;
-                            const sub: ExtraPageFolder = {
-                              id: `folder-${Date.now().toString(36)}`,
-                              name: inlineSubfolderName.trim(),
-                              parentId: folder.id,
-                            };
-                            mutateDraft((p) => {
-                              p.extraPages.folders.push(sub);
-                              return p;
-                            });
-                            setInlineSubfolderName('');
-                            setInlineSubfolderParentId(null);
-                          }}
-                          className="rounded-lg bg-[#F5B614] px-3.5 py-1.5 text-xs font-semibold text-[#040C24] cursor-pointer"
-                        >
-                          {lang === 'bn' ? 'তৈরি করুন' : 'Create'}
-                        </button>
-                      </div>
-                    )}
-
-                    {open && (
-                      <div className="border-t border-white/10 bg-[#040C24]/40">
-                        {folderPages.length === 0 && childFolders.length === 0 ? (
-                          <p className="px-5 py-4 text-xs text-[#A9B7D6]">{txt.emptyFolder}</p>
-                        ) : (
-                          <>
-                            {folderPages.length > 0 && (
-                              <div className="divide-y divide-white/10">
-                                {folderPages.map((pg) => {
-                                  const pIdx = draft.extraPages.pages.findIndex((item) => item.id === pg.id);
-                                  const pageRouteHref = appHref(`/p/${pg.slug}`);
-                                  const liveUrl = `${window.location.origin}${pageRouteHref}`;
-                                  return (
-                                    <div
-                                      key={pg.id}
-                                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
-                                    >
-                                      <div>
-                                        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#F4F6FB]">
-                                          <span>{pg.title}</span>
-                                          {pg.format === 'html' && (
-                                            <span className="rounded bg-[#F5B614]/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#FFE08A]">
-                                              HTML
-                                            </span>
-                                          )}
-                                        </p>
-                                        <p className="text-xs text-[#A9B7D6]">
-                                          {pageRouteHref} · {pg.format === 'html' ? 'Custom HTML' : 'Doc'} · {pg.status}
-                                        </p>
-                                      </div>
-
-                                      <div className="flex flex-wrap items-center gap-2">
-                                        <button
-                                          type="button"
-                                          onClick={async () => {
-                                            await navigator.clipboard.writeText(liveUrl);
-                                            setCopiedSlug(pg.id);
-                                            window.setTimeout(() => setCopiedSlug(null), 1600);
-                                          }}
-                                          className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs text-[#A9B7D6] hover:text-[#F4F6FB] cursor-pointer"
-                                        >
-                                          {copiedSlug === pg.id ? (
-                                            <Check className="h-3.5 w-3.5 text-[#F5B614]" />
-                                          ) : (
-                                            <Copy className="h-3.5 w-3.5" />
-                                          )}
-                                          <span>{copiedSlug === pg.id ? txt.copied : txt.copyUrl}</span>
-                                        </button>
-
-                                        <a
-                                          href={pageRouteHref}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs text-[#FFE08A] hover:border-[#F5B614]"
-                                        >
-                                          <ExternalLink className="h-3.5 w-3.5" />
-                                          <span>{txt.openPage}</span>
-                                        </a>
-
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setHtmlPreviewOpen(false);
-                                            setEditingExtraPageId(pg.id);
-                                          }}
-                                          className="rounded-lg bg-[#F5B614] px-3 py-1.5 text-xs font-semibold text-[#040C24] cursor-pointer"
-                                        >
-                                          {txt.edit}
-                                        </button>
-
-                                        {renderDeleteButton(`ep-${pg.id}`, () => {
-                                          if (editingExtraPageId === pg.id) setEditingExtraPageId(null);
-                                          mutateDraft((p) => {
-                                            p.extraPages.pages.splice(pIdx, 1);
-                                            return p;
-                                          });
-                                        })}
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-
-                            {childFolders.length > 0 && (
-                              <div className="space-y-3 border-t border-white/10 p-3 pl-5 sm:pl-7">
-                                {childFolders.map((child) => renderFolderNode(child, depth + 1))}
-                              </div>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    )}
+                              })}
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
                 );
-              };
-
-              const rootFolders = draft.extraPages.folders.filter(
-                (f) => !f.parentId || !folderIds.has(f.parentId)
-              );
-
-              return <div className="space-y-4">{rootFolders.map((rf) => renderFolderNode(rf, 0))}</div>;
-            })()}
-          </div>
-        )}
-
-        {/* ==================== LINKS & SHARE DIRECTORY TAB ==================== */}
-        {activeTab === 'links' && (
-          <div className="mt-6">
-            <AdminLinksTab draft={draft} lang={lang} pagesHtmlUrl={pagesHtmlUrl} />
-          </div>
-        )}
-
-        {/* ==================== ABOUT TAB ==================== */}
-        {activeTab === 'about' && (
-          <div className="mt-6 space-y-6">
-            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 sm:p-6">
-              <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
-                {lang === 'bn' ? 'পরিচিতি ও দক্ষতা' : 'About & Skills'}
-              </h2>
-              <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className={labelCls}>Headline (English)</label>
-                  <input
-                    className={inputCls}
-                    value={draft.site.about.headline.en}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.about.headline.en = e.target.value;
-                        return p;
-                      })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>শিরোনাম (বাংলা)</label>
-                  <input
-                    className={inputCls}
-                    value={draft.site.about.headline.bn}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.about.headline.bn = e.target.value;
-                        return p;
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className={labelCls}>Location (English)</label>
-                  <input
-                    className={inputCls}
-                    value={draft.site.about.location.en}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.about.location.en = e.target.value;
-                        return p;
-                      })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>অবস্থান (বাংলা)</label>
-                  <input
-                    className={inputCls}
-                    value={draft.site.about.location.bn}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.about.location.bn = e.target.value;
-                        return p;
-                      })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>Focus (English)</label>
-                  <input
-                    className={inputCls}
-                    value={draft.site.about.focus.en}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.about.focus.en = e.target.value;
-                        return p;
-                      })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>বর্তমান লক্ষ্য (বাংলা)</label>
-                  <input
-                    className={inputCls}
-                    value={draft.site.about.focus.bn}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.about.focus.bn = e.target.value;
-                        return p;
-                      })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>Availability (English)</label>
-                  <input
-                    className={inputCls}
-                    value={draft.site.about.availability.en}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.about.availability.en = e.target.value;
-                        return p;
-                      })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>কাজের প্রাপ্যতা (বাংলা)</label>
-                  <input
-                    className={inputCls}
-                    value={draft.site.about.availability.bn}
-                    onChange={(e) =>
-                      mutateDraft((p) => {
-                        p.site.about.availability.bn = e.target.value;
-                        return p;
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-              <label className={labelCls}>
-                {lang === 'bn' ? 'দক্ষতা (কমা দিয়ে)' : 'Skills (comma separated)'}
-              </label>
-              <textarea
-                rows={2}
-                className={inputCls}
-                value={draft.site.skills.join(', ')}
-                onChange={(e) =>
-                  mutateDraft((p) => {
-                    p.site.skills = e.target.value
-                      .split(',')
-                      .map((s) => s.trim())
-                      .filter(Boolean);
-                    return p;
-                  })
-                }
-              />
-            </div>
-
-            {/* Bio Paragraphs */}
-            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 sm:p-6">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
-                  {lang === 'bn' ? 'জীবনী অনুচ্ছেদসমূহ' : 'Bio Paragraphs'}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() =>
-                    mutateDraft((p) => {
-                      p.site.about.paragraphs.push({ en: '', bn: '' });
-                      return p;
-                    })
+              })()
+            ) : (
+              (() => {
+                const folderIds = new Set(draft.extraPages.folders.map((f) => f.id));
+                const collectDescendantIds = (rootId: string): Set<string> => {
+                  const res = new Set<string>([rootId]);
+                  let added = true;
+                  while (added) {
+                    added = false;
+                    draft.extraPages.folders.forEach((f) => {
+                      if (f.parentId && res.has(f.parentId) && !res.has(f.id)) {
+                        res.add(f.id);
+                        added = true;
+                      }
+                    });
                   }
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3.5 py-2 text-xs font-semibold text-[#040C24] cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>{lang === 'bn' ? 'নতুন অনুচ্ছেদ' : 'Add Paragraph'}</span>
-                </button>
-              </div>
-              <div className="mt-4 space-y-3">
-                {draft.site.about.paragraphs.map((para, idx) => (
-                  <div key={idx} className="rounded-xl border border-white/10 bg-[#040C24] p-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-[#FFE08A]">#{idx + 1}</span>
-                      {renderDeleteButton(`para-${idx}`, () =>
-                        mutateDraft((p) => {
-                          p.site.about.paragraphs.splice(idx, 1);
-                          return p;
-                        })
+                  return res;
+                };
+
+                const renderFolderNode = (folder: ExtraPageFolder, depth: number): React.ReactNode => {
+                  const fKey = `extra-folder-${folder.id}`;
+                  const open = isFolderOpen(fKey);
+                  const folderPages = draft.extraPages.pages.filter((pg) => pg.folderId === folder.id);
+                  const childFolders = draft.extraPages.folders.filter((f) => f.parentId === folder.id);
+                  const isAddingSub = inlineSubfolderParentId === folder.id;
+
+                  return (
+                    <div
+                      key={folder.id}
+                      className={`overflow-hidden rounded-2xl border border-white/10 ${
+                        depth === 0 ? 'bg-[#071A4A]' : 'bg-[#051238]'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+                        <button
+                          type="button"
+                          onClick={() => toggleFolder(fKey)}
+                          className="flex items-center gap-2 text-sm font-semibold text-[#FFE08A] cursor-pointer"
+                        >
+                          {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                          <Folder className="h-4 w-4 text-[#F5B614]" />
+                          <span>{folder.name}</span>
+                          <span className="text-xs font-normal text-[#A9B7D6]">
+                            ({folderPages.length}
+                            {childFolders.length > 0 ? ` · ${childFolders.length} sub` : ''})
+                          </span>
+                        </button>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInlineSubfolderParentId(isAddingSub ? null : folder.id);
+                              setInlineSubfolderName('');
+                              setOpenFolders((prev) => ({ ...prev, [fKey]: true }));
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#F5B614]/45 px-2.5 py-1.5 text-xs font-medium text-[#FFE08A] hover:bg-[#F5B614]/15 cursor-pointer"
+                          >
+                            <FolderPlus className="h-3.5 w-3.5" />
+                            <span>{lang === 'bn' ? '+ সাব-ফোল্ডার' : '+ Subfolder'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const id = `page-${Date.now().toString(36)}`;
+                              const newPage: ExtraPageItem = {
+                                id,
+                                folderId: folder.id,
+                                slug: `${sanitizeSlug(folder.name)}-privacy-policy`,
+                                title: `Privacy Policy — ${folder.name}`,
+                                format: 'markdown',
+                                appName: folder.name,
+                                effectiveDate: new Date().toISOString().slice(0, 10),
+                                status: 'published',
+                                contactEmail: draft.site.email,
+                                bannerImage: '',
+                                body: '## 1. Overview\nDescribe how this application handles user data.\n\n## 2. Contact\nReach out if you have any questions.',
+                              };
+                              mutateDraft((p) => {
+                                p.extraPages.pages.unshift(newPage);
+                                return p;
+                              });
+                              setOpenFolders((prev) => ({ ...prev, [fKey]: true }));
+                              setHtmlPreviewOpen(false);
+                              setEditingExtraPageId(id);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614] px-3 py-1.5 text-xs font-semibold text-[#040C24] cursor-pointer"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            <span>{lang === 'bn' ? '+ ডকুমেন্ট' : '+ Doc'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const id = `page-${Date.now().toString(36)}`;
+                              const newPage: ExtraPageItem = {
+                                id,
+                                folderId: folder.id,
+                                slug: `${sanitizeSlug(folder.name)}-html-${Date.now().toString(36).slice(-4)}`,
+                                title: `${folder.name} — Custom HTML`,
+                                format: 'html',
+                                appName: folder.name,
+                                effectiveDate: new Date().toISOString().slice(0, 10),
+                                status: 'published',
+                                contactEmail: '',
+                                bannerImage: '',
+                                body: STARTER_EXTRA_HTML,
+                              };
+                              mutateDraft((p) => {
+                                p.extraPages.pages.unshift(newPage);
+                                return p;
+                              });
+                              setOpenFolders((prev) => ({ ...prev, [fKey]: true }));
+                              setHtmlPreviewOpen(false);
+                              setEditingExtraPageId(id);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#F5B614]/45 bg-[#040C24] px-2.5 py-1.5 text-xs font-semibold text-[#FFE08A] hover:border-[#F5B614] cursor-pointer"
+                          >
+                            <Code2 className="h-3.5 w-3.5" />
+                            <span>+ HTML</span>
+                          </button>
+
+                          <label className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#040C24] px-2.5 py-1.5 text-xs font-medium text-[#F4F6FB] hover:border-[#F5B614] cursor-pointer">
+                            <Upload className="h-3.5 w-3.5 text-[#FFE08A]" />
+                            <span>.html</span>
+                            <input
+                              type="file"
+                              accept=".html,.htm,text/html"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                e.target.value = '';
+                                if (!file) return;
+                                try {
+                                  const { html, extractedTitle, baseName } = await readUploadedHtmlFile(file);
+                                  const id = `page-${Date.now().toString(36)}`;
+                                  const newPage: ExtraPageItem = {
+                                    id,
+                                    folderId: folder.id,
+                                    slug: sanitizeSlug(baseName),
+                                    title: extractedTitle,
+                                    format: 'html',
+                                    appName: folder.name,
+                                    effectiveDate: new Date().toISOString().slice(0, 10),
+                                    status: 'published',
+                                    contactEmail: '',
+                                    bannerImage: '',
+                                    body: html,
+                                  };
+                                  mutateDraft((p) => {
+                                    p.extraPages.pages.unshift(newPage);
+                                    return p;
+                                  });
+                                  setOpenFolders((prev) => ({ ...prev, [fKey]: true }));
+                                  setHtmlPreviewOpen(false);
+                                  setEditingExtraPageId(id);
+                                  setBannerMsg({
+                                    type: 'ok',
+                                    text:
+                                      lang === 'bn'
+                                        ? `"${file.name}" লোড হয়েছে — Save/Publish চাপলে লাইভ হবে।`
+                                        : `Loaded "${file.name}" — tap Publish Live to go live.`,
+                                  });
+                                } catch (err) {
+                                  setBannerMsg({
+                                    type: 'err',
+                                    text: err instanceof Error ? err.message : String(err),
+                                  });
+                                }
+                              }}
+                            />
+                          </label>
+
+                          {renderDeleteButton(`extra-folder-${folder.id}`, () => {
+                            const toRemove = collectDescendantIds(folder.id);
+                            mutateDraft((p) => {
+                              p.extraPages.folders = p.extraPages.folders.filter(
+                                (f) => !toRemove.has(f.id)
+                              );
+                              p.extraPages.pages = p.extraPages.pages.filter(
+                                (pg) => !toRemove.has(pg.folderId)
+                              );
+                              return p;
+                            });
+                          })}
+                        </div>
+                      </div>
+
+                      {isAddingSub && (
+                        <div className="flex flex-wrap items-center gap-2 border-t border-white/10 bg-[#040C24]/70 px-5 py-3">
+                          <input
+                            type="text"
+                            value={inlineSubfolderName}
+                            onChange={(e) => setInlineSubfolderName(e.target.value)}
+                            placeholder={
+                              lang === 'bn'
+                                ? `${folder.name}-এর ভেতরে নতুন সাব-ফোল্ডারের নাম...`
+                                : `New subfolder inside ${folder.name}...`
+                            }
+                            className="min-w-0 flex-1 rounded-lg border border-white/15 bg-[#071A4A] px-3 py-1.5 text-xs text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!inlineSubfolderName.trim()) return;
+                              const sub: ExtraPageFolder = {
+                                id: `folder-${Date.now().toString(36)}`,
+                                name: inlineSubfolderName.trim(),
+                                parentId: folder.id,
+                              };
+                              mutateDraft((p) => {
+                                p.extraPages.folders.push(sub);
+                                return p;
+                              });
+                              setInlineSubfolderName('');
+                              setInlineSubfolderParentId(null);
+                            }}
+                            className="rounded-lg bg-[#F5B614] px-3.5 py-1.5 text-xs font-semibold text-[#040C24] cursor-pointer"
+                          >
+                            {lang === 'bn' ? 'তৈরি করুন' : 'Create'}
+                          </button>
+                        </div>
+                      )}
+
+                      {open && (
+                        <div className="border-t border-white/10 bg-[#040C24]/40">
+                          {folderPages.length === 0 && childFolders.length === 0 ? (
+                            <p className="px-5 py-4 text-xs text-[#A9B7D6]">{txt.emptyFolder}</p>
+                          ) : (
+                            <>
+                              {folderPages.length > 0 && (
+                                <div className="divide-y divide-white/10">
+                                  {folderPages.map((pg) => {
+                                    const pIdx = draft.extraPages.pages.findIndex((item) => item.id === pg.id);
+                                    const pageRouteHref = appHref(`/p/${pg.slug}`);
+                                    const liveUrl = `${window.location.origin}${pageRouteHref}`;
+                                    return (
+                                      <div
+                                        key={pg.id}
+                                        className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                                      >
+                                        <div className="min-w-0 flex-1">
+                                          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#F4F6FB]">
+                                            <span className="truncate">{pg.title}</span>
+                                            {pg.format === 'html' && (
+                                              <span className="rounded bg-[#F5B614]/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#FFE08A]">
+                                                HTML
+                                              </span>
+                                            )}
+                                          </p>
+                                          <p className="break-all text-xs text-[#A9B7D6]">
+                                            {pageRouteHref} · {pg.format === 'html' ? 'Custom HTML' : 'Doc'} · {pg.status}
+                                          </p>
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <button
+                                            type="button"
+                                            onClick={async () => {
+                                              await navigator.clipboard.writeText(liveUrl);
+                                              setCopiedSlug(pg.id);
+                                              window.setTimeout(() => setCopiedSlug(null), 1600);
+                                            }}
+                                            className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs text-[#A9B7D6] hover:text-[#F4F6FB] cursor-pointer"
+                                          >
+                                            {copiedSlug === pg.id ? (
+                                              <Check className="h-3.5 w-3.5 text-[#F5B614]" />
+                                            ) : (
+                                              <Copy className="h-3.5 w-3.5" />
+                                            )}
+                                            <span>{copiedSlug === pg.id ? txt.copied : txt.copyUrl}</span>
+                                          </button>
+
+                                          <a
+                                            href={pageRouteHref}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs text-[#FFE08A] hover:border-[#F5B614]"
+                                          >
+                                            <ExternalLink className="h-3.5 w-3.5" />
+                                            <span>{txt.openPage}</span>
+                                          </a>
+
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setHtmlPreviewOpen(false);
+                                              setEditingExtraPageId(pg.id);
+                                            }}
+                                            className="rounded-lg bg-[#F5B614] px-3 py-1.5 text-xs font-semibold text-[#040C24] cursor-pointer"
+                                          >
+                                            {txt.edit}
+                                          </button>
+
+                                          {renderDeleteButton(`ep-${pg.id}`, () => {
+                                            if (editingExtraPageId === pg.id) setEditingExtraPageId(null);
+                                            mutateDraft((p) => {
+                                              p.extraPages.pages.splice(pIdx, 1);
+                                              return p;
+                                            });
+                                          })}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+
+                              {childFolders.length > 0 && (
+                                <div className="space-y-3 border-t border-white/10 p-3 pl-5 sm:pl-7">
+                                  {childFolders.map((child) => renderFolderNode(child, depth + 1))}
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
                       )}
                     </div>
-                    <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <textarea
-                        rows={3}
-                        className={inputCls}
-                        value={para.en}
-                        placeholder="Paragraph (English)"
-                        onChange={(e) =>
-                          mutateDraft((p) => {
-                            p.site.about.paragraphs[idx].en = e.target.value;
-                            return p;
-                          })
-                        }
-                      />
-                      <textarea
-                        rows={3}
-                        className={inputCls}
-                        value={para.bn}
-                        placeholder="অনুচ্ছেদ (বাংলা)"
-                        onChange={(e) =>
-                          mutateDraft((p) => {
-                            p.site.about.paragraphs[idx].bn = e.target.value;
-                            return p;
-                          })
-                        }
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+                  );
+                };
 
-            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 sm:p-6">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
-                  {lang === 'bn' ? 'পথচলা ও মাইলফলক' : 'Timeline Milestones'}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() =>
-                    mutateDraft((p) => {
-                      p.site.timeline.unshift({
-                        id: `tl-${Date.now().toString(36)}`,
-                        year: String(new Date().getFullYear()),
-                        title: { en: 'New Milestone', bn: 'নতুন অর্জন' },
-                        description: { en: '', bn: '' },
-                      });
-                      return p;
-                    })
-                  }
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3.5 py-2 text-xs font-semibold text-[#040C24] cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>{txt.newItem}</span>
-                </button>
-              </div>
-              <div className="mt-4 space-y-3">
-                {draft.site.timeline.map((tl, idx) => (
-                  <div key={tl.id} className="rounded-xl border border-white/10 bg-[#040C24] p-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#F5B614]">{tl.year}</span>
-                      {renderDeleteButton(`tl-${tl.id}`, () =>
-                        mutateDraft((p) => {
-                          p.site.timeline.splice(idx, 1);
-                          return p;
-                        })
-                      )}
-                    </div>
-                    <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <input
-                        className={inputCls}
-                        value={tl.year}
-                        onChange={(e) =>
-                          mutateDraft((p) => {
-                            p.site.timeline[idx].year = e.target.value;
-                            return p;
-                          })
-                        }
-                      />
-                      <input
-                        className={inputCls}
-                        value={tl.title.en}
-                        placeholder="Title (EN)"
-                        onChange={(e) =>
-                          mutateDraft((p) => {
-                            p.site.timeline[idx].title.en = e.target.value;
-                            return p;
-                          })
-                        }
-                      />
-                      <input
-                        className={inputCls}
-                        value={tl.title.bn}
-                        placeholder="শিরোনাম (BN)"
-                        onChange={(e) =>
-                          mutateDraft((p) => {
-                            p.site.timeline[idx].title.bn = e.target.value;
-                            return p;
-                          })
-                        }
-                      />
-                    </div>
-                    <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <input
-                        className={inputCls}
-                        value={tl.description.en}
-                        placeholder="Description (English)"
-                        onChange={(e) =>
-                          mutateDraft((p) => {
-                            p.site.timeline[idx].description.en = e.target.value;
-                            return p;
-                          })
-                        }
-                      />
-                      <input
-                        className={inputCls}
-                        value={tl.description.bn}
-                        placeholder="বিবরণ (বাংলা)"
-                        onChange={(e) =>
-                          mutateDraft((p) => {
-                            p.site.timeline[idx].description.bn = e.target.value;
-                            return p;
-                          })
-                        }
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+                const rootFolders = draft.extraPages.folders.filter(
+                  (f) => !f.parentId || !folderIds.has(f.parentId)
+                );
+
+                return <div className="space-y-4">{rootFolders.map((rf) => renderFolderNode(rf, 0))}</div>;
+              })()
+            )}
           </div>
         )}
 
-        {/* ==================== SETTINGS, CUSTOMIZE & DOMAIN TAB ==================== */}
+        {/* ==================== 4. SETTINGS HUB (GENERAL / ABOUT / LINKS) ==================== */}
         {activeTab === 'settings' && (
           <div className="mt-6 space-y-6">
-            {/* Dedicated Token & Repo Settings Box */}
-            <div className="rounded-2xl border border-[#F5B614]/40 bg-[#071A4A] p-5 sm:p-6">
+            <div className="flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-[#071A4A] p-2">
+              {(
+                [
+                  {
+                    id: 'general' as SettingsSubTab,
+                    label: lang === 'bn' ? 'সাধারণ, GA4 ও কাস্টম ডোমেইন' : 'General, GA4 & Domain',
+                    icon: <Settings className="h-4 w-4" />,
+                  },
+                  {
+                    id: 'about' as SettingsSubTab,
+                    label: lang === 'bn' ? 'পরিচিতি, জীবনী ও টাইমলাইন' : 'About, Bio & Timeline',
+                    icon: <User className="h-4 w-4" />,
+                  },
+                  {
+                    id: 'links' as SettingsSubTab,
+                    label: lang === 'bn' ? 'সব লিংক ও শেয়ার সেন্টার' : 'All Links & Share Directory',
+                    icon: <Link2 className="h-4 w-4" />,
+                  },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => setSettingsSubTab(sub.id)}
+                  className={`inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer ${
+                    settingsSubTab === sub.id
+                      ? 'bg-[#F5B614] text-[#040C24]'
+                      : 'text-[#A9B7D6] hover:bg-white/5 hover:text-[#F4F6FB]'
+                  }`}
+                >
+                  {sub.icon}
+                  <span>{sub.label}</span>
+                </button>
+              ))}
+            </div>
+
+            {settingsSubTab === 'links' && (
+              <AdminLinksTab draft={draft} lang={lang} pagesHtmlUrl={pagesHtmlUrl} />
+            )}
+
+            {settingsSubTab === 'about' && (
+              <div className="space-y-6">
+                <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 sm:p-6">
+                  <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
+                    {lang === 'bn' ? 'পরিচিতি ও দক্ষতা' : 'About & Skills'}
+                  </h2>
+                  <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className={labelCls}>Headline (English)</label>
+                      <input
+                        className={inputCls}
+                        value={draft.site.about.headline.en}
+                        onChange={(e) =>
+                          mutateDraft((p) => {
+                            p.site.about.headline.en = e.target.value;
+                            return p;
+                          })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>শিরোনাম (বাংলা)</label>
+                      <input
+                        className={inputCls}
+                        value={draft.site.about.headline.bn}
+                        onChange={(e) =>
+                          mutateDraft((p) => {
+                            p.site.about.headline.bn = e.target.value;
+                            return p;
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className={labelCls}>Location (English)</label>
+                      <input
+                        className={inputCls}
+                        value={draft.site.about.location.en}
+                        onChange={(e) =>
+                          mutateDraft((p) => {
+                            p.site.about.location.en = e.target.value;
+                            return p;
+                          })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>অবস্থান (বাংলা)</label>
+                      <input
+                        className={inputCls}
+                        value={draft.site.about.location.bn}
+                        onChange={(e) =>
+                          mutateDraft((p) => {
+                            p.site.about.location.bn = e.target.value;
+                            return p;
+                          })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Focus (English)</label>
+                      <input
+                        className={inputCls}
+                        value={draft.site.about.focus.en}
+                        onChange={(e) =>
+                          mutateDraft((p) => {
+                            p.site.about.focus.en = e.target.value;
+                            return p;
+                          })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>বর্তমান লক্ষ্য (বাংলা)</label>
+                      <input
+                        className={inputCls}
+                        value={draft.site.about.focus.bn}
+                        onChange={(e) =>
+                          mutateDraft((p) => {
+                            p.site.about.focus.bn = e.target.value;
+                            return p;
+                          })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Availability (English)</label>
+                      <input
+                        className={inputCls}
+                        value={draft.site.about.availability.en}
+                        onChange={(e) =>
+                          mutateDraft((p) => {
+                            p.site.about.availability.en = e.target.value;
+                            return p;
+                          })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>কাজের প্রাপ্যতা (বাংলা)</label>
+                      <input
+                        className={inputCls}
+                        value={draft.site.about.availability.bn}
+                        onChange={(e) =>
+                          mutateDraft((p) => {
+                            p.site.about.availability.bn = e.target.value;
+                            return p;
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <label className={labelCls}>
+                    {lang === 'bn' ? 'দক্ষতা (কমা দিয়ে)' : 'Skills (comma separated)'}
+                  </label>
+                  <textarea
+                    rows={2}
+                    className={inputCls}
+                    value={draft.site.skills.join(', ')}
+                    onChange={(e) =>
+                      mutateDraft((p) => {
+                        p.site.skills = e.target.value
+                          .split(',')
+                          .map((s) => s.trim())
+                          .filter(Boolean);
+                        return p;
+                      })
+                    }
+                  />
+                </div>
+
+                {/* Bio Paragraphs */}
+                <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 sm:p-6">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
+                      {lang === 'bn' ? 'জীবনী অনুচ্ছেদসমূহ' : 'Bio Paragraphs'}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        mutateDraft((p) => {
+                          p.site.about.paragraphs.push({ en: '', bn: '' });
+                          return p;
+                        })
+                      }
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3.5 py-2 text-xs font-semibold text-[#040C24] cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>{lang === 'bn' ? 'নতুন অনুচ্ছেদ' : 'Add Paragraph'}</span>
+                    </button>
+                  </div>
+                  <div className="mt-4 space-y-3">
+                    {draft.site.about.paragraphs.map((para, idx) => (
+                      <div key={idx} className="rounded-xl border border-white/10 bg-[#040C24] p-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-[#FFE08A]">#{idx + 1}</span>
+                          {renderDeleteButton(`para-${idx}`, () =>
+                            mutateDraft((p) => {
+                              p.site.about.paragraphs.splice(idx, 1);
+                              return p;
+                            })
+                          )}
+                        </div>
+                        <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <textarea
+                            rows={3}
+                            className={inputCls}
+                            value={para.en}
+                            placeholder="Paragraph (English)"
+                            onChange={(e) =>
+                              mutateDraft((p) => {
+                                p.site.about.paragraphs[idx].en = e.target.value;
+                                return p;
+                              })
+                            }
+                          />
+                          <textarea
+                            rows={3}
+                            className={inputCls}
+                            value={para.bn}
+                            placeholder="অনুচ্ছেদ (বাংলা)"
+                            onChange={(e) =>
+                              mutateDraft((p) => {
+                                p.site.about.paragraphs[idx].bn = e.target.value;
+                                return p;
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 sm:p-6">
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
+                      {lang === 'bn' ? 'পথচলা ও মাইলফলক' : 'Timeline Milestones'}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        mutateDraft((p) => {
+                          p.site.timeline.unshift({
+                            id: `tl-${Date.now().toString(36)}`,
+                            year: String(new Date().getFullYear()),
+                            title: { en: 'New Milestone', bn: 'নতুন অর্জন' },
+                            description: { en: '', bn: '' },
+                          });
+                          return p;
+                        })
+                      }
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3.5 py-2 text-xs font-semibold text-[#040C24] cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>{txt.newItem}</span>
+                    </button>
+                  </div>
+                  <div className="mt-4 space-y-3">
+                    {draft.site.timeline.map((tl, idx) => (
+                      <div key={tl.id} className="rounded-xl border border-white/10 bg-[#040C24] p-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-[#F5B614]">{tl.year}</span>
+                          {renderDeleteButton(`tl-${tl.id}`, () =>
+                            mutateDraft((p) => {
+                              p.site.timeline.splice(idx, 1);
+                              return p;
+                            })
+                          )}
+                        </div>
+                        <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                          <input
+                            className={inputCls}
+                            value={tl.year}
+                            onChange={(e) =>
+                              mutateDraft((p) => {
+                                p.site.timeline[idx].year = e.target.value;
+                                return p;
+                              })
+                            }
+                          />
+                          <input
+                            className={inputCls}
+                            value={tl.title.en}
+                            placeholder="Title (EN)"
+                            onChange={(e) =>
+                              mutateDraft((p) => {
+                                p.site.timeline[idx].title.en = e.target.value;
+                                return p;
+                              })
+                            }
+                          />
+                          <input
+                            className={inputCls}
+                            value={tl.title.bn}
+                            placeholder="শিরোনাম (BN)"
+                            onChange={(e) =>
+                              mutateDraft((p) => {
+                                p.site.timeline[idx].title.bn = e.target.value;
+                                return p;
+                              })
+                            }
+                          />
+                        </div>
+                        <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <input
+                            className={inputCls}
+                            value={tl.description.en}
+                            placeholder="Description (English)"
+                            onChange={(e) =>
+                              mutateDraft((p) => {
+                                p.site.timeline[idx].description.en = e.target.value;
+                                return p;
+                              })
+                            }
+                          />
+                          <input
+                            className={inputCls}
+                            value={tl.description.bn}
+                            placeholder="বিবরণ (বাংলা)"
+                            onChange={(e) =>
+                              mutateDraft((p) => {
+                                p.site.timeline[idx].description.bn = e.target.value;
+                                return p;
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {settingsSubTab === 'general' && (
+              <div className="space-y-6">
+                {/* Dedicated Token & Repo Settings Box */}
+                <div className="rounded-2xl border border-[#F5B614]/40 bg-[#071A4A] p-5 sm:p-6">
               <div className="flex items-center gap-2 text-[#F5B614]">
                 <KeyRound className="h-5 w-5" />
                 <h2 className="font-display text-2xl font-bold text-[#F4F6FB]">
@@ -3941,7 +4596,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         ? 'নতুন ক্লাসিক টোকেন লিখুন (github_pat_...)'
                         : 'Enter new Classic Token (github_pat_...)'
                     }
-                    className="min-h-[44px] min-w-[240px] flex-1 rounded-xl border border-white/15 bg-[#040C24] px-3.5 py-2 text-sm text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none"
+                    className="min-h-[44px] min-w-0 w-full flex-1 sm:w-auto rounded-xl border border-white/15 bg-[#040C24] px-3.5 py-2 text-sm text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none"
                   />
                   <button
                     type="button"
@@ -4102,11 +4757,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               mutateDraft={mutateDraft}
               setBannerMsg={setBannerMsg}
             />
+              </div>
+            )}
           </div>
         )}
       </div>
 
-      {/* Mobile Studio Secondary Bottom Sheet */}
+      {/* Mobile Header Quick Actions Bottom Sheet */}
       {studioMenuOpen && (
         <div
           className="fixed inset-0 z-40 flex items-end bg-black/65 backdrop-blur-xs md:hidden"
@@ -4120,35 +4777,69 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           >
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/25" />
             <p className="px-2 pb-2 text-xs font-semibold text-[#FFE08A]">
-              {lang === 'bn' ? 'স্টুডিও টুলস ও সেটিংস' : 'Studio Tools & Customization'}
+              {lang === 'bn' ? 'দ্রুত অ্যাক্সেস ও স্টুডিও টুলস' : 'Quick Jump & Studio Tools'}
             </p>
             <div className="divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/10 bg-[#040C24]/70">
-              {(
-                [
-                  { id: 'links' as AdminTab, label: txt.tabs.links, icon: <Link2 className="h-4 w-4 text-[#F5B614]" /> },
-                  { id: 'pages' as AdminTab, label: txt.tabs.pages, icon: <FileText className="h-4 w-4 text-[#F5B614]" /> },
-                  { id: 'about' as AdminTab, label: txt.tabs.about, icon: <User className="h-4 w-4 text-[#F5B614]" /> },
-                  { id: 'settings' as AdminTab, label: txt.tabs.settings, icon: <Settings className="h-4 w-4 text-[#F5B614]" /> },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    setStudioMenuOpen(false);
-                  }}
-                  className={`flex min-h-[52px] w-full items-center justify-between px-4 text-left text-sm font-medium cursor-pointer ${
-                    activeTab === item.id ? 'bg-[#F5B614]/15 text-[#FFE08A]' : 'text-[#F4F6FB]'
-                  }`}
-                >
-                  <span className="flex items-center gap-3">
-                    {item.icon}
-                    <span>{item.label}</span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-[#A9B7D6]" />
-                </button>
-              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('sections');
+                  setSectionsSubTab('__new__');
+                  setStudioMenuOpen(false);
+                }}
+                className="flex min-h-[50px] w-full items-center justify-between px-4 text-left text-sm font-medium text-[#FFE08A] cursor-pointer"
+              >
+                <span className="flex items-center gap-3">
+                  <Sparkles className="h-4 w-4 text-[#F5B614]" />
+                  <span>{lang === 'bn' ? '+ নতুন সেকশন তৈরি করুন' : '+ Create New Section'}</span>
+                </span>
+                <ChevronRight className="h-4 w-4 text-[#A9B7D6]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('settings');
+                  setSettingsSubTab('general');
+                  setStudioMenuOpen(false);
+                }}
+                className="flex min-h-[50px] w-full items-center justify-between px-4 text-left text-sm font-medium text-[#F4F6FB] cursor-pointer"
+              >
+                <span className="flex items-center gap-3">
+                  <BarChart3 className="h-4 w-4 text-[#F5B614]" />
+                  <span>{lang === 'bn' ? 'সাধারণ, GA4 ও কাস্টম ডোমেইন' : 'General, GA4 & Domain'}</span>
+                </span>
+                <ChevronRight className="h-4 w-4 text-[#A9B7D6]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('settings');
+                  setSettingsSubTab('about');
+                  setStudioMenuOpen(false);
+                }}
+                className="flex min-h-[50px] w-full items-center justify-between px-4 text-left text-sm font-medium text-[#F4F6FB] cursor-pointer"
+              >
+                <span className="flex items-center gap-3">
+                  <User className="h-4 w-4 text-[#F5B614]" />
+                  <span>{lang === 'bn' ? 'পরিচিতি, জীবনী ও টাইমলাইন' : 'About, Bio & Timeline'}</span>
+                </span>
+                <ChevronRight className="h-4 w-4 text-[#A9B7D6]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('settings');
+                  setSettingsSubTab('links');
+                  setStudioMenuOpen(false);
+                }}
+                className="flex min-h-[50px] w-full items-center justify-between px-4 text-left text-sm font-medium text-[#F4F6FB] cursor-pointer"
+              >
+                <span className="flex items-center gap-3">
+                  <Link2 className="h-4 w-4 text-[#F5B614]" />
+                  <span>{lang === 'bn' ? 'সব লিংক ও শেয়ার সেন্টার' : 'All Links & Share'}</span>
+                </span>
+                <ChevronRight className="h-4 w-4 text-[#A9B7D6]" />
+              </button>
             </div>
 
             <div className="mt-3 grid grid-cols-3 gap-2">
@@ -4189,17 +4880,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         </div>
       )}
 
-      {/* Fixed Mobile Bottom Navigation Bar (5 tabs, 62px) */}
+      {/* Fixed Mobile Bottom Navigation Bar (Exact 4 Core Hubs, 62px) */}
       <nav
         aria-label="Mobile Admin Navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid h-[62px] grid-cols-5 border-t border-white/15 bg-[#051030]/95 backdrop-blur-md md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid h-[62px] grid-cols-4 border-t border-white/15 bg-[#051030]/95 backdrop-blur-md md:hidden"
       >
         {(
           [
-            { id: 'overview', label: lang === 'bn' ? 'হোম' : 'Home', icon: <LayoutDashboard className="h-4 w-4" /> },
-            { id: 'projects', label: lang === 'bn' ? 'প্রজেক্ট' : 'Projects', icon: <FolderKanban className="h-4 w-4" /> },
-            { id: 'writings', label: lang === 'bn' ? 'লেখা' : 'Writings', icon: <BookOpen className="h-4 w-4" /> },
-            { id: 'store', label: lang === 'bn' ? 'স্টোর' : 'Store', icon: <ShoppingBag className="h-4 w-4" /> },
+            { id: 'home' as AdminTab, label: txt.tabs.home, icon: <LayoutDashboard className="h-4 w-4" /> },
+            { id: 'pages' as AdminTab, label: txt.tabs.pages, icon: <FileText className="h-4 w-4" /> },
+            { id: 'sections' as AdminTab, label: txt.tabs.sections, icon: <Layers className="h-4 w-4" /> },
+            { id: 'settings' as AdminTab, label: txt.tabs.settings, icon: <Settings className="h-4 w-4" /> },
           ] as const
         ).map((item) => {
           const isCurrent = !studioMenuOpen && activeTab === item.id;
@@ -4211,26 +4902,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 setStudioMenuOpen(false);
                 setActiveTab(item.id);
               }}
-              className={`flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer whitespace-nowrap ${
+              className={`flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium cursor-pointer whitespace-nowrap ${
                 isCurrent ? 'text-[#F5B614]' : 'text-[#A9B7D6]'
               }`}
             >
               {item.icon}
-              <span>{item.label}</span>
+              <span className="truncate max-w-full">{item.label}</span>
             </button>
           );
         })}
-
-        <button
-          type="button"
-          onClick={() => setStudioMenuOpen((prev) => !prev)}
-          className={`flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer whitespace-nowrap ${
-            studioMenuOpen || isStudioSecondaryActive ? 'text-[#F5B614]' : 'text-[#A9B7D6]'
-          }`}
-        >
-          <LayoutGrid className="h-4 w-4" />
-          <span>{lang === 'bn' ? 'স্টুডিও' : 'Studio'}</span>
-        </button>
       </nav>
     </div>
   );

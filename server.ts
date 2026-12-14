@@ -7,6 +7,7 @@ import { renderToString } from 'react-dom/server';
 import sharp from 'sharp';
 import type { PortfolioBundle, SiteConfig } from './src/types/portfolio';
 import {
+  normalizeCustomSections,
   normalizeExtraPages,
   normalizeProjects,
   normalizeSiteConfig,
@@ -16,6 +17,8 @@ import {
 import { renderDocumentHtml } from './src/utils/htmlRender';
 import {
   buildPageMeta,
+  findCustomSectionBySlug,
+  findCustomSectionItemBySlug,
   findProjectBySlug,
   findStoreProductBySlug,
   findWritingBySlug,
@@ -34,12 +37,13 @@ async function loadDiskBundle(): Promise<PortfolioBundle> {
       return fallback;
     }
   };
-  const [rawSite, rawProjects, rawWritings, rawStore, rawPages] = await Promise.all([
+  const [rawSite, rawProjects, rawWritings, rawStore, rawPages, rawSections] = await Promise.all([
     readJson('site.json', {}),
     readJson('projects.json', []),
     readJson('writings.json', []),
     readJson('store.json', []),
     readJson('pages.json', { folders: [], pages: [] }),
+    readJson('sections.json', { sections: [], items: [] }),
   ]);
   return {
     site: normalizeSiteConfig(rawSite as Partial<SiteConfig>),
@@ -47,6 +51,7 @@ async function loadDiskBundle(): Promise<PortfolioBundle> {
     writings: normalizeWritings(rawWritings),
     store: normalizeStore(rawStore),
     extraPages: normalizeExtraPages(rawPages),
+    customSections: normalizeCustomSections(rawSections),
   };
 }
 
@@ -116,6 +121,25 @@ function getLegacyRedirectTarget(reqPath: string, bundle?: PortfolioBundle): str
     }
   }
 
+  const customMatch = stripped.match(/^\/([^/]+)\/([^/]+)$/);
+  if (customMatch && bundle) {
+    const secSlug = decodeURIComponent(customMatch[1]);
+    const rawKey = decodeURIComponent(customMatch[2]);
+    const sec = findCustomSectionBySlug(bundle.customSections.sections, secSlug);
+    if (sec) {
+      const secItems = bundle.customSections.items.filter(
+        (it) => it.sectionId === sec.id && it.status === 'published'
+      );
+      const item = findCustomSectionItemBySlug(secItems, rawKey);
+      if (item) {
+        const canonicalSlug = item.slug || item.id;
+        if (rawKey !== canonicalSlug) {
+          return `${prefix}/${sec.slug}/${canonicalSlug}/`;
+        }
+      }
+    }
+  }
+
   return null;
 }
 
@@ -126,12 +150,18 @@ async function startServer() {
 
   app.use(async (req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    if (/\.[a-z0-9]+$/i.test(req.path) || /^\/(assets|data|og|p|admin)(\/|$)/i.test(req.path)) {
+      return next();
+    }
+    const isTwoSegmentRoute = /^\/(bn\/)?[^/]+\/[^/]+\/?$/i.test(req.path);
     const mayBeRoute =
       /^\/(portfolio|en)(\/|$)/i.test(req.path) ||
-      /^\/(bn\/)?(apps|projects|writings|store)(\/|$)/i.test(req.path);
+      /^\/(bn\/)?(apps|projects|writings|store)(\/|$)/i.test(req.path) ||
+      isTwoSegmentRoute;
     if (!mayBeRoute) return next();
 
-    const needsBundle = /^\/(bn\/)?(apps|projects|writings|store)\/[^/]+/i.test(req.path);
+    const needsBundle =
+      /^\/(bn\/)?(apps|projects|writings|store)\/[^/]+/i.test(req.path) || isTwoSegmentRoute;
     const bundle = needsBundle ? await loadDiskBundle() : undefined;
     const redirectTarget = getLegacyRedirectTarget(req.path, bundle);
     if (redirectTarget) {
@@ -158,6 +188,7 @@ async function startServer() {
 
         const mod = (await vite.ssrLoadModule('/src/PortfolioShell.tsx')) as {
           parseRouteFromLocation: typeof import('./src/PortfolioShell').parseRouteFromLocation;
+          resolveRouteWithCustomSections: typeof import('./src/PortfolioShell').resolveRouteWithCustomSections;
           PortfolioShell: typeof import('./src/PortfolioShell').PortfolioShell;
         };
 
@@ -174,8 +205,15 @@ async function startServer() {
         }
 
         const bundle = await loadDiskBundle();
+        const resolved = mod.resolveRouteWithCustomSections(
+          parsed.route,
+          parsed.canonicalPath,
+          bundle.customSections.sections
+        );
+        const effectiveRoute = resolved.route;
+        const effectiveCanonical = resolved.canonicalPath;
         const origin = `${req.protocol}://${req.get('host') || 'localhost:3000'}`;
-        const meta = buildPageMeta(parsed.route, parsed.canonicalPath, parsed.lang, bundle, origin);
+        const meta = buildPageMeta(effectiveRoute, effectiveCanonical, parsed.lang, bundle, origin);
         if (meta.ogImage.startsWith(`${origin}/`)) {
           const relImg = decodeURIComponent(
             meta.ogImage.slice(origin.length + 1).split('?')[0].split('#')[0]
@@ -201,8 +239,8 @@ async function startServer() {
           React.createElement(mod.PortfolioShell, {
             bundle,
             lang: parsed.lang,
-            route: parsed.route,
-            canonicalPath: parsed.canonicalPath,
+            route: effectiveRoute,
+            canonicalPath: effectiveCanonical,
           })
         );
         const finalHtml = renderDocumentHtml({
@@ -214,7 +252,7 @@ async function startServer() {
           bundle,
         });
 
-        const status = parsed.route.view === 'not-found' ? 404 : 200;
+        const status = effectiveRoute.view === 'not-found' ? 404 : 200;
         if (req.method === 'HEAD') {
           return res.status(status).set({ 'Content-Type': 'text/html' }).end();
         }

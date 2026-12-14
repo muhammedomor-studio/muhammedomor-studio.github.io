@@ -1,6 +1,9 @@
 import {
   AnalyticsConfig,
   AnimationTimings,
+  CustomSectionDefinition,
+  CustomSectionItem,
+  CustomSectionsData,
   ExtraPagesData,
   PortfolioBundle,
   ProjectItem,
@@ -160,6 +163,7 @@ export function normalizeProjects(raw: unknown): ProjectItem[] {
       featured: Boolean(p.featured),
       tags: Array.isArray(p.tags) ? p.tags : [],
       image: p.image || '',
+      videoUrl: p.videoUrl || '',
       link: p.link || '',
       repoLink: p.repoLink || '',
       year: p.year || '',
@@ -186,6 +190,7 @@ export function normalizeWritings(raw: unknown): WritingItem[] {
       status: w.status || 'published',
       featured: Boolean(w.featured),
       coverImage: w.coverImage || '',
+      videoUrl: w.videoUrl || '',
       publishedAt: w.publishedAt || '',
       tags: Array.isArray(w.tags) ? w.tags : [],
       excerpt: { en: w.excerpt?.en || w.excerpt?.bn || '', bn: w.excerpt?.bn || w.excerpt?.en || '' },
@@ -212,6 +217,7 @@ export function normalizeStore(raw: unknown): StoreProduct[] {
       originalPriceBDT: s.originalPriceBDT,
       priceUSD: s.priceUSD,
       image: s.image || '',
+      videoUrl: s.videoUrl || '',
       summary: { en: s.summary?.en || s.summary?.bn || '', bn: s.summary?.bn || s.summary?.en || '' },
       description: {
         en: s.description?.en || s.description?.bn || '',
@@ -228,6 +234,100 @@ export function normalizeStore(raw: unknown): StoreProduct[] {
       },
     };
   });
+}
+
+const RESERVED_SECTION_SLUGS = new Set([
+  'apps',
+  'projects',
+  'writings',
+  'store',
+  'about',
+  'contact',
+  'admin',
+  'p',
+  'bn',
+  'en',
+  'assets',
+  'data',
+]);
+
+export function sanitizeCustomSectionSlug(raw: string): string {
+  const clean = toCleanSlug(raw || 'section');
+  if (RESERVED_SECTION_SLUGS.has(clean)) {
+    return `${clean}-hub`;
+  }
+  return clean;
+}
+
+export function normalizeCustomSections(raw: unknown): CustomSectionsData {
+  const cs = (raw || {}) as Partial<CustomSectionsData>;
+  const rawSections = Array.isArray(cs.sections) ? cs.sections : [];
+  const rawItems = Array.isArray(cs.items) ? cs.items : [];
+
+  const sections: CustomSectionDefinition[] = rawSections.map((sec, idx) => {
+    const s = (sec || {}) as Partial<CustomSectionDefinition>;
+    const titleEn = s.title?.en || s.title?.bn || `Section ${idx + 1}`;
+    const titleBn = s.title?.bn || s.title?.en || `সেকশন ${idx + 1}`;
+    const template =
+      s.template === 'showcase' || s.template === 'catalog' ? s.template : 'editorial';
+    return {
+      id: s.id || `sec-${idx + 1}`,
+      slug: sanitizeCustomSectionSlug(s.slug || titleEn || `section-${idx + 1}`),
+      title: { en: titleEn, bn: titleBn },
+      subtitle: {
+        en: s.subtitle?.en || s.subtitle?.bn || '',
+        bn: s.subtitle?.bn || s.subtitle?.en || '',
+      },
+      template,
+      enabled: s.enabled !== false,
+      showInNavbar: s.showInNavbar !== false,
+      showOnHome: s.showOnHome !== false,
+      order: typeof s.order === 'number' ? s.order : idx + 1,
+    };
+  });
+
+  const items: CustomSectionItem[] = rawItems.map((it) => {
+    const item = (it || {}) as Partial<CustomSectionItem>;
+    const rawId = item.id || `citem-${Math.random().toString(36).slice(2)}`;
+    const slug = toCleanSlug(item.slug || rawId || item.title?.en || 'item');
+    return {
+      id: rawId,
+      sectionId: item.sectionId || sections[0]?.id || '',
+      slug,
+      legacyIds: Array.isArray(item.legacyIds) ? item.legacyIds : [],
+      title: {
+        en: item.title?.en || item.title?.bn || 'Untitled',
+        bn: item.title?.bn || item.title?.en || 'শিরোনামহীন',
+      },
+      category: item.category || 'general',
+      folder: item.folder || '',
+      primaryLang: item.primaryLang || 'bn',
+      status: item.status === 'draft' ? 'draft' : 'published',
+      featured: Boolean(item.featured),
+      publishedAt: item.publishedAt || '',
+      coverImage: item.coverImage || '',
+      videoUrl: item.videoUrl || '',
+      tags: Array.isArray(item.tags) ? item.tags : [],
+      excerpt: {
+        en: item.excerpt?.en || item.excerpt?.bn || '',
+        bn: item.excerpt?.bn || item.excerpt?.en || '',
+      },
+      content: {
+        en: item.content?.en || item.content?.bn || '',
+        bn: item.content?.bn || item.content?.en || '',
+      },
+      actionLabel: item.actionLabel
+        ? {
+            en: item.actionLabel.en || item.actionLabel.bn || 'Open Link',
+            bn: item.actionLabel.bn || item.actionLabel.en || 'লিংক খুলুন',
+          }
+        : undefined,
+      actionUrl: item.actionUrl || '',
+      priceBDT: typeof item.priceBDT === 'number' ? item.priceBDT : undefined,
+    };
+  });
+
+  return { sections, items };
 }
 
 export function normalizeExtraPages(raw: unknown): ExtraPagesData {
@@ -340,12 +440,13 @@ export async function loadPortfolioBundle(): Promise<PortfolioBundle> {
     ? { repo: DEFAULT_PUBLIC_REPO, sha: '' }
     : await resolveLatestCommitTarget();
 
-  const [rawSite, rawProjects, rawWritings, rawStore, rawPages] = await Promise.all([
+  const [rawSite, rawProjects, rawWritings, rawStore, rawPages, rawSections] = await Promise.all([
     fetchLiveOrStatic<unknown>('data/site.json', target),
     fetchLiveOrStatic<unknown>('data/projects.json', target),
     fetchLiveOrStatic<unknown>('data/writings.json', target),
     fetchLiveOrStatic<unknown>('data/store.json', target),
     fetchLiveOrStatic<unknown>('data/pages.json', target).catch(() => ({ folders: [], pages: [] })),
+    fetchLiveOrStatic<unknown>('data/sections.json', target).catch(() => ({ sections: [], items: [] })),
   ]);
 
   return {
@@ -354,5 +455,6 @@ export async function loadPortfolioBundle(): Promise<PortfolioBundle> {
     writings: normalizeWritings(rawWritings),
     store: normalizeStore(rawStore),
     extraPages: normalizeExtraPages(rawPages),
+    customSections: normalizeCustomSections(rawSections),
   };
 }

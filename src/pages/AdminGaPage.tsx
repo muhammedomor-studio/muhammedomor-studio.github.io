@@ -10,14 +10,18 @@ import {
   Globe,
   LayoutGrid,
   Lock,
+  MapPin,
   Plus,
   RefreshCw,
   Save,
+  Search,
   Settings,
   ShieldAlert,
   ShoppingBag,
+  Sparkles,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
 import {
   AnalyticsConfig,
@@ -29,10 +33,13 @@ import { DEFAULT_ANALYTICS_CONFIG } from '../utils/dataLoader';
 import {
   downloadCsvContent,
   fetchGa4DashboardSnapshot,
+  fetchGa4PageDrilldown,
   formatDurationCompact,
   formatPercent,
   GaDashboardSnapshot,
   GaDatePreset,
+  GaDrilldownReport,
+  GaDrilldownTarget,
   GaPageRow,
   requestGa4AccessToken,
   resolveGaDateRange,
@@ -121,6 +128,12 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
   const [reportBusy, setReportBusy] = useState(false);
   const [reportError, setReportError] = useState('');
   const [snapshot, setSnapshot] = useState<GaDashboardSnapshot | null>(null);
+
+  // Per-Section / Per-Link Drill-Down Modal
+  const [drilldownTarget, setDrilldownTarget] = useState<GaDrilldownTarget | null>(null);
+  const [drilldownBusy, setDrilldownBusy] = useState(false);
+  const [drilldownError, setDrilldownError] = useState('');
+  const [drilldownReport, setDrilldownReport] = useState<GaDrilldownReport | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -262,7 +275,58 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
     setGoogleToken('');
     setGoogleTokenExpiry(0);
     setSnapshot(null);
+    setDrilldownTarget(null);
+    setDrilldownReport(null);
   };
+
+  const openDrilldown = useCallback(
+    async (target: GaDrilldownTarget) => {
+      setDrilldownTarget(target);
+      setDrilldownError('');
+      setDrilldownReport(null);
+
+      if (!googleToken || Date.now() >= googleTokenExpiry - 10_000) {
+        setDrilldownError(
+          isBn
+            ? 'বিস্তারিত রিপোর্ট দেখতে অনুগ্রহ করে Google অ্যাকাউন্ট দিয়ে পুনরায় সাইন ইন করুন।'
+            : 'Please sign in with Google again to inspect this detailed report.'
+        );
+        return;
+      }
+      if (!activePropertyId || !/^\d{4,}$/.test(activePropertyId)) {
+        setDrilldownError(
+          isBn ? 'সঠিক GA4 Numeric Property ID কনফিগার করা নেই।' : 'Valid numeric GA4 Property ID is required.'
+        );
+        return;
+      }
+
+      const { startDate, endDate } = resolveGaDateRange(datePreset, customStart, customEnd);
+      setDrilldownBusy(true);
+      try {
+        const res = await fetchGa4PageDrilldown({
+          propertyId: activePropertyId,
+          accessToken: googleToken,
+          startDate,
+          endDate,
+          hostFilter,
+          matchType: target.kind === 'section' ? 'SECTION' : 'EXACT',
+          pathOrPrefix: target.pathOrPrefix,
+          title: target.title,
+        });
+        setDrilldownReport(res);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (/401|UNAUTHENTICATED|invalid_token/i.test(msg)) {
+          setGoogleToken('');
+          setGoogleTokenExpiry(0);
+        }
+        setDrilldownError(msg);
+      } finally {
+        setDrilldownBusy(false);
+      }
+    },
+    [activePropertyId, customEnd, customStart, datePreset, googleToken, googleTokenExpiry, hostFilter, isBn]
+  );
 
   const handleSaveAnalyticsSettings = async () => {
     if (!sessionCfg) return;
@@ -428,6 +492,9 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
       enabled: boolean;
       targetTab: GaTab;
       order: number;
+      isCustomSection?: boolean;
+      itemCount: number;
+      customSlug?: string;
     };
     const secFlags = bundle.site.sections;
     const seeds: SectionSeed[] = [
@@ -439,6 +506,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
         enabled: true,
         targetTab: 'pages',
         order: 1,
+        itemCount: 1,
       },
       {
         key: 'projects',
@@ -448,6 +516,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
         enabled: Boolean(secFlags.projectsEnabled),
         targetTab: 'projects',
         order: 2,
+        itemCount: bundle.projects.length,
       },
       {
         key: 'writings',
@@ -457,6 +526,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
         enabled: Boolean(secFlags.writingsEnabled),
         targetTab: 'writings',
         order: 3,
+        itemCount: bundle.writings.length,
       },
       {
         key: 'store',
@@ -466,6 +536,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
         enabled: Boolean(secFlags.storeEnabled),
         targetTab: 'store',
         order: 4,
+        itemCount: bundle.store.length,
       },
       {
         key: 'about',
@@ -475,6 +546,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
         enabled: Boolean(secFlags.aboutEnabled),
         targetTab: 'pages',
         order: 5,
+        itemCount: 1,
       },
       {
         key: 'contact',
@@ -484,6 +556,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
         enabled: Boolean(secFlags.contactEnabled),
         targetTab: 'pages',
         order: 6,
+        itemCount: 1,
       },
       {
         key: 'extra-pages',
@@ -493,8 +566,31 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
         enabled: bundle.extraPages.pages.some((p) => p.status === 'published'),
         targetTab: 'pages',
         order: 7,
+        itemCount: bundle.extraPages.pages.length,
       },
     ];
+
+    const customSlugToKey = new Map<string, string>();
+    const customSections = bundle.customSections?.sections || [];
+    const customItems = bundle.customSections?.items || [];
+    customSections.forEach((csec, idx) => {
+      const cleanSlug = (csec.slug || '').replace(/^\/+|\/+$/g, '').toLowerCase();
+      if (!cleanSlug) return;
+      const key = `csec:${csec.id}`;
+      customSlugToKey.set(cleanSlug, key);
+      seeds.push({
+        key,
+        labelEn: csec.title.en || cleanSlug,
+        labelBn: csec.title.bn || csec.title.en || cleanSlug,
+        pathPrefix: `/${cleanSlug}`,
+        enabled: Boolean(csec.enabled),
+        targetTab: 'pages',
+        order: 10 + idx,
+        isCustomSection: true,
+        itemCount: customItems.filter((it) => it.sectionId === csec.id).length,
+        customSlug: cleanSlug,
+      });
+    });
 
     const map = new Map<
       string,
@@ -506,7 +602,9 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
         enabled: boolean;
         targetTab: GaTab;
         order: number;
+        isCustomSection: boolean;
         isCustomDiscovered: boolean;
+        itemCount: number;
         views: number;
         users: number;
         totalSec: number;
@@ -518,6 +616,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
     for (const s of seeds) {
       map.set(s.key, {
         ...s,
+        isCustomSection: Boolean(s.isCustomSection),
         isCustomDiscovered: false,
         views: 0,
         users: 0,
@@ -541,6 +640,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
         else if (firstSeg === 'about') secKey = 'about';
         else if (firstSeg === 'contact') secKey = 'contact';
         else if (firstSeg === 'p') secKey = 'extra-pages';
+        else if (customSlugToKey.has(firstSeg)) secKey = customSlugToKey.get(firstSeg)!;
         else secKey = `route:${firstSeg}`;
 
         if (!map.has(secKey)) {
@@ -557,7 +657,9 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
             enabled: true,
             targetTab: 'pages',
             order: 50,
+            isCustomSection: false,
             isCustomDiscovered: true,
+            itemCount: 0,
             views: 0,
             users: 0,
             totalSec: 0,
@@ -590,7 +692,16 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
             b.pathPrefix.toLowerCase().includes(q)
       )
       .sort((a, b) => (b.views !== a.views ? b.views - a.views : a.order - b.order));
-  }, [snapshot, bundle.site.sections, bundle.extraPages.pages, searchQuery]);
+  }, [
+    snapshot,
+    bundle.site.sections,
+    bundle.projects.length,
+    bundle.writings.length,
+    bundle.store.length,
+    bundle.extraPages.pages,
+    bundle.customSections,
+    searchQuery,
+  ]);
 
   const filteredAllPages = useMemo(() => {
     if (!snapshot) return [];
@@ -640,10 +751,78 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
     downloadCsvContent(`${name}-${dateStamp}.csv`, csv);
   };
 
+  const exportDrilldownCsv = () => {
+    if (!drilldownReport) return;
+    const rows: Array<Array<string | number>> = [];
+    rows.push([
+      'Summary',
+      drilldownReport.title,
+      drilldownReport.pathOrPrefix,
+      drilldownReport.totalViews,
+      drilldownReport.totalUsers,
+      drilldownReport.totalSessions,
+      Math.round(drilldownReport.avgEngagementPerViewSec),
+      formatPercent(drilldownReport.engagementRate),
+    ]);
+    for (const c of drilldownReport.countries) {
+      rows.push([
+        'Country & City',
+        c.country,
+        c.city,
+        c.screenPageViews,
+        c.activeUsers,
+        c.sessions,
+        Math.round(c.userEngagementDurationSec),
+        '',
+      ]);
+    }
+    for (const s of drilldownReport.sources) {
+      rows.push([
+        'Source & Referrer',
+        s.sourceMedium,
+        s.pageReferrer,
+        s.screenPageViews,
+        s.activeUsers,
+        s.sessions,
+        '',
+        formatPercent(s.engagementRate),
+      ]);
+    }
+    for (const t of drilldownReport.tech) {
+      rows.push([
+        'Device & Tech',
+        `${t.deviceCategory} / ${t.operatingSystem}`,
+        t.browser,
+        t.screenPageViews,
+        t.activeUsers,
+        t.sessions,
+        '',
+        '',
+      ]);
+    }
+    for (const p of drilldownReport.subPages) {
+      rows.push([
+        'Matching Link',
+        p.pageTitle,
+        p.pagePath,
+        p.screenPageViews,
+        p.activeUsers,
+        '',
+        Math.round(p.avgEngagementPerViewSec),
+        formatPercent(p.engagementRate),
+      ]);
+    }
+    const safeSlug = drilldownReport.pathOrPrefix.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'home';
+    const csv = rowsToCsv(
+      ['Type', 'Label', 'Detail / URL / City', 'Views', 'Users', 'Sessions', 'Time (sec)', 'Eng Rate'],
+      rows
+    );
+    downloadCsvContent(`drilldown-${safeSlug}-${dateStamp}.csv`, csv);
+  };
+
   const exportFullReportCsv = () => {
     if (!snapshot) return;
     const rows: Array<Array<string | number>> = [];
-    rows.push(['Section', 'Metric / Label', 'Detail / Path', 'Domain', 'Views / Count', 'Users', 'Sessions', 'Avg / Total Time (sec)', 'Rate']);
     rows.push([
       'Overview',
       'Period Summary',
@@ -684,7 +863,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
     }
     const csv = rowsToCsv(
       ['Section', 'Label', 'Detail / Path', 'Domain', 'Page Views', 'Users', 'Sessions', 'Time (sec)', 'Rate'],
-      rows.slice(1)
+      rows
     );
     downloadCsvContent(`portfolio-full-analytics-${dateStamp}.csv`, csv);
   };
@@ -751,28 +930,28 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
     'mt-1 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#040C24] px-3.5 py-2 text-sm text-[#F4F6FB] focus:border-[#F5B614] focus:outline-none';
 
   return (
-    <div className="min-h-screen bg-[#040C24] text-[#F4F6FB]">
+    <div className="min-h-screen overflow-x-hidden bg-[#040C24] pb-10 text-[#F4F6FB]">
       {/* Sticky Top Header Bar */}
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#051030]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 px-3 py-3 sm:px-6">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
             <a
               href={appHref('/admin/')}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#040C24] px-3 py-1.5 text-xs font-medium text-[#FFE08A] hover:border-[#F5B614] whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#040C24] px-2.5 py-1.5 text-xs font-medium text-[#FFE08A] hover:border-[#F5B614] whitespace-nowrap shrink-0 sm:px-3"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>{isBn ? 'মূল অ্যাডমিন' : 'Admin Studio'}</span>
+              <span>{isBn ? 'মূল অ্যাডমিন' : 'Admin'}</span>
             </a>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 text-xs text-[#A9B7D6]">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 text-[11px] text-[#A9B7D6]">
                 <span className="truncate">{bundle.site.name}</span>
-                <span>/</span>
-                <span className="text-[#FFE08A] font-medium">Analytics Data API</span>
+                <span className="shrink-0">/</span>
+                <span className="shrink-0 text-[#FFE08A] font-medium">GA4 API</span>
               </div>
-              <h1 className="font-display truncate text-base font-bold text-[#F4F6FB] sm:text-lg">
+              <h1 className="font-display truncate text-sm font-bold text-[#F4F6FB] sm:text-lg">
                 {activeProfile.label}
                 {activePropertyId ? (
-                  <span className="ml-2 font-mono text-xs font-normal text-[#A9B7D6]">
+                  <span className="ml-1.5 font-mono text-[11px] font-normal text-[#A9B7D6]">
                     #{activePropertyId}
                   </span>
                 ) : null}
@@ -780,11 +959,11 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={onToggleLang}
-              className="min-h-[40px] rounded-xl border border-white/15 bg-[#040C24] px-3 text-xs font-semibold text-[#FFE08A] hover:border-[#F5B614] cursor-pointer whitespace-nowrap"
+              className="min-h-[38px] rounded-xl border border-white/15 bg-[#040C24] px-2.5 text-xs font-semibold text-[#FFE08A] hover:border-[#F5B614] cursor-pointer whitespace-nowrap sm:px-3"
             >
               {isBn ? 'EN' : 'বাংলা'}
             </button>
@@ -792,10 +971,11 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
               <button
                 type="button"
                 onClick={exportFullReportCsv}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#F5B614]/45 bg-[#071A4A] px-3.5 text-xs font-semibold text-[#FFE08A] hover:bg-[#F5B614] hover:text-[#040C24] cursor-pointer whitespace-nowrap"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#F5B614]/45 bg-[#071A4A] px-2.5 text-xs font-semibold text-[#FFE08A] hover:bg-[#F5B614] hover:text-[#040C24] cursor-pointer whitespace-nowrap sm:px-3.5"
               >
                 <Download className="h-3.5 w-3.5" />
-                <span>{isBn ? 'সম্পূর্ণ CSV' : 'Export Full CSV'}</span>
+                <span className="hidden xs:inline">{isBn ? 'সম্পূর্ণ CSV' : 'Full CSV'}</span>
+                <span className="xs:hidden">CSV</span>
               </button>
             )}
             {isGoogleConnected && (
@@ -803,7 +983,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                 type="button"
                 disabled={reportBusy}
                 onClick={() => void loadReports()}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3.5 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer whitespace-nowrap sm:px-3.5"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${reportBusy ? 'animate-spin' : ''}`} />
                 <span>{isBn ? 'রিফ্রেশ' : 'Refresh'}</span>
@@ -813,10 +993,10 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
         </div>
       </header>
 
-      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-5">
+      <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-6 space-y-5">
         {statusBanner && (
           <div
-            className={`rounded-xl border px-4 py-3 text-xs font-medium ${
+            className={`rounded-xl border px-4 py-3 text-xs font-medium break-words ${
               statusBanner.type === 'ok'
                 ? 'border-emerald-400/40 bg-emerald-950/50 text-emerald-200'
                 : 'border-red-400/40 bg-red-950/50 text-red-200'
@@ -827,16 +1007,16 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
         )}
 
         {/* Controls Bar: Domain / Property Selector + Date Range + Google Connection */}
-        <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-4 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* Tab Strip */}
+        <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-3.5 sm:p-4 space-y-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            {/* Tab Strip — wraps neatly without horizontal scroll overflow */}
             <div className="flex flex-wrap items-center gap-1.5">
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer sm:px-3.5 ${
                     activeTab === tab.id
                       ? 'bg-[#F5B614] text-[#040C24]'
                       : 'border border-white/10 bg-[#040C24]/70 text-[#A9B7D6] hover:text-[#FFE08A]'
@@ -853,20 +1033,20 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
               {isGoogleConnected ? (
                 <>
                   <span className="inline-flex items-center gap-1.5 text-xs text-emerald-300">
-                    <Check className="h-3.5 w-3.5" />
+                    <Check className="h-3.5 w-3.5 shrink-0" />
                     <span>{isBn ? 'Google Data API সংযুক্ত' : 'Google Connected'}</span>
                   </span>
                   <button
                     type="button"
                     onClick={() => void handleGoogleSignIn('select_account')}
-                    className="min-h-[38px] rounded-xl border border-white/15 bg-[#040C24] px-3 text-xs text-[#A9B7D6] hover:border-[#F5B614] hover:text-[#FFE08A] cursor-pointer whitespace-nowrap"
+                    className="min-h-[36px] rounded-xl border border-white/15 bg-[#040C24] px-3 text-xs text-[#A9B7D6] hover:border-[#F5B614] hover:text-[#FFE08A] cursor-pointer whitespace-nowrap"
                   >
                     {isBn ? 'অ্যাকাউন্ট বদলান' : 'Switch Account'}
                   </button>
                   <button
                     type="button"
                     onClick={handleGoogleSignOut}
-                    className="min-h-[38px] rounded-xl border border-red-400/35 px-3 text-xs text-red-200 hover:bg-red-950/40 cursor-pointer whitespace-nowrap"
+                    className="min-h-[36px] rounded-xl border border-red-400/35 px-3 text-xs text-red-200 hover:bg-red-950/40 cursor-pointer whitespace-nowrap"
                   >
                     {isBn ? 'ডিসকানেক্ট' : 'Disconnect'}
                   </button>
@@ -876,9 +1056,9 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                   type="button"
                   disabled={authBusy}
                   onClick={() => void handleGoogleSignIn('')}
-                  className="inline-flex min-h-[42px] items-center gap-2.5 rounded-xl border border-white/20 bg-white px-4 py-2 text-xs font-semibold text-slate-900 shadow-sm hover:bg-slate-100 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  className="inline-flex w-full sm:w-auto min-h-[42px] items-center justify-center gap-2.5 rounded-xl border border-white/20 bg-white px-4 py-2 text-xs font-semibold text-slate-900 shadow-sm hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
                 >
-                  <svg className="h-4 w-4" viewBox="0 0 48 48" aria-hidden="true">
+                  <svg className="h-4 w-4 shrink-0" viewBox="0 0 48 48" aria-hidden="true">
                     <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
                     <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
                     <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
@@ -900,14 +1080,14 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
 
           {/* Date Range + Domain Filter Row */}
           {activeTab !== 'settings' && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
+            <div className="flex flex-col gap-3 border-t border-white/10 pt-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap items-center gap-1.5">
                 {PRESET_OPTIONS.map((p) => (
                   <button
                     key={p.id}
                     type="button"
                     onClick={() => setDatePreset(p.id)}
-                    className={`min-h-[36px] rounded-lg px-3 py-1 text-xs font-medium cursor-pointer whitespace-nowrap ${
+                    className={`min-h-[34px] rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer whitespace-nowrap ${
                       datePreset === p.id
                         ? 'bg-[#FFE08A] text-[#040C24]'
                         : 'border border-white/15 bg-[#040C24] text-[#A9B7D6] hover:text-white'
@@ -917,25 +1097,25 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                   </button>
                 ))}
                 {datePreset === 'custom' && (
-                  <div className="flex items-center gap-1.5">
+                  <div className="mt-1 flex w-full flex-wrap items-center gap-1.5 sm:mt-0 sm:w-auto">
                     <input
                       type="date"
                       value={customStart}
                       onChange={(e) => setCustomStart(e.target.value)}
-                      className="min-h-[36px] rounded-lg border border-white/15 bg-[#040C24] px-2 text-xs text-[#F4F6FB]"
+                      className="min-h-[36px] min-w-0 flex-1 sm:flex-none rounded-lg border border-white/15 bg-[#040C24] px-2 text-xs text-[#F4F6FB]"
                     />
                     <span className="text-xs text-[#A9B7D6]">—</span>
                     <input
                       type="date"
                       value={customEnd}
                       onChange={(e) => setCustomEnd(e.target.value)}
-                      className="min-h-[36px] rounded-lg border border-white/15 bg-[#040C24] px-2 text-xs text-[#F4F6FB]"
+                      className="min-h-[36px] min-w-0 flex-1 sm:flex-none rounded-lg border border-white/15 bg-[#040C24] px-2 text-xs text-[#F4F6FB]"
                     />
                   </div>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 {analyticsDraft.profiles.length > 0 && (
                   <select
                     value={selectedProfileId}
@@ -945,7 +1125,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                       const prof = analyticsDraft.profiles.find((p) => p.id === nextId);
                       setHostFilter(prof?.hostname || '');
                     }}
-                    className="min-h-[36px] rounded-lg border border-white/15 bg-[#040C24] px-2.5 text-xs text-[#F4F6FB]"
+                    className="min-h-[36px] w-full sm:w-auto max-w-full rounded-lg border border-white/15 bg-[#040C24] px-2.5 text-xs text-[#F4F6FB]"
                     aria-label="Property Profile"
                   >
                     <option value="primary">
@@ -963,7 +1143,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                   <select
                     value={hostFilter}
                     onChange={(e) => setHostFilter(e.target.value)}
-                    className="min-h-[36px] rounded-lg border border-white/15 bg-[#040C24] px-2.5 text-xs text-[#F4F6FB]"
+                    className="min-h-[36px] w-full sm:w-auto max-w-full rounded-lg border border-white/15 bg-[#040C24] px-2.5 text-xs text-[#F4F6FB]"
                     aria-label="Filter by Hostname"
                   >
                     <option value="">{isBn ? 'সব ডোমেইন (All Hosts)' : 'All Domains (Hosts)'}</option>
@@ -1179,11 +1359,39 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
 
             {/* Domain / Hostname Breakdown + Custom Events */}
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5">
+              <div className="min-w-0 rounded-2xl border border-white/10 bg-[#071A4A] p-4 sm:p-5">
                 <h3 className="font-display text-base font-bold text-[#F4F6FB]">
                   {isBn ? 'ডোমেইন অনুযায়ী ভিজিট (Domains / Hosts)' : 'Traffic by Domain (Hostname)'}
                 </h3>
-                <div className="mt-3 overflow-x-auto">
+                {/* Mobile Cards */}
+                <div className="mt-3 space-y-2 md:hidden">
+                  {snapshot.hosts.map((h) => (
+                    <div
+                      key={h.hostName}
+                      className="rounded-xl border border-white/10 bg-[#040C24]/70 p-3 text-xs"
+                    >
+                      <p className="font-mono font-semibold text-[#FFE08A] break-all">{h.hostName}</p>
+                      <div className="mt-2 grid grid-cols-3 gap-2 text-[11px]">
+                        <div>
+                          <span className="text-[#A9B7D6]">{isBn ? 'ভিউ' : 'Views'}</span>
+                          <p className="font-mono font-bold text-[#F4F6FB] tabular-nums">{h.screenPageViews}</p>
+                        </div>
+                        <div>
+                          <span className="text-[#A9B7D6]">{isBn ? 'ভিজিটর' : 'Users'}</span>
+                          <p className="font-mono font-bold text-[#F4F6FB] tabular-nums">{h.activeUsers}</p>
+                        </div>
+                        <div>
+                          <span className="text-[#A9B7D6]">{isBn ? 'সময়' : 'Time'}</span>
+                          <p className="font-mono font-bold text-[#F4F6FB] tabular-nums">
+                            {formatDurationCompact(h.userEngagementDurationSec)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {/* Desktop Table */}
+                <div className="mt-3 hidden overflow-x-auto md:block">
                   <table className="w-full text-left text-xs">
                     <thead className="border-b border-white/10 text-[#A9B7D6]">
                       <tr>
@@ -1196,7 +1404,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                     <tbody className="divide-y divide-white/10">
                       {snapshot.hosts.map((h) => (
                         <tr key={h.hostName} className="hover:bg-white/5">
-                          <td className="py-2 pr-3 font-mono text-[#FFE08A]">{h.hostName}</td>
+                          <td className="py-2 pr-3 font-mono text-[#FFE08A] break-all">{h.hostName}</td>
                           <td className="py-2 px-2 text-right font-mono tabular-nums">{h.screenPageViews}</td>
                           <td className="py-2 px-2 text-right font-mono tabular-nums">{h.activeUsers}</td>
                           <td className="py-2 pl-2 text-right font-mono tabular-nums">
@@ -1209,11 +1417,26 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5">
+              <div className="min-w-0 rounded-2xl border border-white/10 bg-[#071A4A] p-4 sm:p-5">
                 <h3 className="font-display text-base font-bold text-[#F4F6FB]">
                   {isBn ? 'ইভেন্ট ও পাঠক কার্যক্রম' : 'Tracked Events & Reading Signals'}
                 </h3>
-                <div className="mt-3 overflow-x-auto">
+                {/* Mobile Cards */}
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 md:hidden">
+                  {snapshot.events.slice(0, 12).map((ev) => (
+                    <div
+                      key={ev.eventName}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#040C24]/70 px-3 py-2 text-xs"
+                    >
+                      <span className="font-mono text-[#F4F6FB] truncate">{ev.eventName}</span>
+                      <span className="font-mono font-bold text-[#FFE08A] tabular-nums shrink-0">
+                        {ev.eventCount} ({ev.activeUsers}u)
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                {/* Desktop Table */}
+                <div className="mt-3 hidden overflow-x-auto md:block">
                   <table className="w-full text-left text-xs">
                     <thead className="border-b border-white/10 text-[#A9B7D6]">
                       <tr>
@@ -1239,18 +1462,18 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
             </div>
 
             {/* Dynamic Portfolio Sections Snapshot */}
-            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 space-y-3">
+            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-display text-base font-bold text-[#F4F6FB]">
                     {isBn
-                      ? 'সব সেকশন অনুযায়ী ভিজিট (বর্তমান ও ভবিষ্যতের সব সেকশন)'
-                      : 'Performance by Section (Current & Auto-Discovered Routes)'}
+                      ? 'সব সেকশন অনুযায়ী ভিজিট (বিল্ট-ইন ও আপনার তৈরি নতুন সেকশন)'
+                      : 'Performance by Section (Built-in & Custom Sections)'}
                   </h3>
                   <p className="text-xs text-[#A9B7D6]">
                     {isBn
-                      ? 'হোম, প্রজেক্ট, লেখালেখি, স্টোর, পরিচিতি, যোগাযোগ ও ভবিষ্যতের যেকোনো নতুন সেকশন এখানে অটোমেটিক দেখা যাবে।'
-                      : 'Tracks Home, Projects, Writings, Store, About, Contact, Extra Pages, plus any future custom section automatically.'}
+                      ? 'প্রতিটি সেকশনে ক্লিক করে দেশ-শহর, সোর্স ও আলাদা লিংকের রিপোর্ট দেখুন।'
+                      : 'Tap "Country & Links" on any built-in or custom section to inspect country, referrer & sub-link breakdowns.'}
                   </p>
                 </div>
                 <button
@@ -1261,74 +1484,106 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                   {isBn ? 'বিস্তারিত সেকশন রিপোর্ট' : 'Full Sections Report'}
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
                 {sectionRows.map((sec) => (
-                  <button
+                  <div
                     key={sec.key}
-                    type="button"
-                    onClick={() => {
-                      if (sec.targetTab === 'pages') {
-                        setSearchQuery(sec.pathPrefix === '/' ? '' : sec.pathPrefix);
-                      } else {
-                        setSearchQuery('');
-                      }
-                      setActiveTab(sec.targetTab);
-                    }}
-                    className="rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5 text-left hover:border-[#F5B614]/50 cursor-pointer transition-colors"
+                    className="flex flex-col justify-between rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5 hover:border-[#F5B614]/50 transition-colors"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#F4F6FB] truncate">
-                        {isBn ? sec.labelBn : sec.labelEn}
-                      </span>
-                      <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold shrink-0 ${
-                          sec.enabled
-                            ? 'bg-emerald-500/20 text-emerald-300'
-                            : 'bg-white/10 text-[#A9B7D6]'
-                        }`}
-                      >
-                        {sec.enabled ? (isBn ? 'চালু' : 'On') : isBn ? 'বন্ধ' : 'Off'}
-                      </span>
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#F4F6FB] leading-snug">
+                          {isBn ? sec.labelBn : sec.labelEn}
+                        </span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold shrink-0 ${
+                            sec.enabled
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'bg-white/10 text-[#A9B7D6]'
+                          }`}
+                        >
+                          {sec.enabled ? (isBn ? 'চালু' : 'On') : isBn ? 'বন্ধ' : 'Off'}
+                        </span>
+                      </div>
+                      <p className="mt-1 font-mono text-[10px] text-[#A9B7D6] break-all">
+                        {sec.pathPrefix}
+                        {sec.isCustomSection && (
+                          <span className="ml-1.5 rounded bg-[#F5B614]/20 px-1 py-0.5 text-[9px] text-[#FFE08A]">
+                            {isBn ? 'কাস্টম' : 'Custom'}
+                          </span>
+                        )}
+                      </p>
+                      <p className="mt-2 font-mono text-xl font-bold text-[#FFE08A] tabular-nums">
+                        {sec.views.toLocaleString()}
+                        <span className="ml-1.5 text-[11px] font-sans font-normal text-[#A9B7D6]">
+                          {isBn ? 'ভিউ' : 'views'}
+                        </span>
+                      </p>
+                      <p className="mt-1 text-[11px] text-[#A9B7D6] font-mono tabular-nums">
+                        {sec.users} {isBn ? 'ভিজিটর' : 'users'} · {formatDurationCompact(sec.avgSec)}
+                      </p>
                     </div>
-                    <p className="mt-2 font-mono text-xl font-bold text-[#FFE08A] tabular-nums">
-                      {sec.views.toLocaleString()}
-                      <span className="ml-1.5 text-[11px] font-sans font-normal text-[#A9B7D6]">
-                        {isBn ? 'ভিউ' : 'views'}
-                      </span>
-                    </p>
-                    <p className="mt-1 text-[11px] text-[#A9B7D6] font-mono tabular-nums">
-                      {sec.users} {isBn ? 'ভিজিটর' : 'users'} · {formatDurationCompact(sec.avgSec)}
-                    </p>
-                  </button>
+                    <div className="mt-3 flex items-center gap-1.5 pt-2 border-t border-white/10">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void openDrilldown({
+                            kind: 'section',
+                            title: isBn ? sec.labelBn : sec.labelEn,
+                            subtitle: sec.pathPrefix,
+                            pathOrPrefix: sec.pathPrefix,
+                          })
+                        }
+                        className="inline-flex min-h-[34px] flex-1 items-center justify-center gap-1 rounded-lg bg-[#F5B614]/15 px-2 text-[11px] font-semibold text-[#FFE08A] hover:bg-[#F5B614] hover:text-[#040C24] cursor-pointer"
+                      >
+                        <MapPin className="h-3 w-3 shrink-0" />
+                        <span>{isBn ? 'দেশ ও লিংক' : 'Country & Links'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (sec.targetTab === 'pages') {
+                            setSearchQuery(sec.pathPrefix === '/' ? '' : sec.pathPrefix);
+                          } else {
+                            setSearchQuery('');
+                          }
+                          setActiveTab(sec.targetTab);
+                        }}
+                        className="min-h-[34px] rounded-lg border border-white/15 px-2.5 text-[11px] text-[#A9B7D6] hover:text-white cursor-pointer"
+                      >
+                        {isBn ? 'ট্যাব' : 'Open'}
+                      </button>
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>
           </div>
         )}
 
-        {/* SECTIONS TAB (AUTO-DISCOVERED + BUILT-IN SECTIONS) */}
+        {/* SECTIONS TAB (BUILT-IN + USER CUSTOM + AUTO-DISCOVERED) */}
         {activeTab === 'sections' && snapshot && (
-          <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
+          <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
                 <h2 className="font-display text-lg font-bold text-[#F4F6FB]">
                   {isBn
-                    ? 'সেকশন-ভিত্তিক সম্পূর্ণ পরিসংখ্যান (স্বয়ংক্রিয়ভাবে সব সেকশন)'
-                    : 'All Portfolio Sections & Auto-Discovered Routes'}
+                    ? 'সেকশন-ভিত্তিক সম্পূর্ণ পরিসংখ্যান'
+                    : 'All Sections & Custom Sections Analytics'}
                 </h2>
                 <p className="text-xs text-[#A9B7D6]">
                   {isBn
-                    ? 'স্টোর, লেখালেখি, প্রজেক্টসহ বর্তমান বা ভবিষ্যতে যুক্ত যেকোনো সেকশনের ভিজিট ও সময় এখানে আলাদাভাবে দেখা যাবে।'
-                    : 'Every built-in section (Projects, Writings, Store, About, Contact) plus any future custom section path is tracked and grouped automatically.'}
+                    ? 'আপনার তৈরি করা যেকোনো কাস্টম সেকশন, স্টোর, লেখালেখি বা প্রজেক্টের দেশ-ভিত্তিক ও লিংক রিপোর্ট দেখতে Inspect চাপুন।'
+                    : 'Includes built-in sections, all Custom Sections created in Admin, and auto-discovered paths. Inspect any section for country & link breakdown.'}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={isBn ? 'সেকশন খুঁজুন...' : 'Filter sections...'}
-                  className="min-h-[38px] rounded-xl border border-white/15 bg-[#040C24] px-3 text-xs text-[#F4F6FB]"
+                  className="min-h-[38px] w-full sm:w-56 min-w-0 rounded-xl border border-white/15 bg-[#040C24] px-3 text-xs text-[#F4F6FB]"
                 />
                 <button
                   type="button"
@@ -1338,7 +1593,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                         'Section',
                         'URL Prefix',
                         'Public Status',
-                        'Auto-Discovered',
+                        'Type',
                         'Pages Count',
                         'Page Views',
                         'Active Users',
@@ -1350,7 +1605,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                         isBn ? s.labelBn : s.labelEn,
                         s.pathPrefix,
                         s.enabled ? 'Enabled' : 'Disabled',
-                        s.isCustomDiscovered ? 'Yes' : 'Built-in',
+                        s.isCustomSection ? 'Custom Section' : s.isCustomDiscovered ? 'Auto' : 'Built-in',
                         s.pageCount,
                         s.views,
                         s.users,
@@ -1361,7 +1616,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                     );
                     downloadCsvContent(`sections-analytics-${dateStamp}.csv`, csv);
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer whitespace-nowrap"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-[#F5B614] px-3 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer whitespace-nowrap"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>CSV</span>
@@ -1369,7 +1624,103 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Mobile Stacked Cards */}
+            <div className="space-y-3 md:hidden">
+              {sectionRows.map((sec) => (
+                <div
+                  key={sec.key}
+                  className="rounded-xl border border-white/10 bg-[#040C24]/75 p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-semibold text-[#F4F6FB]">
+                          {isBn ? sec.labelBn : sec.labelEn}
+                        </span>
+                        {sec.isCustomSection && (
+                          <span className="rounded bg-[#F5B614]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#FFE08A]">
+                            {isBn ? 'কাস্টম' : 'Custom'}
+                          </span>
+                        )}
+                        {sec.isCustomDiscovered && (
+                          <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-[#FFE08A]">
+                            {isBn ? 'অটো' : 'Auto'}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 font-mono text-[11px] text-[#A9B7D6] break-all">
+                        {sec.pathPrefix}
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded px-2 py-0.5 text-[11px] font-semibold shrink-0 ${
+                        sec.enabled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-[#A9B7D6]'
+                      }`}
+                    >
+                      {sec.enabled ? (isBn ? 'চালু' : 'Active') : isBn ? 'বন্ধ' : 'Hidden'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 rounded-lg border border-white/10 bg-[#071A4A]/50 p-2.5 text-xs sm:grid-cols-4">
+                    <div>
+                      <p className="text-[10px] text-[#A9B7D6]">{isBn ? 'ভিউ' : 'Views'}</p>
+                      <p className="font-mono font-bold text-[#FFE08A] tabular-nums">{sec.views}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-[#A9B7D6]">{isBn ? 'ভিজিটর' : 'Users'}</p>
+                      <p className="font-mono font-bold text-[#F4F6FB] tabular-nums">{sec.users}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-[#A9B7D6]">{isBn ? 'গড় সময়' : 'Avg Time'}</p>
+                      <p className="font-mono text-[#F4F6FB] tabular-nums">
+                        {formatDurationCompact(sec.avgSec)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-[#A9B7D6]">{isBn ? 'মোট সময়' : 'Total Time'}</p>
+                      <p className="font-mono text-[#F4F6FB] tabular-nums">
+                        {formatDurationCompact(sec.totalSec)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void openDrilldown({
+                          kind: 'section',
+                          title: isBn ? sec.labelBn : sec.labelEn,
+                          subtitle: sec.pathPrefix,
+                          pathOrPrefix: sec.pathPrefix,
+                        })
+                      }
+                      className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#F5B614] px-3 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer"
+                    >
+                      <MapPin className="h-3.5 w-3.5" />
+                      <span>{isBn ? 'দেশ ও লিংক রিপোর্ট' : 'Country & Link Report'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (sec.targetTab === 'pages') {
+                          setSearchQuery(sec.pathPrefix === '/' ? '' : sec.pathPrefix);
+                        } else {
+                          setSearchQuery('');
+                        }
+                        setActiveTab(sec.targetTab);
+                      }}
+                      className="min-h-[38px] rounded-lg border border-white/15 px-3 text-xs text-[#FFE08A] hover:border-[#F5B614] cursor-pointer"
+                    >
+                      {isBn ? 'লিংক দেখুন' : 'View Links'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-white/10 text-[#A9B7D6]">
                   <tr>
@@ -1381,7 +1732,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                     <th className="py-2.5 px-2 text-right">{isBn ? 'ভিজিটর' : 'Users'}</th>
                     <th className="py-2.5 px-2 text-right">{isBn ? 'গড় সময়' : 'Avg Time'}</th>
                     <th className="py-2.5 px-2 text-right">{isBn ? 'মোট সময়' : 'Total Time'}</th>
-                    <th className="py-2.5 pl-2 text-right">{isBn ? 'অ্যাকশন' : 'Inspect'}</th>
+                    <th className="py-2.5 pl-2 text-right">{isBn ? 'বিস্তারিত রিপোর্ট' : 'Inspect'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/10">
@@ -1389,8 +1740,13 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                     <tr key={sec.key} className="hover:bg-white/5">
                       <td className="py-2.5 pr-3 font-medium text-[#F4F6FB]">
                         <span>{isBn ? sec.labelBn : sec.labelEn}</span>
-                        {sec.isCustomDiscovered && (
+                        {sec.isCustomSection && (
                           <span className="ml-2 rounded bg-[#F5B614]/20 px-1.5 py-0.5 text-[10px] text-[#FFE08A]">
+                            {isBn ? 'কাস্টম' : 'Custom'}
+                          </span>
+                        )}
+                        {sec.isCustomDiscovered && (
+                          <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-[#FFE08A]">
                             {isBn ? 'অটো' : 'Auto'}
                           </span>
                         )}
@@ -1419,20 +1775,37 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                         {formatDurationCompact(sec.totalSec)}
                       </td>
                       <td className="py-2.5 pl-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (sec.targetTab === 'pages') {
-                              setSearchQuery(sec.pathPrefix === '/' ? '' : sec.pathPrefix);
-                            } else {
-                              setSearchQuery('');
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void openDrilldown({
+                                kind: 'section',
+                                title: isBn ? sec.labelBn : sec.labelEn,
+                                subtitle: sec.pathPrefix,
+                                pathOrPrefix: sec.pathPrefix,
+                              })
                             }
-                            setActiveTab(sec.targetTab);
-                          }}
-                          className="rounded-lg border border-white/15 px-2.5 py-1 text-[11px] text-[#FFE08A] hover:border-[#F5B614] cursor-pointer"
-                        >
-                          {isBn ? 'দেখুন' : 'Open'}
-                        </button>
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614] px-2.5 py-1 text-[11px] font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer whitespace-nowrap"
+                          >
+                            <MapPin className="h-3 w-3" />
+                            <span>{isBn ? 'দেশ ও লিংক' : 'Country'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (sec.targetTab === 'pages') {
+                                setSearchQuery(sec.pathPrefix === '/' ? '' : sec.pathPrefix);
+                              } else {
+                                setSearchQuery('');
+                              }
+                              setActiveTab(sec.targetTab);
+                            }}
+                            className="rounded-lg border border-white/15 px-2.5 py-1 text-[11px] text-[#FFE08A] hover:border-[#F5B614] cursor-pointer"
+                          >
+                            {isBn ? 'দেখুন' : 'Open'}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -1444,30 +1817,30 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
 
         {/* PROJECTS TAB */}
         {activeTab === 'projects' && snapshot && (
-          <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
+          <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
                 <h2 className="font-display text-lg font-bold text-[#F4F6FB]">
                   {isBn ? 'প্রজেক্ট ও অ্যাপ পরিসংখ্যান' : 'Project & App Engagement'}
                 </h2>
                 <p className="text-xs text-[#A9B7D6]">
                   {isBn
-                    ? 'কোন প্রজেক্ট কতবার দেখা হয়েছে এবং ভিজিটর গড়ে কত সময় দেখেছে'
-                    : 'Views, active users, and average engagement duration per project page'}
+                    ? 'কোন প্রজেক্ট কতবার দেখা হয়েছে, কোন দেশ থেকে এসেছে ও গড় সময় দেখুন'
+                    : 'Views, active users, country drill-down, and average engagement duration per project'}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={isBn ? 'প্রজেক্ট খুঁজুন...' : 'Filter projects...'}
-                  className="min-h-[38px] rounded-xl border border-white/15 bg-[#040C24] px-3 text-xs text-[#F4F6FB]"
+                  className="min-h-[38px] w-full sm:w-52 min-w-0 rounded-xl border border-white/15 bg-[#040C24] px-3 text-xs text-[#F4F6FB]"
                 />
                 <button
                   type="button"
                   onClick={() => exportPagesLikeCsv('projects-analytics', projectRows)}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer whitespace-nowrap"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-[#F5B614] px-3 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer whitespace-nowrap"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>CSV</span>
@@ -1475,7 +1848,65 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Mobile Cards */}
+            <div className="space-y-2.5 md:hidden">
+              {projectRows.length === 0 ? (
+                <p className="py-8 text-center text-xs text-[#A9B7D6]">
+                  {isBn ? 'কোনো প্রজেক্ট ভিউ ডেটা এখনো পাওয়া যায়নি।' : 'No project page views recorded in this range.'}
+                </p>
+              ) : (
+                projectRows.map((row, idx) => (
+                  <div
+                    key={`${row.pagePath}-${row.hostName}-${idx}`}
+                    className="rounded-xl border border-white/10 bg-[#040C24]/75 p-3.5 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-semibold text-[#F4F6FB]">{row.matchedTitle}</p>
+                      <span className="rounded bg-[#F5B614]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#FFE08A] shrink-0">
+                        {row.langLabel}
+                      </span>
+                    </div>
+                    <p className="font-mono text-[11px] text-[#A9B7D6] break-all">{row.pagePath}</p>
+                    <div className="grid grid-cols-2 gap-2 rounded-lg bg-[#071A4A]/60 p-2.5 text-xs sm:grid-cols-4">
+                      <div>
+                        <span className="text-[10px] text-[#A9B7D6]">{isBn ? 'ভিউ' : 'Views'}</span>
+                        <p className="font-mono font-bold text-[#FFE08A] tabular-nums">{row.screenPageViews}</p>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#A9B7D6]">{isBn ? 'ভিজিটর' : 'Users'}</span>
+                        <p className="font-mono font-bold text-[#F4F6FB] tabular-nums">{row.activeUsers}</p>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#A9B7D6]">{isBn ? 'গড় সময়' : 'Avg Time'}</span>
+                        <p className="font-mono tabular-nums">{formatDurationCompact(row.avgEngagementPerViewSec)}</p>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#A9B7D6]">Eng.</span>
+                        <p className="font-mono tabular-nums">{formatPercent(row.engagementRate)}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void openDrilldown({
+                          kind: 'page',
+                          title: row.matchedTitle,
+                          subtitle: row.langLabel,
+                          pathOrPrefix: row.pagePath,
+                        })
+                      }
+                      className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#F5B614]/40 bg-[#F5B614]/15 text-xs font-semibold text-[#FFE08A] hover:bg-[#F5B614] hover:text-[#040C24] cursor-pointer"
+                    >
+                      <MapPin className="h-3.5 w-3.5" />
+                      <span>{isBn ? 'দেশ ও সোর্স রিপোর্ট' : 'Country & Source Report'}</span>
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-white/10 text-[#A9B7D6]">
                   <tr>
@@ -1486,13 +1917,14 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                     <th className="py-2.5 px-2 text-right">Users</th>
                     <th className="py-2.5 px-2 text-right">Avg Time</th>
                     <th className="py-2.5 px-2 text-right">Total Time</th>
-                    <th className="py-2.5 pl-2 text-right">Eng. Rate</th>
+                    <th className="py-2.5 px-2 text-right">Eng. Rate</th>
+                    <th className="py-2.5 pl-2 text-right">Report</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/10">
                   {projectRows.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-8 text-center text-[#A9B7D6]">
+                      <td colSpan={9} className="py-8 text-center text-[#A9B7D6]">
                         {isBn ? 'কোনো প্রজেক্ট ভিউ ডেটা এখনো পাওয়া যায়নি।' : 'No project page views recorded in this range.'}
                       </td>
                     </tr>
@@ -1501,7 +1933,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                       <tr key={`${row.pagePath}-${row.hostName}-${idx}`} className="hover:bg-white/5">
                         <td className="py-2.5 pr-3 font-medium text-[#F4F6FB]">{row.matchedTitle}</td>
                         <td className="py-2.5 px-2 text-[#FFE08A]">{row.langLabel}</td>
-                        <td className="py-2.5 px-2 font-mono text-[#A9B7D6]">{row.pagePath}</td>
+                        <td className="py-2.5 px-2 font-mono text-[#A9B7D6] break-all">{row.pagePath}</td>
                         <td className="py-2.5 px-2 text-right font-mono text-[#FFE08A] tabular-nums">
                           {row.screenPageViews}
                         </td>
@@ -1512,8 +1944,25 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                         <td className="py-2.5 px-2 text-right font-mono tabular-nums">
                           {formatDurationCompact(row.userEngagementDurationSec)}
                         </td>
-                        <td className="py-2.5 pl-2 text-right font-mono tabular-nums">
+                        <td className="py-2.5 px-2 text-right font-mono tabular-nums">
                           {formatPercent(row.engagementRate)}
+                        </td>
+                        <td className="py-2.5 pl-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void openDrilldown({
+                                kind: 'page',
+                                title: row.matchedTitle,
+                                subtitle: row.langLabel,
+                                pathOrPrefix: row.pagePath,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614]/20 px-2.5 py-1 text-[11px] font-semibold text-[#FFE08A] hover:bg-[#F5B614] hover:text-[#040C24] cursor-pointer whitespace-nowrap"
+                          >
+                            <MapPin className="h-3 w-3" />
+                            <span>{isBn ? 'দেশ ও সোর্স' : 'Inspect'}</span>
+                          </button>
                         </td>
                       </tr>
                     ))
@@ -1526,30 +1975,30 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
 
         {/* WRITINGS TAB */}
         {activeTab === 'writings' && snapshot && (
-          <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
+          <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
                 <h2 className="font-display text-lg font-bold text-[#F4F6FB]">
                   {isBn ? 'গল্প, কবিতা ও প্রবন্ধ পাঠের হিসাব' : 'Writings & Stories Readership'}
                 </h2>
                 <p className="text-xs text-[#A9B7D6]">
                   {isBn
-                    ? 'কোন লেখা কতজন পড়েছে, বাংলা বনাম ইংরেজি পাঠক এবং গড়ে কতক্ষণ পড়েছে'
-                    : 'Readers, language split (EN vs BN), and average reading duration per writing'}
+                    ? 'কোন লেখা কতজন পড়েছে, কোন দেশ থেকে ও গড়ে কতক্ষণ পড়েছে'
+                    : 'Readers, language split (EN vs BN), country drill-down, and reading duration per writing'}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={isBn ? 'গল্প বা লেখা খুঁজুন...' : 'Filter writings...'}
-                  className="min-h-[38px] rounded-xl border border-white/15 bg-[#040C24] px-3 text-xs text-[#F4F6FB]"
+                  className="min-h-[38px] w-full sm:w-52 min-w-0 rounded-xl border border-white/15 bg-[#040C24] px-3 text-xs text-[#F4F6FB]"
                 />
                 <button
                   type="button"
                   onClick={() => exportPagesLikeCsv('writings-analytics', writingRows)}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer whitespace-nowrap"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-[#F5B614] px-3 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer whitespace-nowrap"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>CSV</span>
@@ -1557,7 +2006,65 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Mobile Cards */}
+            <div className="space-y-2.5 md:hidden">
+              {writingRows.length === 0 ? (
+                <p className="py-8 text-center text-xs text-[#A9B7D6]">
+                  {isBn ? 'কোনো লেখা পড়ার ডেটা এখনো পাওয়া যায়নি।' : 'No writing reads recorded in this range.'}
+                </p>
+              ) : (
+                writingRows.map((row, idx) => (
+                  <div
+                    key={`${row.pagePath}-${row.hostName}-${idx}`}
+                    className="rounded-xl border border-white/10 bg-[#040C24]/75 p-3.5 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-semibold text-[#F4F6FB]">{row.matchedTitle}</p>
+                      <span className="rounded bg-[#F5B614]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#FFE08A] shrink-0">
+                        {row.langLabel}
+                      </span>
+                    </div>
+                    <p className="font-mono text-[11px] text-[#A9B7D6] break-all">{row.pagePath}</p>
+                    <div className="grid grid-cols-2 gap-2 rounded-lg bg-[#071A4A]/60 p-2.5 text-xs sm:grid-cols-4">
+                      <div>
+                        <span className="text-[10px] text-[#A9B7D6]">{isBn ? 'পড়া হয়েছে' : 'Reads'}</span>
+                        <p className="font-mono font-bold text-[#FFE08A] tabular-nums">{row.screenPageViews}</p>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#A9B7D6]">{isBn ? 'পাঠক' : 'Readers'}</span>
+                        <p className="font-mono font-bold text-[#F4F6FB] tabular-nums">{row.activeUsers}</p>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#A9B7D6]">{isBn ? 'গড় সময়' : 'Avg Read'}</span>
+                        <p className="font-mono tabular-nums">{formatDurationCompact(row.avgEngagementPerViewSec)}</p>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#A9B7D6]">Eng.</span>
+                        <p className="font-mono tabular-nums">{formatPercent(row.engagementRate)}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void openDrilldown({
+                          kind: 'page',
+                          title: row.matchedTitle,
+                          subtitle: row.langLabel,
+                          pathOrPrefix: row.pagePath,
+                        })
+                      }
+                      className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#F5B614]/40 bg-[#F5B614]/15 text-xs font-semibold text-[#FFE08A] hover:bg-[#F5B614] hover:text-[#040C24] cursor-pointer"
+                    >
+                      <MapPin className="h-3.5 w-3.5" />
+                      <span>{isBn ? 'দেশ ও সোর্স রিপোর্ট' : 'Country & Source Report'}</span>
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-white/10 text-[#A9B7D6]">
                   <tr>
@@ -1568,13 +2075,14 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                     <th className="py-2.5 px-2 text-right">Readers</th>
                     <th className="py-2.5 px-2 text-right">Avg Read Time</th>
                     <th className="py-2.5 px-2 text-right">Total Time</th>
-                    <th className="py-2.5 pl-2 text-right">Eng. Rate</th>
+                    <th className="py-2.5 px-2 text-right">Eng. Rate</th>
+                    <th className="py-2.5 pl-2 text-right">Report</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/10">
                   {writingRows.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-8 text-center text-[#A9B7D6]">
+                      <td colSpan={9} className="py-8 text-center text-[#A9B7D6]">
                         {isBn ? 'কোনো লেখা পড়ার ডেটা এখনো পাওয়া যায়নি।' : 'No writing reads recorded in this range.'}
                       </td>
                     </tr>
@@ -1583,7 +2091,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                       <tr key={`${row.pagePath}-${row.hostName}-${idx}`} className="hover:bg-white/5">
                         <td className="py-2.5 pr-3 font-medium text-[#F4F6FB]">{row.matchedTitle}</td>
                         <td className="py-2.5 px-2 text-[#FFE08A]">{row.langLabel}</td>
-                        <td className="py-2.5 px-2 font-mono text-[#A9B7D6]">{row.pagePath}</td>
+                        <td className="py-2.5 px-2 font-mono text-[#A9B7D6] break-all">{row.pagePath}</td>
                         <td className="py-2.5 px-2 text-right font-mono text-[#FFE08A] tabular-nums">
                           {row.screenPageViews}
                         </td>
@@ -1594,8 +2102,25 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                         <td className="py-2.5 px-2 text-right font-mono tabular-nums">
                           {formatDurationCompact(row.userEngagementDurationSec)}
                         </td>
-                        <td className="py-2.5 pl-2 text-right font-mono tabular-nums">
+                        <td className="py-2.5 px-2 text-right font-mono tabular-nums">
                           {formatPercent(row.engagementRate)}
+                        </td>
+                        <td className="py-2.5 pl-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void openDrilldown({
+                                kind: 'page',
+                                title: row.matchedTitle,
+                                subtitle: row.langLabel,
+                                pathOrPrefix: row.pagePath,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614]/20 px-2.5 py-1 text-[11px] font-semibold text-[#FFE08A] hover:bg-[#F5B614] hover:text-[#040C24] cursor-pointer whitespace-nowrap"
+                          >
+                            <MapPin className="h-3 w-3" />
+                            <span>{isBn ? 'দেশ ও সোর্স' : 'Inspect'}</span>
+                          </button>
                         </td>
                       </tr>
                     ))
@@ -1608,9 +2133,9 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
 
         {/* STORE TAB */}
         {activeTab === 'store' && snapshot && (
-          <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
+          <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-display text-lg font-bold text-[#F4F6FB]">
                     {isBn ? 'স্টোর ও পণ্য পরিসংখ্যান' : 'Store & Product Analytics'}
@@ -1633,22 +2158,22 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                 </div>
                 <p className="mt-1 text-xs text-[#A9B7D6]">
                   {isBn
-                    ? 'স্টোর ক্যাটালগ ও প্রতিটি পণ্য কতবার দেখা হয়েছে, ভিজিটর ও গড়ে কতক্ষণ দেখেছে'
-                    : 'Views, active visitors, and average dwell time for Store catalog and individual product pages'}
+                    ? 'স্টোর ক্যাটালগ ও প্রতিটি পণ্য কতবার দেখা হয়েছে, ভিজিটর ও দেশ-ভিত্তিক রিপোর্ট'
+                    : 'Views, active visitors, country drill-down, and average dwell time for Store catalog and products'}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={isBn ? 'পণ্য খুঁজুন...' : 'Filter products...'}
-                  className="min-h-[38px] rounded-xl border border-white/15 bg-[#040C24] px-3 text-xs text-[#F4F6FB]"
+                  className="min-h-[38px] w-full sm:w-52 min-w-0 rounded-xl border border-white/15 bg-[#040C24] px-3 text-xs text-[#F4F6FB]"
                 />
                 <button
                   type="button"
                   onClick={() => exportPagesLikeCsv('store-analytics', storeRows)}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer whitespace-nowrap"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-[#F5B614] px-3 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer whitespace-nowrap"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>CSV</span>
@@ -1657,25 +2182,25 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5">
+              <div className="min-w-0 rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5">
                 <p className="text-[11px] text-[#A9B7D6]">{isBn ? 'মোট স্টোর ভিউ' : 'Total Store Views'}</p>
                 <p className="mt-1 font-mono text-xl font-bold text-[#FFE08A] tabular-nums">
                   {storeRows.reduce((s, r) => s + r.screenPageViews, 0)}
                 </p>
               </div>
-              <div className="rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5">
+              <div className="min-w-0 rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5">
                 <p className="text-[11px] text-[#A9B7D6]">{isBn ? 'পণ্য পেজ ভিউ' : 'Product Detail Views'}</p>
                 <p className="mt-1 font-mono text-xl font-bold text-[#FFE08A] tabular-nums">
                   {storeRows.filter((r) => !r.isCatalog).reduce((s, r) => s + r.screenPageViews, 0)}
                 </p>
               </div>
-              <div className="rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5">
+              <div className="min-w-0 rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5">
                 <p className="text-[11px] text-[#A9B7D6]">{isBn ? 'স্টোর ভিজিটর' : 'Store Visitors'}</p>
                 <p className="mt-1 font-mono text-xl font-bold text-[#FFE08A] tabular-nums">
                   {storeRows.reduce((s, r) => s + r.activeUsers, 0)}
                 </p>
               </div>
-              <div className="rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5">
+              <div className="min-w-0 rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5">
                 <p className="text-[11px] text-[#A9B7D6]">{isBn ? 'মোট প্রকাশিত পণ্য' : 'Catalog Items'}</p>
                 <p className="mt-1 font-mono text-xl font-bold text-[#F4F6FB] tabular-nums">
                   {bundle.store.filter((item) => item.status !== 'hidden').length}
@@ -1683,7 +2208,67 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Mobile Cards */}
+            <div className="space-y-2.5 md:hidden">
+              {storeRows.length === 0 ? (
+                <p className="py-8 text-center text-xs text-[#A9B7D6]">
+                  {isBn
+                    ? 'এই সময়সীমায় স্টোর পেজে এখনো কোনো ভিজিট রেকর্ড হয়নি।'
+                    : 'No Store visits recorded in this date range yet.'}
+                </p>
+              ) : (
+                storeRows.map((row, idx) => (
+                  <div
+                    key={`${row.pagePath}-${row.hostName}-${idx}`}
+                    className="rounded-xl border border-white/10 bg-[#040C24]/75 p-3.5 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-semibold text-[#F4F6FB]">{row.matchedTitle}</p>
+                      <span className="rounded bg-[#F5B614]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#FFE08A] shrink-0">
+                        {row.langLabel}
+                      </span>
+                    </div>
+                    <p className="font-mono text-[11px] text-[#A9B7D6] break-all">{row.pagePath}</p>
+                    <div className="grid grid-cols-2 gap-2 rounded-lg bg-[#071A4A]/60 p-2.5 text-xs sm:grid-cols-4">
+                      <div>
+                        <span className="text-[10px] text-[#A9B7D6]">{isBn ? 'ভিউ' : 'Views'}</span>
+                        <p className="font-mono font-bold text-[#FFE08A] tabular-nums">{row.screenPageViews}</p>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#A9B7D6]">{isBn ? 'ভিজিটর' : 'Users'}</span>
+                        <p className="font-mono font-bold text-[#F4F6FB] tabular-nums">{row.activeUsers}</p>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#A9B7D6]">{isBn ? 'গড় সময়' : 'Avg Time'}</span>
+                        <p className="font-mono tabular-nums">{formatDurationCompact(row.avgEngagementPerViewSec)}</p>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#A9B7D6]">Eng.</span>
+                        <p className="font-mono tabular-nums">{formatPercent(row.engagementRate)}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void openDrilldown({
+                          kind: 'page',
+                          title: row.matchedTitle,
+                          subtitle: row.langLabel,
+                          pathOrPrefix: row.pagePath,
+                        })
+                      }
+                      className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#F5B614]/40 bg-[#F5B614]/15 text-xs font-semibold text-[#FFE08A] hover:bg-[#F5B614] hover:text-[#040C24] cursor-pointer"
+                    >
+                      <MapPin className="h-3.5 w-3.5" />
+                      <span>{isBn ? 'দেশ ও সোর্স রিপোর্ট' : 'Country & Source Report'}</span>
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-white/10 text-[#A9B7D6]">
                   <tr>
@@ -1694,13 +2279,14 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                     <th className="py-2.5 px-2 text-right">Users</th>
                     <th className="py-2.5 px-2 text-right">Avg Time</th>
                     <th className="py-2.5 px-2 text-right">Total Time</th>
-                    <th className="py-2.5 pl-2 text-right">Eng. Rate</th>
+                    <th className="py-2.5 px-2 text-right">Eng. Rate</th>
+                    <th className="py-2.5 pl-2 text-right">Report</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/10">
                   {storeRows.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-8 text-center text-[#A9B7D6]">
+                      <td colSpan={9} className="py-8 text-center text-[#A9B7D6]">
                         {isBn
                           ? 'এই সময়সীমায় স্টোর পেজে এখনো কোনো ভিজিট রেকর্ড হয়নি। স্টোর চালু করে Save & Publish করার পর ভিজিট এলে প্রথমে «লাইভ (গত ৩০ মিনিট)»-এ এবং কয়েক ঘণ্টার মধ্যে এখানে সব পণ্যের রিপোর্ট দেখা যাবে।'
                           : 'No Store visits recorded in this date range yet. Once visitors open /store/ after publishing, visits appear first in Realtime (30m) and then populate in standard reports.'}
@@ -1711,7 +2297,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                       <tr key={`${row.pagePath}-${row.hostName}-${idx}`} className="hover:bg-white/5">
                         <td className="py-2.5 pr-3 font-medium text-[#F4F6FB]">{row.matchedTitle}</td>
                         <td className="py-2.5 px-2 text-[#FFE08A]">{row.langLabel}</td>
-                        <td className="py-2.5 px-2 font-mono text-[#A9B7D6]">{row.pagePath}</td>
+                        <td className="py-2.5 px-2 font-mono text-[#A9B7D6] break-all">{row.pagePath}</td>
                         <td className="py-2.5 px-2 text-right font-mono text-[#FFE08A] tabular-nums">
                           {row.screenPageViews}
                         </td>
@@ -1722,8 +2308,25 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                         <td className="py-2.5 px-2 text-right font-mono tabular-nums">
                           {formatDurationCompact(row.userEngagementDurationSec)}
                         </td>
-                        <td className="py-2.5 pl-2 text-right font-mono tabular-nums">
+                        <td className="py-2.5 px-2 text-right font-mono tabular-nums">
                           {formatPercent(row.engagementRate)}
+                        </td>
+                        <td className="py-2.5 pl-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void openDrilldown({
+                                kind: 'page',
+                                title: row.matchedTitle,
+                                subtitle: row.langLabel,
+                                pathOrPrefix: row.pagePath,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614]/20 px-2.5 py-1 text-[11px] font-semibold text-[#FFE08A] hover:bg-[#F5B614] hover:text-[#040C24] cursor-pointer whitespace-nowrap"
+                          >
+                            <MapPin className="h-3 w-3" />
+                            <span>{isBn ? 'দেশ ও সোর্স' : 'Inspect'}</span>
+                          </button>
                         </td>
                       </tr>
                     ))
@@ -1738,8 +2341,8 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
         {activeTab === 'audience' && snapshot && (
           <div className="space-y-5">
             {/* Traffic Sources & Referrers */}
-            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5">
-              <div className="flex items-center justify-between gap-3">
+            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-display text-lg font-bold text-[#F4F6FB]">
                   {isBn ? 'কোথা থেকে ভিজিটর এসেছে (Sources & Referrers)' : 'Traffic Sources & Referrers'}
                 </h2>
@@ -1765,7 +2368,38 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                   <span>CSV</span>
                 </button>
               </div>
-              <div className="mt-3 overflow-x-auto">
+              {/* Mobile Cards */}
+              <div className="mt-3 space-y-2 md:hidden">
+                {snapshot.sources.map((s, idx) => (
+                  <div
+                    key={`${s.sourceMedium}-${idx}`}
+                    className="rounded-xl border border-white/10 bg-[#040C24]/75 p-3 text-xs space-y-1.5"
+                  >
+                    <p className="font-semibold text-[#FFE08A] break-words">{s.sourceMedium}</p>
+                    <p className="font-mono text-[11px] text-[#A9B7D6] break-all">{s.pageReferrer}</p>
+                    <div className="grid grid-cols-4 gap-2 pt-1 text-[11px]">
+                      <div>
+                        <span className="text-[#A9B7D6]">Users</span>
+                        <p className="font-mono font-bold text-[#F4F6FB] tabular-nums">{s.activeUsers}</p>
+                      </div>
+                      <div>
+                        <span className="text-[#A9B7D6]">Sess.</span>
+                        <p className="font-mono tabular-nums">{s.sessions}</p>
+                      </div>
+                      <div>
+                        <span className="text-[#A9B7D6]">Views</span>
+                        <p className="font-mono tabular-nums">{s.screenPageViews}</p>
+                      </div>
+                      <div>
+                        <span className="text-[#A9B7D6]">Eng.</span>
+                        <p className="font-mono tabular-nums">{formatPercent(s.engagementRate)}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {/* Desktop Table */}
+              <div className="mt-3 hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-white/10 text-[#A9B7D6]">
                     <tr>
@@ -1781,7 +2415,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                     {snapshot.sources.map((s, idx) => (
                       <tr key={`${s.sourceMedium}-${idx}`} className="hover:bg-white/5">
                         <td className="py-2 pr-3 font-medium text-[#FFE08A]">{s.sourceMedium}</td>
-                        <td className="py-2 px-2 font-mono text-[#A9B7D6] max-w-xs truncate">
+                        <td className="py-2 px-2 font-mono text-[#A9B7D6] max-w-xs break-all">
                           {s.pageReferrer}
                         </td>
                         <td className="py-2 px-2 text-right font-mono tabular-nums">{s.activeUsers}</td>
@@ -1799,7 +2433,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
 
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
               {/* Geo Location */}
-              <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5">
+              <div className="min-w-0 rounded-2xl border border-white/10 bg-[#071A4A] p-4 sm:p-5">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-display text-base font-bold text-[#F4F6FB]">
                     {isBn ? 'দেশ ও শহর (Countries & Cities)' : 'Countries & Cities'}
@@ -1826,7 +2460,26 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                     <span>CSV</span>
                   </button>
                 </div>
-                <div className="mt-3 overflow-x-auto max-h-96">
+                {/* Mobile Cards */}
+                <div className="mt-3 max-h-96 space-y-2 overflow-y-auto md:hidden">
+                  {snapshot.geo.map((g, idx) => (
+                    <div
+                      key={`${g.country}-${g.city}-${idx}`}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#040C24]/75 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium text-[#F4F6FB] truncate">{g.country}</p>
+                        <p className="text-[11px] text-[#A9B7D6] truncate">{g.city}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="font-mono font-bold text-[#FFE08A] tabular-nums">{g.activeUsers} users</p>
+                        <p className="font-mono text-[11px] text-[#A9B7D6] tabular-nums">{g.screenPageViews} views</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {/* Desktop Table */}
+                <div className="mt-3 hidden overflow-x-auto max-h-96 md:block">
                   <table className="w-full text-left text-xs">
                     <thead className="border-b border-white/10 text-[#A9B7D6]">
                       <tr>
@@ -1853,7 +2506,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
               </div>
 
               {/* Devices / OS / Browsers */}
-              <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5">
+              <div className="min-w-0 rounded-2xl border border-white/10 bg-[#071A4A] p-4 sm:p-5">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-display text-base font-bold text-[#F4F6FB]">
                     {isBn ? 'ডিভাইস, অপারেটিং সিস্টেম ও ব্রাউজার' : 'Devices, OS & Browsers'}
@@ -1880,7 +2533,28 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                     <span>CSV</span>
                   </button>
                 </div>
-                <div className="mt-3 overflow-x-auto max-h-96">
+                {/* Mobile Cards */}
+                <div className="mt-3 max-h-96 space-y-2 overflow-y-auto md:hidden">
+                  {snapshot.tech.map((t, idx) => (
+                    <div
+                      key={`${t.deviceCategory}-${t.operatingSystem}-${t.browser}-${idx}`}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#040C24]/75 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium capitalize text-[#F4F6FB] truncate">
+                          {t.deviceCategory} · {t.operatingSystem}
+                        </p>
+                        <p className="text-[11px] text-[#A9B7D6] truncate">{t.browser}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="font-mono font-bold text-[#FFE08A] tabular-nums">{t.activeUsers} users</p>
+                        <p className="font-mono text-[11px] text-[#A9B7D6] tabular-nums">{t.screenPageViews} views</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {/* Desktop Table */}
+                <div className="mt-3 hidden overflow-x-auto max-h-96 md:block">
                   <table className="w-full text-left text-xs">
                     <thead className="border-b border-white/10 text-[#A9B7D6]">
                       <tr>
@@ -1913,23 +2587,30 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
 
         {/* ALL PAGES TAB */}
         {activeTab === 'pages' && snapshot && (
-          <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-display text-lg font-bold text-[#F4F6FB]">
-                {isBn ? 'সব পেজের ভিজিট ও সময়' : 'All Pages Performance'}
-              </h2>
-              <div className="flex items-center gap-2">
+          <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <h2 className="font-display text-lg font-bold text-[#F4F6FB]">
+                  {isBn ? 'সব পেজের ভিজিট, সময় ও দেশভিত্তিক রিপোর্ট' : 'All Pages Performance'}
+                </h2>
+                <p className="text-xs text-[#A9B7D6]">
+                  {isBn
+                    ? 'যেকোনো লিংকের Inspect বাটনে ক্লিক করে দেশ-শহর ও সোর্স দেখুন'
+                    : 'Inspect any individual URL for country, referrer, and device breakdown'}
+                </p>
+              </div>
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={isBn ? 'পাথ বা টাইটেল খুঁজুন...' : 'Search path or title...'}
-                  className="min-h-[38px] rounded-xl border border-white/15 bg-[#040C24] px-3 text-xs text-[#F4F6FB]"
+                  className="min-h-[38px] w-full sm:w-56 min-w-0 rounded-xl border border-white/15 bg-[#040C24] px-3 text-xs text-[#F4F6FB]"
                 />
                 <button
                   type="button"
                   onClick={() => exportPagesLikeCsv('all-pages-analytics', filteredAllPages)}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer whitespace-nowrap"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-[#F5B614] px-3 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer whitespace-nowrap"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>CSV</span>
@@ -1937,7 +2618,57 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Mobile Cards */}
+            <div className="space-y-2.5 md:hidden">
+              {filteredAllPages.map((row, idx) => (
+                <div
+                  key={`${row.pagePath}-${row.hostName}-${idx}`}
+                  className="rounded-xl border border-white/10 bg-[#040C24]/75 p-3.5 space-y-2"
+                >
+                  <p className="text-sm font-semibold text-[#F4F6FB] leading-snug">{row.pageTitle}</p>
+                  <p className="font-mono text-[11px] text-[#FFE08A] break-all">{row.pagePath}</p>
+                  {row.hostName && (
+                    <p className="font-mono text-[10px] text-[#A9B7D6] break-all">{row.hostName}</p>
+                  )}
+                  <div className="grid grid-cols-2 gap-2 rounded-lg bg-[#071A4A]/60 p-2.5 text-xs sm:grid-cols-4">
+                    <div>
+                      <span className="text-[10px] text-[#A9B7D6]">{isBn ? 'ভিউ' : 'Views'}</span>
+                      <p className="font-mono font-bold text-[#FFE08A] tabular-nums">{row.screenPageViews}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-[#A9B7D6]">{isBn ? 'ভিজিটর' : 'Users'}</span>
+                      <p className="font-mono font-bold text-[#F4F6FB] tabular-nums">{row.activeUsers}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-[#A9B7D6]">{isBn ? 'গড় সময়' : 'Avg Time'}</span>
+                      <p className="font-mono tabular-nums">{formatDurationCompact(row.avgEngagementPerViewSec)}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-[#A9B7D6]">Bounce</span>
+                      <p className="font-mono tabular-nums">{formatPercent(row.bounceRate)}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void openDrilldown({
+                        kind: 'page',
+                        title: row.pageTitle,
+                        subtitle: row.hostName,
+                        pathOrPrefix: row.pagePath,
+                      })
+                    }
+                    className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#F5B614]/40 bg-[#F5B614]/15 text-xs font-semibold text-[#FFE08A] hover:bg-[#F5B614] hover:text-[#040C24] cursor-pointer"
+                  >
+                    <MapPin className="h-3.5 w-3.5" />
+                    <span>{isBn ? 'দেশ ও সোর্স রিপোর্ট' : 'Country & Source Report'}</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-white/10 text-[#A9B7D6]">
                   <tr>
@@ -1947,7 +2678,8 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                     <th className="py-2.5 px-2 text-right">Views</th>
                     <th className="py-2.5 px-2 text-right">Users</th>
                     <th className="py-2.5 px-2 text-right">Avg Time</th>
-                    <th className="py-2.5 pl-2 text-right">Bounce</th>
+                    <th className="py-2.5 px-2 text-right">Bounce</th>
+                    <th className="py-2.5 pl-2 text-right">Report</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/10">
@@ -1956,15 +2688,32 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                       <td className="py-2 pr-3 font-medium text-[#F4F6FB] max-w-xs truncate">
                         {row.pageTitle}
                       </td>
-                      <td className="py-2 px-2 font-mono text-[#FFE08A]">{row.pagePath}</td>
-                      <td className="py-2 px-2 font-mono text-[#A9B7D6]">{row.hostName}</td>
+                      <td className="py-2 px-2 font-mono text-[#FFE08A] break-all">{row.pagePath}</td>
+                      <td className="py-2 px-2 font-mono text-[#A9B7D6] break-all">{row.hostName}</td>
                       <td className="py-2 px-2 text-right font-mono tabular-nums">{row.screenPageViews}</td>
                       <td className="py-2 px-2 text-right font-mono tabular-nums">{row.activeUsers}</td>
                       <td className="py-2 px-2 text-right font-mono tabular-nums">
                         {formatDurationCompact(row.avgEngagementPerViewSec)}
                       </td>
-                      <td className="py-2 pl-2 text-right font-mono tabular-nums">
+                      <td className="py-2 px-2 text-right font-mono tabular-nums">
                         {formatPercent(row.bounceRate)}
+                      </td>
+                      <td className="py-2 pl-2 text-right">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void openDrilldown({
+                              kind: 'page',
+                              title: row.pageTitle,
+                              subtitle: row.hostName,
+                              pathOrPrefix: row.pagePath,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614]/20 px-2.5 py-1 text-[11px] font-semibold text-[#FFE08A] hover:bg-[#F5B614] hover:text-[#040C24] cursor-pointer whitespace-nowrap"
+                        >
+                          <MapPin className="h-3 w-3" />
+                          <span>{isBn ? 'দেশ ও সোর্স' : 'Inspect'}</span>
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -2063,7 +2812,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                     : 'Authorized JavaScript Origin to allowlist in Google Cloud Console:'}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <code className="rounded-lg bg-[#071A4A] px-2.5 py-1 font-mono text-[#F4F6FB]">
+                  <code className="max-w-full rounded-lg bg-[#071A4A] px-2.5 py-1 font-mono text-[11px] text-[#F4F6FB] break-all">
                     {typeof window !== 'undefined' ? window.location.origin : 'https://muhammedomor-studio.github.io'}
                   </code>
                   <button
@@ -2114,7 +2863,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                     key={prof.id}
                     className="grid grid-cols-1 gap-2.5 rounded-xl border border-white/10 bg-[#040C24]/70 p-3 sm:grid-cols-12 sm:items-end"
                   >
-                    <div className="sm:col-span-3">
+                    <div className="min-w-0 sm:col-span-3">
                       <label className="block text-[11px] text-[#A9B7D6]">Label</label>
                       <input
                         type="text"
@@ -2130,7 +2879,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                         className={inputCls}
                       />
                     </div>
-                    <div className="sm:col-span-3">
+                    <div className="min-w-0 sm:col-span-3">
                       <label className="block text-[11px] text-[#A9B7D6]">Hostname</label>
                       <input
                         type="text"
@@ -2146,7 +2895,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                         className={inputCls}
                       />
                     </div>
-                    <div className="sm:col-span-3">
+                    <div className="min-w-0 sm:col-span-3">
                       <label className="block text-[11px] text-[#A9B7D6]">Measurement ID</label>
                       <input
                         type="text"
@@ -2162,7 +2911,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                         className={inputCls}
                       />
                     </div>
-                    <div className="sm:col-span-2">
+                    <div className="min-w-0 sm:col-span-2">
                       <label className="block text-[11px] text-[#A9B7D6]">Property ID</label>
                       <input
                         type="text"
@@ -2187,7 +2936,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                             profiles: prev.profiles.filter((item) => item.id !== prof.id),
                           }))
                         }
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-red-400/35 px-3 text-red-200 hover:bg-red-950/50 cursor-pointer"
+                        className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center rounded-xl border border-red-400/35 px-3 text-red-200 hover:bg-red-950/50 cursor-pointer"
                         aria-label="Remove domain profile"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -2202,7 +2951,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                   type="button"
                   disabled={saveBusy}
                   onClick={() => void handleSaveAnalyticsSettings()}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#F5B614] px-5 py-2.5 text-sm font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
+                  className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#F5B614] px-5 py-2.5 text-sm font-semibold text-[#040C24] hover:bg-[#FFE08A] disabled:opacity-50 cursor-pointer"
                 >
                   <Save className="h-4 w-4" />
                   <span>
@@ -2220,6 +2969,280 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
           </div>
         )}
       </div>
+
+      {/* PER-SECTION & PER-LINK DRILL-DOWN REPORT MODAL */}
+      {drilldownTarget && (
+        <div
+          className="fixed inset-0 z-50 overflow-y-auto bg-[#040C24]/90 p-3 backdrop-blur-md sm:p-6"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="mx-auto max-w-4xl overflow-x-hidden rounded-2xl border border-[#F5B614]/40 bg-[#071A4A] p-4 shadow-2xl sm:p-6 space-y-5">
+            {/* Modal Header */}
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#F5B614]/20 px-2.5 py-0.5 text-[11px] font-semibold text-[#FFE08A]">
+                    {drilldownTarget.kind === 'section' ? (
+                      <>
+                        <Sparkles className="h-3 w-3" />
+                        <span>{isBn ? 'সেকশন রিপোর্ট' : 'Section Report'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Search className="h-3 w-3" />
+                        <span>{isBn ? 'একক লিংক রিপোর্ট' : 'Single Link Report'}</span>
+                      </>
+                    )}
+                  </span>
+                  {drilldownTarget.subtitle && (
+                    <span className="text-xs text-[#A9B7D6] break-all">{drilldownTarget.subtitle}</span>
+                  )}
+                </div>
+                <h2 className="font-display mt-1.5 text-lg font-bold text-[#F4F6FB] sm:text-xl">
+                  {drilldownTarget.title}
+                </h2>
+                <p className="mt-0.5 font-mono text-xs text-[#FFE08A] break-all">
+                  {drilldownTarget.pathOrPrefix}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {drilldownReport && (
+                  <button
+                    type="button"
+                    onClick={exportDrilldownCsv}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>CSV</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setDrilldownTarget(null)}
+                  className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-white/15 bg-[#040C24] text-[#A9B7D6] hover:border-[#F5B614] hover:text-white cursor-pointer"
+                  aria-label="Close drilldown report"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {drilldownBusy && (
+              <div className="space-y-3 py-6">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {[1, 2, 3, 4].map((n) => (
+                    <div key={n} className="h-20 animate-pulse rounded-xl bg-[#040C24]/70" />
+                  ))}
+                </div>
+                <p className="text-center text-xs text-[#A9B7D6]">
+                  {isBn
+                    ? 'দেশ, শহর, ট্রাফিক সোর্স ও ডিভাইস ডেটা লোড হচ্ছে...'
+                    : 'Fetching countries, referrers, devices & matching links...'}
+                </p>
+              </div>
+            )}
+
+            {drilldownError && !drilldownBusy && (
+              <div className="rounded-xl border border-red-400/40 bg-red-950/50 p-4 text-xs text-red-200">
+                {drilldownError}
+              </div>
+            )}
+
+            {drilldownReport && !drilldownBusy && (
+              <div className="space-y-5">
+                {/* Summary KPI Strip */}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="rounded-xl border border-white/10 bg-[#040C24]/80 p-3">
+                    <p className="text-[11px] text-[#A9B7D6]">{isBn ? 'মোট ভিউ' : 'Total Views'}</p>
+                    <p className="mt-1 font-mono text-xl font-bold text-[#FFE08A] tabular-nums">
+                      {drilldownReport.totalViews.toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-[#040C24]/80 p-3">
+                    <p className="text-[11px] text-[#A9B7D6]">{isBn ? 'সক্রিয় ভিজিটর' : 'Active Users'}</p>
+                    <p className="mt-1 font-mono text-xl font-bold text-[#FFE08A] tabular-nums">
+                      {drilldownReport.totalUsers.toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-[#040C24]/80 p-3">
+                    <p className="text-[11px] text-[#A9B7D6]">{isBn ? 'গড় সময় / ভিউ' : 'Avg Time / View'}</p>
+                    <p className="mt-1 font-mono text-xl font-bold text-[#F4F6FB] tabular-nums">
+                      {formatDurationCompact(drilldownReport.avgEngagementPerViewSec)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-[#040C24]/80 p-3">
+                    <p className="text-[11px] text-[#A9B7D6]">
+                      {isBn ? 'মোট সময় / Eng.' : 'Total Time / Eng.'}
+                    </p>
+                    <p className="mt-1 font-mono text-sm font-bold text-[#F4F6FB] tabular-nums">
+                      {formatDurationCompact(drilldownReport.totalEngagementSec)} ·{' '}
+                      {formatPercent(drilldownReport.engagementRate)}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Countries & Cities Breakdown */}
+                <div className="rounded-xl border border-white/10 bg-[#040C24]/70 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-sm font-bold text-[#FFE08A]">
+                      {isBn ? 'কোন কোন দেশ ও শহর থেকে ভিজিট হয়েছে' : 'Visits by Country & City'}
+                    </h3>
+                    <span className="text-[11px] text-[#A9B7D6] font-mono">
+                      {drilldownReport.countries.length} {isBn ? 'লোকেশন' : 'locations'}
+                    </span>
+                  </div>
+                  {drilldownReport.countries.length === 0 ? (
+                    <p className="text-xs text-[#A9B7D6]">
+                      {isBn ? 'এই সময়সীমায় দেশভিত্তিক ডেটা নেই।' : 'No country breakdown available in this range.'}
+                    </p>
+                  ) : (
+                    <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+                      {drilldownReport.countries.map((g, idx) => {
+                        const pct =
+                          drilldownReport.totalViews > 0
+                            ? Math.min(100, Math.round((g.screenPageViews / drilldownReport.totalViews) * 100))
+                            : 0;
+                        return (
+                          <div
+                            key={`${g.country}-${g.city}-${idx}`}
+                            className="rounded-lg border border-white/10 bg-[#071A4A]/50 p-2.5 text-xs space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-medium text-[#F4F6FB] truncate">
+                                {g.country} {g.city && g.city !== '(not set)' ? `· ${g.city}` : ''}
+                              </span>
+                              <span className="font-mono text-[#FFE08A] tabular-nums shrink-0">
+                                {g.screenPageViews} views ({g.activeUsers}u) · {pct}%
+                              </span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                              <div
+                                style={{ width: `${Math.max(4, pct)}%` }}
+                                className="h-full rounded-full bg-[#F5B614]"
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Sources + Devices Grid */}
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <div className="min-w-0 rounded-xl border border-white/10 bg-[#040C24]/70 p-4 space-y-2.5">
+                    <h3 className="font-display text-sm font-bold text-[#FFE08A]">
+                      {isBn ? 'ট্রাফিক সোর্স ও রেফারার' : 'Sources & Referrers'}
+                    </h3>
+                    {drilldownReport.sources.length === 0 ? (
+                      <p className="text-xs text-[#A9B7D6]">
+                        {isBn ? 'সোর্স ডেটা পাওয়া যায়নি।' : 'No source data found.'}
+                      </p>
+                    ) : (
+                      <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+                        {drilldownReport.sources.map((s, idx) => (
+                          <div
+                            key={`${s.sourceMedium}-${idx}`}
+                            className="rounded-lg border border-white/10 bg-[#071A4A]/50 p-2.5 text-xs space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-[#F4F6FB] break-words">{s.sourceMedium}</span>
+                              <span className="font-mono text-[#FFE08A] tabular-nums shrink-0">
+                                {s.screenPageViews} views · {s.activeUsers}u
+                              </span>
+                            </div>
+                            {s.pageReferrer && s.pageReferrer !== '(none)' && (
+                              <p className="font-mono text-[10px] text-[#A9B7D6] break-all">{s.pageReferrer}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="min-w-0 rounded-xl border border-white/10 bg-[#040C24]/70 p-4 space-y-2.5">
+                    <h3 className="font-display text-sm font-bold text-[#FFE08A]">
+                      {isBn ? 'ডিভাইস, OS ও ব্রাউজার' : 'Devices, OS & Browsers'}
+                    </h3>
+                    {drilldownReport.tech.length === 0 ? (
+                      <p className="text-xs text-[#A9B7D6]">
+                        {isBn ? 'ডিভাইস ডেটা পাওয়া যায়নি।' : 'No device data found.'}
+                      </p>
+                    ) : (
+                      <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+                        {drilldownReport.tech.map((t, idx) => (
+                          <div
+                            key={`${t.deviceCategory}-${t.operatingSystem}-${t.browser}-${idx}`}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#071A4A]/50 px-3 py-2 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-medium capitalize text-[#F4F6FB] truncate">
+                                {t.deviceCategory} · {t.operatingSystem}
+                              </p>
+                              <p className="text-[11px] text-[#A9B7D6] truncate">{t.browser}</p>
+                            </div>
+                            <span className="font-mono text-[#FFE08A] tabular-nums shrink-0">
+                              {t.screenPageViews}v ({t.activeUsers}u)
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Sub-Links Breakdown (for Sections or multi-host pages) */}
+                {drilldownReport.subPages.length > 0 && (
+                  <div className="rounded-xl border border-white/10 bg-[#040C24]/70 p-4 space-y-2.5">
+                    <h3 className="font-display text-sm font-bold text-[#FFE08A]">
+                      {isBn
+                        ? 'এই সেকশনের অন্তর্গত আলাদা লিংকসমূহ (যেকোনোটিতে ক্লিক করুন)'
+                        : 'Matching Links Inside This Section (Tap Any Link to Inspect)'}
+                    </h3>
+                    <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+                      {drilldownReport.subPages.map((p, idx) => (
+                        <div
+                          key={`${p.pagePath}-${p.hostName}-${idx}`}
+                          className="flex flex-col gap-2 rounded-lg border border-white/10 bg-[#071A4A]/50 p-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="font-medium text-[#F4F6FB] truncate">{p.pageTitle}</p>
+                            <p className="font-mono text-[11px] text-[#FFE08A] break-all">{p.pagePath}</p>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end shrink-0">
+                            <span className="font-mono text-[#A9B7D6] tabular-nums">
+                              {p.screenPageViews} views · {p.activeUsers}u ·{' '}
+                              {formatDurationCompact(p.avgEngagementPerViewSec)}
+                            </span>
+                            {drilldownTarget.kind === 'section' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void openDrilldown({
+                                    kind: 'page',
+                                    title: p.pageTitle,
+                                    subtitle: p.hostName,
+                                    pathOrPrefix: p.pagePath,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#F5B614]/20 px-2.5 py-1 text-[11px] font-semibold text-[#FFE08A] hover:bg-[#F5B614] hover:text-[#040C24] cursor-pointer"
+                              >
+                                <MapPin className="h-3 w-3" />
+                                <span>{isBn ? 'এই লিংকের দেশ' : 'Inspect Link'}</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

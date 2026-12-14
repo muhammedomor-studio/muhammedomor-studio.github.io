@@ -4,17 +4,29 @@ import { Footer } from './components/Footer';
 import { PageTransition, SalamSplash, ScrollProgressBar } from './components/MotionPrimitives';
 import { Navbar, RoutePath } from './components/Navbar';
 import { AboutPage, ContactPage } from './pages/AboutContactPages';
+import { CustomSectionPage } from './pages/CustomSectionPage';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { StorePage } from './pages/StorePage';
 import { WritingsPage } from './pages/WritingsPage';
-import { AnimatablePageKey, Lang, PortfolioBundle } from './types/portfolio';
+import {
+  AnimatablePageKey,
+  CustomSectionDefinition,
+  Lang,
+  PortfolioBundle,
+} from './types/portfolio';
 import { DEFAULT_ANIMATION_TIMINGS } from './utils/dataLoader';
 import { trackPortfolioNavigation } from './utils/analytics';
 import { UI_TEXT } from './utils/i18n';
 import { localizedHref, stripBasePath } from './utils/paths';
-import { findProjectBySlug, findStoreProductBySlug, findWritingBySlug } from './utils/seo';
+import {
+  findCustomSectionBySlug,
+  findCustomSectionItemBySlug,
+  findProjectBySlug,
+  findStoreProductBySlug,
+  findWritingBySlug,
+} from './utils/seo';
 
 const SALAM_SESSION_KEY = 'omorSalamShown';
 
@@ -117,6 +129,38 @@ export function parseRouteFromLocation(pathname: string, hash = ''): ParsedLocat
   };
 }
 
+export function resolveRouteWithCustomSections(
+  route: RoutePath,
+  canonicalPath: string,
+  customSections: CustomSectionDefinition[]
+): { route: RoutePath; canonicalPath: string } {
+  if (route.view !== 'not-found' || !route.attemptedPath) {
+    return { route, canonicalPath };
+  }
+  const clean = route.attemptedPath.replace(/^\/+|\/+$/g, '');
+  let parts = clean.split('/').filter(Boolean);
+  if (parts[0] === 'bn' || parts[0] === 'en') {
+    parts = parts.slice(1);
+  }
+  if (parts.length === 0 || parts.length > 2) {
+    return { route, canonicalPath };
+  }
+  const section = findCustomSectionBySlug(customSections, parts[0]);
+  if (!section) {
+    return { route, canonicalPath };
+  }
+  const itemSlug = parts[1];
+  const nextCanonical = itemSlug ? `/${section.slug}/${itemSlug}/` : `/${section.slug}/`;
+  return {
+    route: {
+      view: 'custom-section',
+      sectionSlug: section.slug,
+      id: itemSlug,
+    },
+    canonicalPath: nextCanonical,
+  };
+}
+
 interface PortfolioShellProps {
   bundle: PortfolioBundle;
   lang: Lang;
@@ -134,15 +178,22 @@ export const PortfolioShell: React.FC<PortfolioShellProps> = ({
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
 
   const { site } = bundle;
+  const resolved = resolveRouteWithCustomSections(
+    route,
+    canonicalPath,
+    bundle.customSections.sections
+  );
+  const effectiveRoute = resolved.route;
+  const effectiveCanonicalPath = resolved.canonicalPath;
 
   const activePageKey: AnimatablePageKey | null =
-    route.view === 'home' ||
-    route.view === 'projects' ||
-    route.view === 'writings' ||
-    route.view === 'store' ||
-    route.view === 'about' ||
-    route.view === 'contact'
-      ? route.view
+    effectiveRoute.view === 'home' ||
+    effectiveRoute.view === 'projects' ||
+    effectiveRoute.view === 'writings' ||
+    effectiveRoute.view === 'store' ||
+    effectiveRoute.view === 'about' ||
+    effectiveRoute.view === 'contact'
+      ? effectiveRoute.view
       : null;
 
   const activeTimings = site.animationTimings || DEFAULT_ANIMATION_TIMINGS;
@@ -186,35 +237,53 @@ export const PortfolioShell: React.FC<PortfolioShellProps> = ({
   }, []);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !('id' in route) || !route.id) return;
+    if (typeof window === 'undefined' || !('id' in effectiveRoute) || !effectiveRoute.id) return;
     let targetPath: string | null = null;
-    if (route.view === 'projects') {
-      const app = findProjectBySlug(bundle.projects, route.id);
+    if (effectiveRoute.view === 'projects') {
+      const app = findProjectBySlug(bundle.projects, effectiveRoute.id);
       const slug = app ? app.slug || app.id : '';
-      if (app && slug && slug !== route.id) {
+      if (app && slug && slug !== effectiveRoute.id) {
         targetPath = localizedHref(`/apps/${slug}/`, lang);
       }
-    } else if (route.view === 'writings') {
-      const piece = findWritingBySlug(bundle.writings, route.id);
+    } else if (effectiveRoute.view === 'writings') {
+      const piece = findWritingBySlug(bundle.writings, effectiveRoute.id);
       const slug = piece ? piece.slug || piece.id : '';
-      if (piece && slug && slug !== route.id) {
+      if (piece && slug && slug !== effectiveRoute.id) {
         targetPath = localizedHref(`/writings/${slug}/`, lang);
       }
-    } else if (route.view === 'store') {
-      const prod = findStoreProductBySlug(bundle.store, route.id);
+    } else if (effectiveRoute.view === 'store') {
+      const prod = findStoreProductBySlug(bundle.store, effectiveRoute.id);
       const slug = prod ? prod.slug || prod.id : '';
-      if (prod && slug && slug !== route.id) {
+      if (prod && slug && slug !== effectiveRoute.id) {
         targetPath = localizedHref(`/store/${slug}/`, lang);
+      }
+    } else if (effectiveRoute.view === 'custom-section') {
+      const sec = findCustomSectionBySlug(
+        bundle.customSections.sections,
+        effectiveRoute.sectionSlug
+      );
+      if (sec) {
+        const secItems = bundle.customSections.items.filter((it) => it.sectionId === sec.id);
+        const item = findCustomSectionItemBySlug(secItems, effectiveRoute.id);
+        const slug = item ? item.slug || item.id : '';
+        if (item && slug && slug !== effectiveRoute.id) {
+          targetPath = localizedHref(`/${sec.slug}/${slug}/`, lang);
+        }
       }
     }
     if (targetPath && window.location.pathname !== targetPath) {
       window.location.replace(`${targetPath}${window.location.search}`);
     }
-  }, [bundle.projects, bundle.store, bundle.writings, lang, route]);
+  }, [bundle.customSections, bundle.projects, bundle.store, bundle.writings, lang, effectiveRoute]);
 
   useEffect(() => {
-    return trackPortfolioNavigation({ bundle, route, lang, canonicalPath });
-  }, [bundle, route, lang, canonicalPath]);
+    return trackPortfolioNavigation({
+      bundle,
+      route: effectiveRoute,
+      lang,
+      canonicalPath: effectiveCanonicalPath,
+    });
+  }, [bundle, effectiveRoute, lang, effectiveCanonicalPath]);
 
   const handleSalamDone = useCallback(() => {
     if (typeof sessionStorage !== 'undefined') {
@@ -230,7 +299,7 @@ export const PortfolioShell: React.FC<PortfolioShellProps> = ({
         ? 'motion-subtle'
         : '';
 
-  const routeKey = `${route.view}-${'id' in route && route.id ? route.id : 'index'}-${lang}`;
+  const routeKey = `${effectiveRoute.view}-${'sectionSlug' in effectiveRoute ? effectiveRoute.sectionSlug : ''}-${'id' in effectiveRoute && effectiveRoute.id ? effectiveRoute.id : 'index'}-${lang}`;
 
   const renderSectionDisabled = (message: string) => (
     <div className="mx-auto max-w-xl px-4 py-24 text-center">
@@ -247,7 +316,7 @@ export const PortfolioShell: React.FC<PortfolioShellProps> = ({
   );
 
   const renderPage = () => {
-    switch (route.view) {
+    switch (effectiveRoute.view) {
       case 'home':
         return (
           <HomePage
@@ -262,7 +331,7 @@ export const PortfolioShell: React.FC<PortfolioShellProps> = ({
             projects={bundle.projects}
             lang={lang}
             animationLevel={effectiveAnimLevel}
-            selectedId={route.id}
+            selectedId={effectiveRoute.id}
           />
         ) : (
           renderSectionDisabled(UI_TEXT[lang].common.sectionHidden)
@@ -273,7 +342,7 @@ export const PortfolioShell: React.FC<PortfolioShellProps> = ({
             writings={bundle.writings}
             lang={lang}
             animationLevel={effectiveAnimLevel}
-            selectedId={route.id}
+            selectedId={effectiveRoute.id}
           />
         ) : (
           renderSectionDisabled(UI_TEXT[lang].common.sectionHidden)
@@ -284,11 +353,38 @@ export const PortfolioShell: React.FC<PortfolioShellProps> = ({
             products={bundle.store}
             site={effectiveSite}
             lang={lang}
-            selectedId={route.id}
+            selectedId={effectiveRoute.id}
           />
         ) : (
           renderSectionDisabled(UI_TEXT[lang].store.disabledNotice)
         );
+      case 'custom-section': {
+        const sec = findCustomSectionBySlug(
+          bundle.customSections.sections,
+          effectiveRoute.sectionSlug
+        );
+        if (!sec) {
+          return (
+            <NotFoundPage
+              lang={lang}
+              attemptedPath={effectiveCanonicalPath}
+              onOpenSearch={() => setSearchOpen(true)}
+            />
+          );
+        }
+        if (!sec.enabled) {
+          return renderSectionDisabled(UI_TEXT[lang].common.sectionHidden);
+        }
+        return (
+          <CustomSectionPage
+            section={sec}
+            items={bundle.customSections.items}
+            lang={lang}
+            animationLevel={effectiveAnimLevel}
+            selectedId={effectiveRoute.id}
+          />
+        );
+      }
       case 'about':
         return site.sections.aboutEnabled ? (
           <AboutPage site={effectiveSite} lang={lang} />
@@ -306,7 +402,7 @@ export const PortfolioShell: React.FC<PortfolioShellProps> = ({
         return (
           <NotFoundPage
             lang={lang}
-            attemptedPath={route.view === 'not-found' ? route.attemptedPath : undefined}
+            attemptedPath={effectiveRoute.view === 'not-found' ? effectiveRoute.attemptedPath : undefined}
             onOpenSearch={() => setSearchOpen(true)}
           />
         );
@@ -327,9 +423,10 @@ export const PortfolioShell: React.FC<PortfolioShellProps> = ({
 
       <Navbar
         site={site}
+        customSections={bundle.customSections.sections}
         lang={lang}
-        currentRoute={route}
-        canonicalPath={canonicalPath}
+        currentRoute={effectiveRoute}
+        canonicalPath={effectiveCanonicalPath}
         onOpenSearch={() => setSearchOpen(true)}
       />
 
