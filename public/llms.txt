@@ -23,6 +23,7 @@ Focus: Android, PWAs, Literature & Digital Goods
 - [TV Remote](https://muhammedomor-studio.github.io/apps/tv-remote/) ([বাংলা](https://muhammedomor-studio.github.io/bn/apps/tv-remote/)): A personal Android remote for a smart TV, built to replace ad-filled alternatives.
 
 ## Published Writings
+- [THE GREAT MEETING OF FOOLISH GENIUSES / বুদ্ধিমান বোকাদের মহাসম্মেলন](https://muhammedomor-studio.github.io/writings/the-great-meeting-of-foolish-geniuses/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/the-great-meeting-of-foolish-geniuses/)): 
 - [The Man of the Last Afternoon / শেষ বিকেলের মানুষ](https://muhammedomor-studio.github.io/writings/the-man-of-the-last-afternoon/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/the-man-of-the-last-afternoon/)): 
 - [The Light on Nurul Haque's Veranda / নুরুল হকের বারান্দার আলো](https://muhammedomor-studio.github.io/writings/the-light-on-nurul-haques-veranda/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/the-light-on-nurul-haques-veranda/)): A quiet reflection on Nurul Haque, a lone village schoolteacher whose kerosene lamp and endless patience kept learning alive through floods and neglect.
 - [The Lantern Before Dawn / ভোরের আগের প্রদীপ](https://muhammedomor-studio.github.io/writings/silent-lantern-story/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/silent-lantern-story/)): When the city fell silent before Fajr, a young builder discovered that real light does not come from screens, but from quiet sincerity.

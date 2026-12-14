@@ -8,12 +8,14 @@ import {
   Download,
   FolderKanban,
   Globe,
+  LayoutGrid,
   Lock,
   Plus,
   RefreshCw,
   Save,
   Settings,
   ShieldAlert,
+  ShoppingBag,
   Trash2,
   Users,
 } from 'lucide-react';
@@ -46,7 +48,7 @@ import {
   verifyRepoWriteAccess,
 } from '../utils/githubApi';
 import { appHref } from '../utils/paths';
-import { findProjectBySlug, findWritingBySlug } from '../utils/seo';
+import { findProjectBySlug, findStoreProductBySlug, findWritingBySlug } from '../utils/seo';
 
 interface AdminGaPageProps {
   initialBundle: PortfolioBundle;
@@ -55,7 +57,15 @@ interface AdminGaPageProps {
   onBundleUpdated: (next: PortfolioBundle) => void;
 }
 
-type GaTab = 'overview' | 'projects' | 'writings' | 'audience' | 'pages' | 'settings';
+type GaTab =
+  | 'overview'
+  | 'sections'
+  | 'projects'
+  | 'writings'
+  | 'store'
+  | 'audience'
+  | 'pages'
+  | 'settings';
 
 const PRESET_OPTIONS: Array<{ id: GaDatePreset; en: string; bn: string }> = [
   { id: '24h', en: '24 Hours', bn: '২৪ ঘণ্টা' },
@@ -371,6 +381,217 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
       );
   }, [snapshot, bundle.writings, searchQuery]);
 
+  const storeRows = useMemo(() => {
+    if (!snapshot) return [];
+    const q = searchQuery.trim().toLowerCase();
+    return snapshot.pages
+      .filter((row) => /^\/(bn\/)?store(\/|$)/i.test(row.pagePath))
+      .map((row) => {
+        const isBnPath = row.pagePath.startsWith('/bn/');
+        const sub = row.pagePath.replace(/^\/(bn\/)?store\/?/i, '').replace(/\/+$/, '');
+        const seg = sub.split('/')[0] || '';
+        const matched = seg ? findStoreProductBySlug(bundle.store, seg) : undefined;
+        const isCatalog = !seg;
+        const title = isCatalog
+          ? isBnPath
+            ? 'স্টোর ক্যাটালগ (মূল পেজ)'
+            : 'Store Catalog (Main Page)'
+          : matched
+            ? isBnPath
+              ? matched.title.bn || matched.title.en
+              : matched.title.en || matched.title.bn
+            : row.pageTitle || seg;
+        return {
+          ...row,
+          slug: seg || 'store-index',
+          isCatalog,
+          category: matched?.category || (isCatalog ? 'Catalog' : 'Product'),
+          matchedTitle: title,
+          langLabel: isBnPath ? 'BN' : 'EN',
+        };
+      })
+      .filter((row) =>
+        !q
+          ? true
+          : row.matchedTitle.toLowerCase().includes(q) ||
+            row.pagePath.toLowerCase().includes(q) ||
+            row.category.toLowerCase().includes(q)
+      );
+  }, [snapshot, bundle.store, searchQuery]);
+
+  const sectionRows = useMemo(() => {
+    type SectionSeed = {
+      key: string;
+      labelEn: string;
+      labelBn: string;
+      pathPrefix: string;
+      enabled: boolean;
+      targetTab: GaTab;
+      order: number;
+    };
+    const secFlags = bundle.site.sections;
+    const seeds: SectionSeed[] = [
+      {
+        key: 'home',
+        labelEn: 'Home',
+        labelBn: 'হোম পেজ',
+        pathPrefix: '/',
+        enabled: true,
+        targetTab: 'pages',
+        order: 1,
+      },
+      {
+        key: 'projects',
+        labelEn: 'Projects & Apps',
+        labelBn: 'প্রজেক্ট ও অ্যাপ',
+        pathPrefix: '/apps',
+        enabled: Boolean(secFlags.projectsEnabled),
+        targetTab: 'projects',
+        order: 2,
+      },
+      {
+        key: 'writings',
+        labelEn: 'Writings & Poetry',
+        labelBn: 'গল্প ও কবিতা',
+        pathPrefix: '/writings',
+        enabled: Boolean(secFlags.writingsEnabled),
+        targetTab: 'writings',
+        order: 3,
+      },
+      {
+        key: 'store',
+        labelEn: 'Store & Products',
+        labelBn: 'স্টোর ও পণ্য',
+        pathPrefix: '/store',
+        enabled: Boolean(secFlags.storeEnabled),
+        targetTab: 'store',
+        order: 4,
+      },
+      {
+        key: 'about',
+        labelEn: 'About',
+        labelBn: 'পরিচিতি',
+        pathPrefix: '/about',
+        enabled: Boolean(secFlags.aboutEnabled),
+        targetTab: 'pages',
+        order: 5,
+      },
+      {
+        key: 'contact',
+        labelEn: 'Contact',
+        labelBn: 'যোগাযোগ',
+        pathPrefix: '/contact',
+        enabled: Boolean(secFlags.contactEnabled),
+        targetTab: 'pages',
+        order: 6,
+      },
+      {
+        key: 'extra-pages',
+        labelEn: 'Extra Pages (/p/...)',
+        labelBn: 'এক্সট্রা পেজ (/p/...)',
+        pathPrefix: '/p/',
+        enabled: bundle.extraPages.pages.some((p) => p.status === 'published'),
+        targetTab: 'pages',
+        order: 7,
+      },
+    ];
+
+    const map = new Map<
+      string,
+      {
+        key: string;
+        labelEn: string;
+        labelBn: string;
+        pathPrefix: string;
+        enabled: boolean;
+        targetTab: GaTab;
+        order: number;
+        isCustomDiscovered: boolean;
+        views: number;
+        users: number;
+        totalSec: number;
+        weightedEng: number;
+        pageCount: number;
+      }
+    >();
+
+    for (const s of seeds) {
+      map.set(s.key, {
+        ...s,
+        isCustomDiscovered: false,
+        views: 0,
+        users: 0,
+        totalSec: 0,
+        weightedEng: 0,
+        pageCount: 0,
+      });
+    }
+
+    if (snapshot) {
+      for (const row of snapshot.pages) {
+        const cleanPath = (row.pagePath || '/').split('?')[0].split('#')[0];
+        const withoutBn = cleanPath.replace(/^\/bn(?=\/|$)/i, '') || '/';
+        const firstSeg = withoutBn.replace(/^\/+/, '').split('/')[0]?.toLowerCase() || '';
+
+        let secKey = 'home';
+        if (!firstSeg) secKey = 'home';
+        else if (firstSeg === 'apps' || firstSeg === 'projects') secKey = 'projects';
+        else if (firstSeg === 'writings') secKey = 'writings';
+        else if (firstSeg === 'store') secKey = 'store';
+        else if (firstSeg === 'about') secKey = 'about';
+        else if (firstSeg === 'contact') secKey = 'contact';
+        else if (firstSeg === 'p') secKey = 'extra-pages';
+        else secKey = `route:${firstSeg}`;
+
+        if (!map.has(secKey)) {
+          const pretty = firstSeg
+            .split(/[-_]+/)
+            .filter(Boolean)
+            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+            .join(' ');
+          map.set(secKey, {
+            key: secKey,
+            labelEn: pretty || firstSeg,
+            labelBn: `${pretty || firstSeg} (কাস্টম সেকশন)`,
+            pathPrefix: `/${firstSeg}`,
+            enabled: true,
+            targetTab: 'pages',
+            order: 50,
+            isCustomDiscovered: true,
+            views: 0,
+            users: 0,
+            totalSec: 0,
+            weightedEng: 0,
+            pageCount: 0,
+          });
+        }
+
+        const bucket = map.get(secKey)!;
+        bucket.views += row.screenPageViews;
+        bucket.users += row.activeUsers;
+        bucket.totalSec += row.userEngagementDurationSec;
+        bucket.weightedEng += row.engagementRate * Math.max(1, row.screenPageViews);
+        bucket.pageCount += 1;
+      }
+    }
+
+    const q = searchQuery.trim().toLowerCase();
+    return Array.from(map.values())
+      .map((b) => ({
+        ...b,
+        avgSec: b.views > 0 ? b.totalSec / b.views : 0,
+        engagementRate: b.views > 0 ? b.weightedEng / b.views : 0,
+      }))
+      .filter((b) =>
+        !q
+          ? true
+          : b.labelEn.toLowerCase().includes(q) ||
+            b.labelBn.toLowerCase().includes(q) ||
+            b.pathPrefix.toLowerCase().includes(q)
+      )
+      .sort((a, b) => (b.views !== a.views ? b.views - a.views : a.order - b.order));
+  }, [snapshot, bundle.site.sections, bundle.extraPages.pages, searchQuery]);
+
   const filteredAllPages = useMemo(() => {
     if (!snapshot) return [];
     const q = searchQuery.trim().toLowerCase();
@@ -437,11 +658,17 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
     for (const d of snapshot.daily) {
       rows.push(['Daily Trend', d.date, d.date, snapshot.hostFilter || 'All', d.screenPageViews, d.activeUsers, d.sessions, Math.round(d.engagementDurationSec), '']);
     }
+    for (const sec of sectionRows) {
+      rows.push(['Section Summary', sec.labelEn, sec.pathPrefix, snapshot.hostFilter || 'All', sec.views, sec.users, sec.pageCount, Math.round(sec.avgSec), formatPercent(sec.engagementRate)]);
+    }
     for (const p of projectRows) {
       rows.push(['Project', p.matchedTitle, p.pagePath, p.hostName, p.screenPageViews, p.activeUsers, '', Math.round(p.avgEngagementPerViewSec), formatPercent(p.engagementRate)]);
     }
     for (const w of writingRows) {
       rows.push(['Writing', w.matchedTitle, w.pagePath, w.hostName, w.screenPageViews, w.activeUsers, '', Math.round(w.avgEngagementPerViewSec), formatPercent(w.engagementRate)]);
+    }
+    for (const st of storeRows) {
+      rows.push(['Store', st.matchedTitle, st.pagePath, st.hostName, st.screenPageViews, st.activeUsers, '', Math.round(st.avgEngagementPerViewSec), formatPercent(st.engagementRate)]);
     }
     for (const s of snapshot.sources) {
       rows.push(['Traffic Source', s.sourceMedium, s.pageReferrer, '', s.screenPageViews, s.activeUsers, s.sessions, '', formatPercent(s.engagementRate)]);
@@ -511,8 +738,10 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
 
   const tabs: Array<{ id: GaTab; en: string; bn: string; icon: React.ReactNode }> = [
     { id: 'overview', en: 'Overview', bn: 'ওভারভিউ', icon: <BarChart3 className="h-4 w-4" /> },
+    { id: 'sections', en: 'All Sections', bn: 'সব সেকশন', icon: <LayoutGrid className="h-4 w-4" /> },
     { id: 'projects', en: 'Projects', bn: 'প্রজেক্ট', icon: <FolderKanban className="h-4 w-4" /> },
     { id: 'writings', en: 'Writings', bn: 'গল্প ও লেখা', icon: <BookOpen className="h-4 w-4" /> },
+    { id: 'store', en: 'Store', bn: 'স্টোর', icon: <ShoppingBag className="h-4 w-4" /> },
     { id: 'audience', en: 'Sources & Geo', bn: 'উৎস ও দেশ', icon: <Users className="h-4 w-4" /> },
     { id: 'pages', en: 'All Pages', bn: 'সব পেজ', icon: <Globe className="h-4 w-4" /> },
     { id: 'settings', en: 'GA4 & Domains', bn: 'সেটিংস ও ডোমেইন', icon: <Settings className="h-4 w-4" /> },
@@ -1008,6 +1237,208 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* Dynamic Portfolio Sections Snapshot */}
+            <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-display text-base font-bold text-[#F4F6FB]">
+                    {isBn
+                      ? 'সব সেকশন অনুযায়ী ভিজিট (বর্তমান ও ভবিষ্যতের সব সেকশন)'
+                      : 'Performance by Section (Current & Auto-Discovered Routes)'}
+                  </h3>
+                  <p className="text-xs text-[#A9B7D6]">
+                    {isBn
+                      ? 'হোম, প্রজেক্ট, লেখালেখি, স্টোর, পরিচিতি, যোগাযোগ ও ভবিষ্যতের যেকোনো নতুন সেকশন এখানে অটোমেটিক দেখা যাবে।'
+                      : 'Tracks Home, Projects, Writings, Store, About, Contact, Extra Pages, plus any future custom section automatically.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('sections')}
+                  className="min-h-[36px] rounded-xl border border-[#F5B614]/40 px-3 text-xs font-semibold text-[#FFE08A] hover:bg-[#F5B614] hover:text-[#040C24] cursor-pointer"
+                >
+                  {isBn ? 'বিস্তারিত সেকশন রিপোর্ট' : 'Full Sections Report'}
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {sectionRows.map((sec) => (
+                  <button
+                    key={sec.key}
+                    type="button"
+                    onClick={() => {
+                      if (sec.targetTab === 'pages') {
+                        setSearchQuery(sec.pathPrefix === '/' ? '' : sec.pathPrefix);
+                      } else {
+                        setSearchQuery('');
+                      }
+                      setActiveTab(sec.targetTab);
+                    }}
+                    className="rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5 text-left hover:border-[#F5B614]/50 cursor-pointer transition-colors"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#F4F6FB] truncate">
+                        {isBn ? sec.labelBn : sec.labelEn}
+                      </span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold shrink-0 ${
+                          sec.enabled
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : 'bg-white/10 text-[#A9B7D6]'
+                        }`}
+                      >
+                        {sec.enabled ? (isBn ? 'চালু' : 'On') : isBn ? 'বন্ধ' : 'Off'}
+                      </span>
+                    </div>
+                    <p className="mt-2 font-mono text-xl font-bold text-[#FFE08A] tabular-nums">
+                      {sec.views.toLocaleString()}
+                      <span className="ml-1.5 text-[11px] font-sans font-normal text-[#A9B7D6]">
+                        {isBn ? 'ভিউ' : 'views'}
+                      </span>
+                    </p>
+                    <p className="mt-1 text-[11px] text-[#A9B7D6] font-mono tabular-nums">
+                      {sec.users} {isBn ? 'ভিজিটর' : 'users'} · {formatDurationCompact(sec.avgSec)}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SECTIONS TAB (AUTO-DISCOVERED + BUILT-IN SECTIONS) */}
+        {activeTab === 'sections' && snapshot && (
+          <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-bold text-[#F4F6FB]">
+                  {isBn
+                    ? 'সেকশন-ভিত্তিক সম্পূর্ণ পরিসংখ্যান (স্বয়ংক্রিয়ভাবে সব সেকশন)'
+                    : 'All Portfolio Sections & Auto-Discovered Routes'}
+                </h2>
+                <p className="text-xs text-[#A9B7D6]">
+                  {isBn
+                    ? 'স্টোর, লেখালেখি, প্রজেক্টসহ বর্তমান বা ভবিষ্যতে যুক্ত যেকোনো সেকশনের ভিজিট ও সময় এখানে আলাদাভাবে দেখা যাবে।'
+                    : 'Every built-in section (Projects, Writings, Store, About, Contact) plus any future custom section path is tracked and grouped automatically.'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={isBn ? 'সেকশন খুঁজুন...' : 'Filter sections...'}
+                  className="min-h-[38px] rounded-xl border border-white/15 bg-[#040C24] px-3 text-xs text-[#F4F6FB]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const csv = rowsToCsv(
+                      [
+                        'Section',
+                        'URL Prefix',
+                        'Public Status',
+                        'Auto-Discovered',
+                        'Pages Count',
+                        'Page Views',
+                        'Active Users',
+                        'Total Time (sec)',
+                        'Avg Time / View (sec)',
+                        'Engagement Rate',
+                      ],
+                      sectionRows.map((s) => [
+                        isBn ? s.labelBn : s.labelEn,
+                        s.pathPrefix,
+                        s.enabled ? 'Enabled' : 'Disabled',
+                        s.isCustomDiscovered ? 'Yes' : 'Built-in',
+                        s.pageCount,
+                        s.views,
+                        s.users,
+                        Math.round(s.totalSec),
+                        Math.round(s.avgSec),
+                        formatPercent(s.engagementRate),
+                      ])
+                    );
+                    downloadCsvContent(`sections-analytics-${dateStamp}.csv`, csv);
+                  }}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer whitespace-nowrap"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>CSV</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-white/10 text-[#A9B7D6]">
+                  <tr>
+                    <th className="py-2.5 pr-3">{isBn ? 'সেকশন' : 'Section'}</th>
+                    <th className="py-2.5 px-2">{isBn ? 'পাথ' : 'Path'}</th>
+                    <th className="py-2.5 px-2">{isBn ? 'অবস্থা' : 'Status'}</th>
+                    <th className="py-2.5 px-2 text-right">{isBn ? 'পেজ' : 'Pages'}</th>
+                    <th className="py-2.5 px-2 text-right">{isBn ? 'ভিউ' : 'Views'}</th>
+                    <th className="py-2.5 px-2 text-right">{isBn ? 'ভিজিটর' : 'Users'}</th>
+                    <th className="py-2.5 px-2 text-right">{isBn ? 'গড় সময়' : 'Avg Time'}</th>
+                    <th className="py-2.5 px-2 text-right">{isBn ? 'মোট সময়' : 'Total Time'}</th>
+                    <th className="py-2.5 pl-2 text-right">{isBn ? 'অ্যাকশন' : 'Inspect'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10">
+                  {sectionRows.map((sec) => (
+                    <tr key={sec.key} className="hover:bg-white/5">
+                      <td className="py-2.5 pr-3 font-medium text-[#F4F6FB]">
+                        <span>{isBn ? sec.labelBn : sec.labelEn}</span>
+                        {sec.isCustomDiscovered && (
+                          <span className="ml-2 rounded bg-[#F5B614]/20 px-1.5 py-0.5 text-[10px] text-[#FFE08A]">
+                            {isBn ? 'অটো' : 'Auto'}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-2 font-mono text-[#A9B7D6]">{sec.pathPrefix}</td>
+                      <td className="py-2.5 px-2">
+                        <span
+                          className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
+                            sec.enabled
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'bg-white/10 text-[#A9B7D6]'
+                          }`}
+                        >
+                          {sec.enabled ? (isBn ? 'চালু' : 'Active') : isBn ? 'বন্ধ' : 'Hidden'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-2 text-right font-mono tabular-nums">{sec.pageCount}</td>
+                      <td className="py-2.5 px-2 text-right font-mono text-[#FFE08A] tabular-nums">
+                        {sec.views}
+                      </td>
+                      <td className="py-2.5 px-2 text-right font-mono tabular-nums">{sec.users}</td>
+                      <td className="py-2.5 px-2 text-right font-mono tabular-nums">
+                        {formatDurationCompact(sec.avgSec)}
+                      </td>
+                      <td className="py-2.5 px-2 text-right font-mono tabular-nums">
+                        {formatDurationCompact(sec.totalSec)}
+                      </td>
+                      <td className="py-2.5 pl-2 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (sec.targetTab === 'pages') {
+                              setSearchQuery(sec.pathPrefix === '/' ? '' : sec.pathPrefix);
+                            } else {
+                              setSearchQuery('');
+                            }
+                            setActiveTab(sec.targetTab);
+                          }}
+                          className="rounded-lg border border-white/15 px-2.5 py-1 text-[11px] text-[#FFE08A] hover:border-[#F5B614] cursor-pointer"
+                        >
+                          {isBn ? 'দেখুন' : 'Open'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
@@ -1149,6 +1580,134 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                     </tr>
                   ) : (
                     writingRows.map((row, idx) => (
+                      <tr key={`${row.pagePath}-${row.hostName}-${idx}`} className="hover:bg-white/5">
+                        <td className="py-2.5 pr-3 font-medium text-[#F4F6FB]">{row.matchedTitle}</td>
+                        <td className="py-2.5 px-2 text-[#FFE08A]">{row.langLabel}</td>
+                        <td className="py-2.5 px-2 font-mono text-[#A9B7D6]">{row.pagePath}</td>
+                        <td className="py-2.5 px-2 text-right font-mono text-[#FFE08A] tabular-nums">
+                          {row.screenPageViews}
+                        </td>
+                        <td className="py-2.5 px-2 text-right font-mono tabular-nums">{row.activeUsers}</td>
+                        <td className="py-2.5 px-2 text-right font-mono tabular-nums">
+                          {formatDurationCompact(row.avgEngagementPerViewSec)}
+                        </td>
+                        <td className="py-2.5 px-2 text-right font-mono tabular-nums">
+                          {formatDurationCompact(row.userEngagementDurationSec)}
+                        </td>
+                        <td className="py-2.5 pl-2 text-right font-mono tabular-nums">
+                          {formatPercent(row.engagementRate)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* STORE TAB */}
+        {activeTab === 'store' && snapshot && (
+          <div className="rounded-2xl border border-white/10 bg-[#071A4A] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-display text-lg font-bold text-[#F4F6FB]">
+                    {isBn ? 'স্টোর ও পণ্য পরিসংখ্যান' : 'Store & Product Analytics'}
+                  </h2>
+                  <span
+                    className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
+                      bundle.site.sections.storeEnabled
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : 'bg-amber-500/20 text-amber-200'
+                    }`}
+                  >
+                    {bundle.site.sections.storeEnabled
+                      ? isBn
+                        ? 'পাবলিক সাইটে চালু'
+                        : 'Store Live'
+                      : isBn
+                        ? 'পাবলিক সাইটে বন্ধ (অ্যাডমিন থেকে চালু ও Save করুন)'
+                        : 'Hidden on Public (Enable & Publish in Admin)'}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-[#A9B7D6]">
+                  {isBn
+                    ? 'স্টোর ক্যাটালগ ও প্রতিটি পণ্য কতবার দেখা হয়েছে, ভিজিটর ও গড়ে কতক্ষণ দেখেছে'
+                    : 'Views, active visitors, and average dwell time for Store catalog and individual product pages'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={isBn ? 'পণ্য খুঁজুন...' : 'Filter products...'}
+                  className="min-h-[38px] rounded-xl border border-white/15 bg-[#040C24] px-3 text-xs text-[#F4F6FB]"
+                />
+                <button
+                  type="button"
+                  onClick={() => exportPagesLikeCsv('store-analytics', storeRows)}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#F5B614] px-3 text-xs font-semibold text-[#040C24] hover:bg-[#FFE08A] cursor-pointer whitespace-nowrap"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>CSV</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5">
+                <p className="text-[11px] text-[#A9B7D6]">{isBn ? 'মোট স্টোর ভিউ' : 'Total Store Views'}</p>
+                <p className="mt-1 font-mono text-xl font-bold text-[#FFE08A] tabular-nums">
+                  {storeRows.reduce((s, r) => s + r.screenPageViews, 0)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5">
+                <p className="text-[11px] text-[#A9B7D6]">{isBn ? 'পণ্য পেজ ভিউ' : 'Product Detail Views'}</p>
+                <p className="mt-1 font-mono text-xl font-bold text-[#FFE08A] tabular-nums">
+                  {storeRows.filter((r) => !r.isCatalog).reduce((s, r) => s + r.screenPageViews, 0)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5">
+                <p className="text-[11px] text-[#A9B7D6]">{isBn ? 'স্টোর ভিজিটর' : 'Store Visitors'}</p>
+                <p className="mt-1 font-mono text-xl font-bold text-[#FFE08A] tabular-nums">
+                  {storeRows.reduce((s, r) => s + r.activeUsers, 0)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-[#040C24]/70 p-3.5">
+                <p className="text-[11px] text-[#A9B7D6]">{isBn ? 'মোট প্রকাশিত পণ্য' : 'Catalog Items'}</p>
+                <p className="mt-1 font-mono text-xl font-bold text-[#F4F6FB] tabular-nums">
+                  {bundle.store.filter((item) => item.status !== 'hidden').length}
+                </p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-white/10 text-[#A9B7D6]">
+                  <tr>
+                    <th className="py-2.5 pr-3">{isBn ? 'পণ্য / পেজ' : 'Product / Page'}</th>
+                    <th className="py-2.5 px-2">Lang</th>
+                    <th className="py-2.5 px-2">Path</th>
+                    <th className="py-2.5 px-2 text-right">Views</th>
+                    <th className="py-2.5 px-2 text-right">Users</th>
+                    <th className="py-2.5 px-2 text-right">Avg Time</th>
+                    <th className="py-2.5 px-2 text-right">Total Time</th>
+                    <th className="py-2.5 pl-2 text-right">Eng. Rate</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10">
+                  {storeRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-8 text-center text-[#A9B7D6]">
+                        {isBn
+                          ? 'এই সময়সীমায় স্টোর পেজে এখনো কোনো ভিজিট রেকর্ড হয়নি। স্টোর চালু করে Save & Publish করার পর ভিজিট এলে প্রথমে «লাইভ (গত ৩০ মিনিট)»-এ এবং কয়েক ঘণ্টার মধ্যে এখানে সব পণ্যের রিপোর্ট দেখা যাবে।'
+                          : 'No Store visits recorded in this date range yet. Once visitors open /store/ after publishing, visits appear first in Realtime (30m) and then populate in standard reports.'}
+                      </td>
+                    </tr>
+                  ) : (
+                    storeRows.map((row, idx) => (
                       <tr key={`${row.pagePath}-${row.hostName}-${idx}`} className="hover:bg-white/5">
                         <td className="py-2.5 pr-3 font-medium text-[#F4F6FB]">{row.matchedTitle}</td>
                         <td className="py-2.5 px-2 text-[#FFE08A]">{row.langLabel}</td>
