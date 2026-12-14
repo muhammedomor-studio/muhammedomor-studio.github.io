@@ -20,6 +20,38 @@
   ],
   "items": [
     {
+      "id": "citem-mxnfq72z",
+      "sectionId": "sec-mxn4s4zg",
+      "slug": "the-crisis-lies-not-in-capability-but-in-belief-by-mahmudul-hasan-sohag",
+      "legacyIds": [],
+      "title": {
+        "en": "The Crisis Lies Not in Capability but in Belief by Mahmudul Hasan Sohag",
+        "bn": "সমস্যা তোমার যোগ্যতায় নয়, বিশ্বাসে! - মাহমুদুল হাসান সোহাগ"
+      },
+      "category": "video",
+      "folder": "video",
+      "primaryLang": "bn",
+      "status": "published",
+      "featured": true,
+      "publishedAt": "2026-12-14",
+      "coverImage": "assets/custom-the-crisis-lies-not-in-capability-but-in-belief-by-mahmudul-hasan-sohag.jpg",
+      "videoUrl": "https://youtu.be/jJOyA5ZwmCM?si=CkeS30fqN5a-QTqF",
+      "tags": [
+        "Motivation",
+        "Mahmudul Hasan Sohag",
+        "Islamic Inspiration",
+        "Faith"
+      ],
+      "excerpt": {
+        "en": "An inspiring talk by Mahmudul Hasan Sohag on how strengthening faith and belief overcomes seemingly insurmountable obstacles.",
+        "bn": "মাহমুদুল হাসান সোহাগের একটি অনুপ্রেরণামূলক আলোচনা, যেখানে জীবনের বড় বড় সংকটে যোগ্যতার চেয়ে বিশ্বাসের শক্তির কথা তুলে ধরা হয়েছে।"
+      },
+      "content": {
+        "en": "In this inspiring discussion, Mahmudul Hasan Sohag addresses the core doubts that hold people back during difficult times. Often, we measure our challenges against our perceived abilities and feel overwhelmed. However, true resilience stems from deep conviction, trust, and faith in the Almighty. When belief is firm, doors open where solutions seemed impossible. This session provides practical reflections on overcoming despair, aligning our inner state with genuine trust, and moving forward with unwavering hope.",
+        "bn": "এই অনুপ্রেরণামূলক আলোচনায় মাহমুদুল হাসান সোহাগ মানুষের মনস্তাত্ত্বিক সংকট এবং তা থেকে উত্তরণের উপায় নিয়ে আলোচনা করেছেন। জীবনের নানা প্রতিকূলতায় আমরা প্রায়ই নিজেদের যোগ্যতার মাপকাঠিতে সমস্যাকে মেপে হতাশ হয়ে পড়ি। কিন্তু প্রকৃত সমাধান আসে প্রবল বিশ্বাস ও ভরসা থেকে। যখন মনে আল্লাহর ওপর পূর্ণ আস্থা ও আত্মবিশ্বাস থাকে, তখন কঠিন পথও সহজ হয়ে যায়। এই ভিডিওটিতে হতাশা কাটিয়ে কীভাবে বিশ্বাসের জোর নিয়ে সামনে এগিয়ে যাওয়া যায়, তার সুন্দর দিকনির্দেশনা দেওয়া হয়েছে।"
+      }
+    },
+    {
       "id": "citem-mxnfowks",
       "sectionId": "sec-mxn4s4zg",
       "slug": "positive-thinking-from-an-islamic-perspective-by-mahmudul-hasan-sohag",
