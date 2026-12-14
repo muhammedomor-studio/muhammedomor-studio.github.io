@@ -8,6 +8,19 @@
   ],
   "pages": [
     {
+      "id": "page-mxn4edh1",
+      "folderId": "folder-mxlmzqo3",
+      "slug": "privacy-policy-muhammed-omor",
+      "title": "Privacy Policy — Muhammed Omor",
+      "format": "markdown",
+      "appName": "portfolio",
+      "effectiveDate": "2026-12-14",
+      "status": "published",
+      "contactEmail": "muhammedomor.dev@gmail.com",
+      "bannerImage": "",
+      "body": "Welcome to the official portfolio and publishing hub of **Muhammed Omor** (**muhammedomor-studio.github.io**). Your privacy is respected here. This Privacy Policy explains clearly what limited information is collected when you browse this website, read articles, explore apps, or inquire about digital products, and how that information is used.\n\n## 1. Information We Collect\n\nThis portfolio is a static, privacy-first website and does **not** require account registration, passwords, or mandatory personal forms just to browse.\n\n- **Voluntary Contact & Order Information:** If you choose to reach out via Email (**muhammedomor.dev@gmail.com**) or initiate an order/message via **WhatsApp**, we only receive the name, contact details, and message content that you voluntarily send.\n- **Anonymous Usage Analytics (GA4):** We use **Google Analytics 4** with IP anonymization enabled to understand overall site traffic—such as which pages, apps, writings, or store items are visited, approximate region/country, device/browser type, referring websites, and reading engagement time.\n- **Local Browser Storage:** Features such as saved story/article bookmarks or your selected reading/language preference are stored locally on your own device using your browser's **localStorage** and are never uploaded to our servers.\n\n## 2. How We Use Information\n\nAny technical or voluntary information is used strictly to:\n\n- Maintain, secure, and improve the performance and content of the portfolio, apps, writings, and store.\n- Understand which software projects, articles, or resources are most helpful to visitors across English and Bengali audiences.\n- Respond directly to your support requests, collaboration inquiries, or digital product orders.\n\nWe **never** sell, rent, or trade visitor data to third-party advertisers or data brokers.\n\n## 3. Embedded Media & Third-Party Services\n\nSome pages include embedded resources or links to external platforms, each governed by its own privacy policy:\n\n- **YouTube Videos:** Embedded video previews use YouTube's privacy-enhanced domain (**youtube-nocookie.com**) so YouTube does not set tracking cookies unless you choose to play the video.\n- **Google Analytics:** Traffic insights are processed by Google LLC under Google's privacy and data-processing terms.\n- **External Links & Store Channels:** Clicking links to GitHub, LinkedIn, WhatsApp, or external download/payment pages will take you outside this website.\n\n## 4. Cookies & Your Choices\n\nEssential browser storage and optional analytics cookies may be used to measure page visits and remember reading preferences. You can disable cookies, clear **localStorage**, or use browser tracking protections at any time without blocking access to portfolio pages.\n\n## 5. Children's Privacy\n\nThis website is intended for general audiences interested in software, technology, literature, and digital tools, and does not knowingly collect personal information from children under 13.\n\n## 6. Updates to This Policy\n\nThis Privacy Policy may be updated occasionally when new sections, tools, or features are added to the portfolio. Any revision will be reflected directly on this page with an updated effective date.\n\n## 7. Contact\n\nIf you have any questions about this Privacy Policy, any app hosted here, or your data, please contact **Muhammed Omor** at **muhammedomor.dev@gmail.com**."
+    },
+    {
       "id": "page-mxlmzswr",
       "folderId": "folder-mxlmzqo3",
       "slug": "ghbuilder",

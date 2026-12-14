@@ -14,6 +14,7 @@
     "originalPriceBDT": 500,
     "priceUSD": 5,
     "image": "assets/store-ebook.jpg",
+    "videoUrl": "",
     "summary": {
       "en": "A practical guide and starter kit for building fast, zero-dependency web apps and PWAs.",
       "bn": "দ্রুত ও নির্ভরতা-মুক্ত ওয়েব অ্যাপ ও PWA তৈরির ব্যবহারিক গাইড ও স্টার্টার কিট।"
@@ -61,6 +62,7 @@
     "originalPriceBDT": 250,
     "priceUSD": 7,
     "image": "assets/store-deepfocus-pro-lifetime-license.png",
+    "videoUrl": "",
     "summary": {
       "en": "Unlock advanced focus schedules, prayer-time quiet mode, and custom distraction rules.",
       "bn": "উন্নত ফোকাস শিডিউল, নামাজের সময় নীরব মোড এবং কাস্টম ডিস্ট্র্যাকশন ব্লকার আনলক করুন।"
@@ -107,6 +109,7 @@
     "priceBDT": 250,
     "priceUSD": 4,
     "image": "assets/writing-lantern.jpg",
+    "videoUrl": "",
     "summary": {
       "en": "Curated print & digital collection of 25 reflective Bengali and English poems and short stories.",
       "bn": "বাছাইকৃত ২৫টি বাংলা ও ইংরেজি কবিতা ও ছোটগল্পের বিশেষ মুদ্রিত ও ডিজিটাল সংকলন।"

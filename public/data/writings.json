@@ -15,6 +15,7 @@
     "status": "published",
     "featured": true,
     "coverImage": "assets/writing-the-great-meeting-of-foolish-geniuses.jpg",
+    "videoUrl": "",
     "publishedAt": "2026-12-13",
     "tags": [],
     "excerpt": {
@@ -42,6 +43,7 @@
     "status": "published",
     "featured": true,
     "coverImage": "assets/writing-new-piece.png",
+    "videoUrl": "",
     "publishedAt": "2026-12-13",
     "tags": [],
     "excerpt": {
@@ -69,6 +71,7 @@
     "status": "published",
     "featured": true,
     "coverImage": "assets/the-light-on-nurul-haque-s-veranda.png",
+    "videoUrl": "",
     "publishedAt": "2026-12-13",
     "tags": [
       "Storytelling",
@@ -98,6 +101,7 @@
     "status": "published",
     "featured": true,
     "coverImage": "assets/writing-lantern.jpg",
+    "videoUrl": "",
     "publishedAt": "2026-11-18",
     "tags": [
       "Reflection",
@@ -127,6 +131,7 @@
     "status": "published",
     "featured": true,
     "coverImage": "",
+    "videoUrl": "",
     "publishedAt": "2026-12-01",
     "tags": [
       "Poetry",
@@ -156,6 +161,7 @@
     "status": "published",
     "featured": false,
     "coverImage": "",
+    "videoUrl": "",
     "publishedAt": "2026-12-05",
     "tags": [
       "Engineering",
