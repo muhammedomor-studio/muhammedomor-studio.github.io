@@ -1,4 +1,63 @@
 {
-  "sections": [],
-  "items": []
+  "sections": [
+    {
+      "id": "sec-mxn4s4zg",
+      "slug": "videos",
+      "title": {
+        "en": "Reflections & Inspiration",
+        "bn": "ইসলামিক ও অনুপ্রেরণামূলক ভিডিও"
+      },
+      "subtitle": {
+        "en": "Selected Islamic reminders, Quranic reflections, and purposeful motivational talks to nourish faith, focus, and daily discipline.",
+        "bn": "ঈমান, আত্মশুদ্ধি, তাওয়াক্কুল ও জীবনের লক্ষ্য অর্জনে সহায়ক বাছাইকৃত ইসলামিক আলোচনা ও মোটিভেশনাল ভিডিও সংগ্রহ।"
+      },
+      "template": "editorial",
+      "enabled": true,
+      "showInNavbar": true,
+      "showOnHome": true,
+      "order": 1
+    }
+  ],
+  "items": [
+    {
+      "id": "citem-mxn4t0r8",
+      "sectionId": "sec-mxn4s4zg",
+      "slug": "the-secret-of-limitless-motivation",
+      "legacyIds": [
+        "citem-mxn4t0r8"
+      ],
+      "title": {
+        "en": "The Secret of Limitless Motivation",
+        "bn": "অসীম মোটিভেশনের আসল রহস্য"
+      },
+      "category": "Motivational & Focus",
+      "folder": "Motivational & Focus",
+      "primaryLang": "en",
+      "status": "published",
+      "featured": true,
+      "publishedAt": "2026-12-14",
+      "coverImage": "",
+      "videoUrl": "https://youtu.be/wJVXl1vm9vY?si=Ec-7Nn94DjLBZgFV",
+      "excerpt": {
+        "en": "Discover why temporary motivation fades so quickly, the psychology behind sustainable drive, and how to stay consistent toward your goals every day.",
+        "bn": "সাময়িক মোটিভেশন কেন দ্রুত হারিয়ে যায়, এর পেছনের মনস্তত্ত্ব কী এবং কীভাবে দীর্ঘমেয়াদে নিজের লক্ষ্য ও কাজে অবিচল থাকা যায় তা এই ভিডিওতে সহজভাবে তুলে ধরা হয়েছে।"
+      },
+      "content": {
+        "en": "Most people wait for a sudden burst of inspiration before taking action—only to find that motivation disappears after a few days. In \"The Secret of Limitless Motivation,\" Fahim Abdullah breaks down the real psychology behind what drives us forward.\n\nKey takeaways you will explore in this video:\n- Why relying on short-term emotional hype leads to burnout and inconsistency.\n- How clarity of purpose, environment, and mindset work together to sustain drive.\n- Practical ways to keep moving forward on your study, work, and personal growth even on low-energy days.\n\nWatch the full video above and turn inspiration into steady daily action.",
+        "bn": "আমরা অনেকেই কাজ শুরু করার আগে প্রবল মোটিভেশন আসার অপেক্ষা করি—কিন্তু কয়েকদিন পরই সেই উৎসাহ কমে যায়। Fahim Abdullah-র এই ভিডিওতে মোটিভেশনের পেছনের বাস্তব মনস্তত্ত্ব অত্যন্ত সুন্দরভাবে বিশ্লেষণ করা হয়েছে।\n\nএই ভিডিও থেকে মূল শিক্ষণীয় বিষয়গুলো:\n- সাময়িক আবেগ বা উত্তেজনার ওপর নির্ভর করলে কেন ধারাবাহিকতা ধরে রাখা কঠিন হয়।\n- স্পষ্ট লক্ষ্য, সঠিক মানসিকতা ও পরিবেশ কীভাবে দীর্ঘমেয়াদী কর্মশক্তি তৈরি করে।\n- শক্তি বা উৎসাহ কম থাকলেও কীভাবে পড়াশোনা, কাজ এবং আত্মউন্নয়নে প্রতিদিন এগিয়ে থাকা যায়।\n\nউপরের ভিডিও প্লেয়ারে সম্পূর্ণ আলোচনাটি দেখুন এবং আজ থেকেই ছোট কিন্তু নিয়মিত পদক্ষেপ নেওয়া শুরু করুন।"
+      },
+      "tags": [
+        "Motivation",
+        "Mindset",
+        "Consistency",
+        "Focus",
+        "Psychology",
+        "Self-Growth"
+      ],
+      "actionLabel": {
+        "en": "Watch on YouTube",
+        "bn": "YouTube-এ দেখুন"
+      }
+    }
+  ]
 }
