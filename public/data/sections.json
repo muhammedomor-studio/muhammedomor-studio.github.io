@@ -20,6 +20,39 @@
   ],
   "items": [
     {
+      "id": "citem-mxnfsmf5",
+      "sectionId": "sec-mxn4s4zg",
+      "slug": "5-conditions-of-becoming-a-true-believer-and-ideal-muslim-by-shaikh-ahmadullah",
+      "legacyIds": [],
+      "title": {
+        "en": "5 Conditions of Becoming a True Believer and Ideal Muslim by Shaikh Ahmadullah",
+        "bn": "ঈমানদার ও আদর্শ মুসলিম হওয়ার ৫টি শর্ত - শায়খ আহমাদুল্লাহ"
+      },
+      "category": "Islamic Lecture",
+      "folder": "Islamic Lecture",
+      "primaryLang": "bn",
+      "status": "published",
+      "featured": true,
+      "publishedAt": "2026-12-14",
+      "coverImage": "assets/custom-5-conditions-of-becoming-a-true-believer-and-ideal-muslim-by-shaikh-ahmadullah.jpg",
+      "videoUrl": "https://youtu.be/81boRGO7ztM?si=RnNtqbgdEZz8bY4T",
+      "tags": [
+        "Islamic",
+        "Shaikh Ahmadullah",
+        "Believer",
+        "Muslim",
+        "Lecture"
+      ],
+      "excerpt": {
+        "en": "Essential qualities and conditions to attain true faith and become an ideal Muslim, discussed by Shaikh Ahmadullah.",
+        "bn": "প্রকৃত ঈমানদার ও আদর্শ মুসলিম হয়ে ওঠার ৫টি অপরিহার্য শর্ত ও গুণাবলী নিয়ে শায়খ আহমাদুল্লাহর চমৎকার আলোচনা।"
+      },
+      "content": {
+        "en": "In this inspiring discourse, Shaikh Ahmadullah outlines the fundamental conditions and character traits required to live as a true believer and an ideal Muslim in daily life. Faith is not merely a verbal declaration; it demands practical alignment with divine guidance, sincerity in intention, consistency in righteous deeds, and moral integrity. The speaker emphasizes how cultivating these traits brings inner peace and strengthens our connection with the Creator.",
+        "bn": "একজন প্রকৃত ঈমানদার এবং আদর্শ মুসলিম হিসেবে জীবন যাপন করার জন্য যে মৌলিক শর্ত ও চারিত্রিক গুণাবলী অর্জন করা আবশ্যক, শায়খ আহমাদুল্লাহ এই বয়ানে তা অত্যন্ত সুন্দরভাবে তুলে ধরেছেন। ঈমান কেবল মুখের দাবির নাম নয়; বরং এর সাথে জড়িত রয়েছে অন্তরের বিশ্বাস, নিয়তের ইখলাস, সৎকর্মের অবিচলতা এবং চারিত্রিক পবিত্রতা। এই গুণগুলো অর্জনের মাধ্যমে বান্দা আল্লাহর সন্তুষ্টি অর্জন করতে পারে এবং জীবনে প্রকৃত প্রশান্তি লাভ করতে পারে।"
+      }
+    },
+    {
       "id": "citem-mxnfq72z",
       "sectionId": "sec-mxn4s4zg",
       "slug": "the-crisis-lies-not-in-capability-but-in-belief-by-mahmudul-hasan-sohag",
