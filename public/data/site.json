@@ -141,13 +141,13 @@
   "sections": {
     "projectsEnabled": true,
     "writingsEnabled": true,
-    "storeEnabled": false,
+    "storeEnabled": true,
     "aboutEnabled": true,
     "contactEnabled": true,
-    "whatsappOrdersEnabled": false,
-    "cartEnabled": false,
+    "whatsappOrdersEnabled": true,
+    "cartEnabled": true,
     "hireMeEnabled": false,
-    "paymentMethodsEnabled": false
+    "paymentMethodsEnabled": true
   },
   "analytics": {
     "enabled": true,
