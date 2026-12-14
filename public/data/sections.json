@@ -20,6 +20,33 @@
   ],
   "items": [
     {
+      "id": "citem-mxnfowks",
+      "sectionId": "sec-mxn4s4zg",
+      "slug": "positive-thinking-from-an-islamic-perspective-by-mahmudul-hasan-sohag",
+      "legacyIds": [],
+      "title": {
+        "en": "Positive Thinking from an Islamic Perspective by Mahmudul Hasan Sohag",
+        "bn": "ইসলামের দৃষ্টিতে পজিটিভ থিঙ্কিং - মাহমুদুল হাসান সোহাগ"
+      },
+      "category": "video",
+      "folder": "video",
+      "primaryLang": "bn",
+      "status": "published",
+      "featured": true,
+      "publishedAt": "2026-12-14",
+      "coverImage": "assets/custom-positive-thinking-from-an-islamic-perspective-by-mahmudul-hasan-sohag.jpg",
+      "videoUrl": "https://youtu.be/IBrfwkSGKVU?si=FuLQjT486tPes7fe",
+      "tags": [],
+      "excerpt": {
+        "en": "An insightful discussion on cultivating a constructive, optimistic mindset grounded in Islamic teachings and faith by Mahmudul Hasan Sohag.",
+        "bn": "ইসলামের দৃষ্টিভঙ্গি থেকে ইতিবাচক মানসিকতা ও আশাবাদী জীবনদর্শন গড়ার ওপর একটি চমৎকার আলোচনা।"
+      },
+      "content": {
+        "en": "In this inspiring discourse, Mahmudul Hasan Sohag explores how Islamic principles naturally foster a positive, resilient mindset. True optimism in faith is not blind hope, but a deep trust in divine wisdom combined with persistent personal effort. The speaker breaks down practical ways to align one's thoughts and daily habits with spiritual principles, helping viewers navigate life challenges with grace, patience, and unwavering inner peace.",
+        "bn": "এই অনুপ্রেরণামূলক আলোচনাটিতে মাহমুদুল হাসান সোহাগ তুলে ধরেছেন কীভাবে ইসলামী জীবনদর্শন মানুষের মনে ইতিবাচক দৃষ্টিভঙ্গি ও মানসিক দৃঢ়তা তৈরি করে। ইসলামে আশাবাদিতা মানে অন্ধ আশা নয়, বরং আল্লাহর প্রজ্ঞার ওপর অগাধ বিশ্বাস এবং তার সাথে নিজের সর্বোচ্চ চেষ্টার সমন্বয়। বক্তা দৈনন্দিন জীবনে চিন্তা ও অভ্যাসকে ইসলামের মূলনীতির সাথে সামঞ্জস্যপূর্ণ করার ব্যবহারিক উপায়গুলো নিয়ে আলোচনা করেছেন, যা মানুষের জীবনের কঠিন মুহূর্তগুলোতে ধৈর্য ও মানসিক শান্তি বজায় রাখতে সহায়তা করে।"
+      }
+    },
+    {
       "id": "citem-mxnbihb6",
       "sectionId": "sec-mxn4s4zg",
       "slug": "strategies-for-building-a-productive-and-successful-life-by-mahmudul-hasan-sohag",
