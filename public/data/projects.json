@@ -1,5 +1,32 @@
 [
   {
+    "id": "gh-builder",
+    "slug": "gh-builder",
+    "legacyIds": [],
+    "title": "GH Builder",
+    "category": "web",
+    "featured": true,
+    "tags": [
+      "Web App",
+      "Builder",
+      "Firebase",
+      "Productivity"
+    ],
+    "image": "",
+    "videoUrl": "",
+    "link": "https://ghbuilder.web.app",
+    "repoLink": "",
+    "year": "2026",
+    "desc": {
+      "en": "A modern web-based builder application designed to simplify creating, organizing, and launching web projects with an intuitive workflow.",
+      "bn": "সহজ ও আধুনিক ওয়ার্কফ্লোর মাধ্যমে ওয়েব প্রজেক্ট তৈরি, সাজানো এবং প্রকাশ করার জন্য নির্মিত একটি ওয়েব-ভিত্তিক বিল্ডার অ্যাপ্লিকেশন।"
+    },
+    "details": {
+      "en": "GH Builder (available at https://ghbuilder.web.app) is a streamlined web application crafted to help creators and developers build and manage web projects efficiently right from the browser. Built with a focus on speed, clarity, and responsive usability, it delivers a clean interface hosted on Firebase Web Hosting for fast global access. Note: As live site scraping and image extraction are not directly accessible here, please upload or attach any custom screenshots from the live site directly in the media panel if needed.",
+      "bn": "জিএইচ বিল্ডার (GH Builder - https://ghbuilder.web.app) হলো ব্রাউজার থেকেই দ্রুত ও সহজভাবে ওয়েব প্রজেক্ট তৈরি এবং পরিচালনা করার জন্য নির্মিত একটি আধুনিক ওয়েব অ্যাপ্লিকেশন। গতি, পরিচ্ছন্ন ইন্টারফেস এবং রেসপন্সিভ ব্যবহারযোগ্যতার ওপর গুরুত্ব দিয়ে এটি তৈরি করা হয়েছে এবং দ্রুত অ্যাক্সেসের জন্য ফায়ারবেস ওয়েব হোস্টিংয়ে ডিপ্লয় করা হয়েছে। নোট: সরাসরি লাইভ ওয়েবসাইট থেকে ছবি সংগ্রহ বা স্ক্রিনশট নেওয়া এখানে সম্ভব নয়, তাই প্রয়োজন হলে মিডিয়া প্যানেল থেকে সাইটের কাস্টম স্ক্রিনশট যুক্ত করে নিন।"
+    }
+  },
+  {
     "id": "deepfocus",
     "slug": "deepfocus",
     "legacyIds": [],
