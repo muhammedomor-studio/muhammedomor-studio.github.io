@@ -2,37 +2,37 @@
 
 > I craft fast, purposeful, offline-first software alongside meaningful Bengali & English stories, poetry, and independent digital tools.
 
-Canonical Website: https://muhammedomor-studio.github.io/
-Bengali Edition: https://muhammedomor-studio.github.io/bn/
+Canonical Website: https://omor.is-a.dev/
+Bengali Edition: https://omor.is-a.dev/bn/
 Location: Bangladesh
 Focus: Android, PWAs, Literature & Digital Goods
 
 ## Main Pages
-- [Home (English)](https://muhammedomor-studio.github.io/): Portfolio overview, selected apps, and literary highlights.
-- [হোম (বাংলা)](https://muhammedomor-studio.github.io/bn/): মূল পোর্টফোলিও, অ্যাপস ও বাংলা সাহিত্য সংগ্রহ।
-- [Apps Directory](https://muhammedomor-studio.github.io/apps/): All offline-first web and Android apps.
-- [Writings Archive](https://muhammedomor-studio.github.io/writings/): Short stories, poetry, and essays in Bengali and English.
-- [About](https://muhammedomor-studio.github.io/about/): Biography, skills, and journey milestones.
-- [Contact](https://muhammedomor-studio.github.io/contact/): Direct communication channels.
+- [Home (English)](https://omor.is-a.dev/): Portfolio overview, selected apps, and literary highlights.
+- [হোম (বাংলা)](https://omor.is-a.dev/bn/): মূল পোর্টফোলিও, অ্যাপস ও বাংলা সাহিত্য সংগ্রহ।
+- [Apps Directory](https://omor.is-a.dev/apps/): All offline-first web and Android apps.
+- [Writings Archive](https://omor.is-a.dev/writings/): Short stories, poetry, and essays in Bengali and English.
+- [About](https://omor.is-a.dev/about/): Biography, skills, and journey milestones.
+- [Contact](https://omor.is-a.dev/contact/): Direct communication channels.
 
 ## Apps & Software
-- [DeepFocus](https://muhammedomor-studio.github.io/apps/deepfocus/) ([বাংলা](https://muhammedomor-studio.github.io/bn/apps/deepfocus/)): An Android app that helps people block distractions and stay focused on what matters.
-- [MyAim](https://muhammedomor-studio.github.io/apps/myaim/) ([বাংলা](https://muhammedomor-studio.github.io/bn/apps/myaim/)): A personal goal-tracking app that works fully offline. Built as a single HTML file with no external dependencies.
-- [Mockup Studio Pro](https://muhammedomor-studio.github.io/apps/mockup-studio-pro/) ([বাংলা](https://muhammedomor-studio.github.io/bn/apps/mockup-studio-pro/)): A browser-based tool for creating device mockups for apps and websites.
-- [VPlayer](https://muhammedomor-studio.github.io/apps/vplayer/) ([বাংলা](https://muhammedomor-studio.github.io/bn/apps/vplayer/)): An Android video player built with Media3 and Kotlin, with automated builds through GitHub Actions.
-- [TV Remote](https://muhammedomor-studio.github.io/apps/tv-remote/) ([বাংলা](https://muhammedomor-studio.github.io/bn/apps/tv-remote/)): A personal Android remote for a smart TV, built to replace ad-filled alternatives.
+- [DeepFocus](https://omor.is-a.dev/apps/deepfocus/) ([বাংলা](https://omor.is-a.dev/bn/apps/deepfocus/)): An Android app that helps people block distractions and stay focused on what matters.
+- [MyAim](https://omor.is-a.dev/apps/myaim/) ([বাংলা](https://omor.is-a.dev/bn/apps/myaim/)): A personal goal-tracking app that works fully offline. Built as a single HTML file with no external dependencies.
+- [Mockup Studio Pro](https://omor.is-a.dev/apps/mockup-studio-pro/) ([বাংলা](https://omor.is-a.dev/bn/apps/mockup-studio-pro/)): A browser-based tool for creating device mockups for apps and websites.
+- [VPlayer](https://omor.is-a.dev/apps/vplayer/) ([বাংলা](https://omor.is-a.dev/bn/apps/vplayer/)): An Android video player built with Media3 and Kotlin, with automated builds through GitHub Actions.
+- [TV Remote](https://omor.is-a.dev/apps/tv-remote/) ([বাংলা](https://omor.is-a.dev/bn/apps/tv-remote/)): A personal Android remote for a smart TV, built to replace ad-filled alternatives.
 
 ## Published Writings
-- [THE GREAT MEETING OF FOOLISH GENIUSES / বুদ্ধিমান বোকাদের মহাসম্মেলন](https://muhammedomor-studio.github.io/writings/the-great-meeting-of-foolish-geniuses/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/the-great-meeting-of-foolish-geniuses/)): 
-- [The Man of the Last Afternoon / শেষ বিকেলের মানুষ](https://muhammedomor-studio.github.io/writings/the-man-of-the-last-afternoon/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/the-man-of-the-last-afternoon/)): 
-- [The Light on Nurul Haque's Veranda / নুরুল হকের বারান্দার আলো](https://muhammedomor-studio.github.io/writings/the-light-on-nurul-haques-veranda/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/the-light-on-nurul-haques-veranda/)): A quiet reflection on Nurul Haque, a lone village schoolteacher whose kerosene lamp and endless patience kept learning alive through floods and neglect.
-- [The Lantern Before Dawn / ভোরের আগের প্রদীপ](https://muhammedomor-studio.github.io/writings/silent-lantern-story/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/silent-lantern-story/)): When the city fell silent before Fajr, a young builder discovered that real light does not come from screens, but from quiet sincerity.
-- [Lines Under the Crescent / নীরব সেজদার পঙক্তি](https://muhammedomor-studio.github.io/writings/prayer-in-code-poem/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/prayer-in-code-poem/)): A short poem on gratitude, quiet nights, and finding clarity beneath the stars.
-- [Why Offline-First Software Respects People / অফলাইন-প্রথম সফটওয়্যার কেন মানুষের প্রতি শ্রদ্ধাশীল](https://muhammedomor-studio.github.io/writings/offline-first-craft/) ([বাংলা](https://muhammedomor-studio.github.io/bn/writings/offline-first-craft/)): Thoughts on designing tools that belong to the user rather than to a distant tracking server.
+- [THE GREAT MEETING OF FOOLISH GENIUSES / বুদ্ধিমান বোকাদের মহাসম্মেলন](https://omor.is-a.dev/writings/the-great-meeting-of-foolish-geniuses/) ([বাংলা](https://omor.is-a.dev/bn/writings/the-great-meeting-of-foolish-geniuses/)): 
+- [The Man of the Last Afternoon / শেষ বিকেলের মানুষ](https://omor.is-a.dev/writings/the-man-of-the-last-afternoon/) ([বাংলা](https://omor.is-a.dev/bn/writings/the-man-of-the-last-afternoon/)): 
+- [The Light on Nurul Haque's Veranda / নুরুল হকের বারান্দার আলো](https://omor.is-a.dev/writings/the-light-on-nurul-haques-veranda/) ([বাংলা](https://omor.is-a.dev/bn/writings/the-light-on-nurul-haques-veranda/)): A quiet reflection on Nurul Haque, a lone village schoolteacher whose kerosene lamp and endless patience kept learning alive through floods and neglect.
+- [The Lantern Before Dawn / ভোরের আগের প্রদীপ](https://omor.is-a.dev/writings/silent-lantern-story/) ([বাংলা](https://omor.is-a.dev/bn/writings/silent-lantern-story/)): When the city fell silent before Fajr, a young builder discovered that real light does not come from screens, but from quiet sincerity.
+- [Lines Under the Crescent / নীরব সেজদার পঙক্তি](https://omor.is-a.dev/writings/prayer-in-code-poem/) ([বাংলা](https://omor.is-a.dev/bn/writings/prayer-in-code-poem/)): A short poem on gratitude, quiet nights, and finding clarity beneath the stars.
+- [Why Offline-First Software Respects People / অফলাইন-প্রথম সফটওয়্যার কেন মানুষের প্রতি শ্রদ্ধাশীল](https://omor.is-a.dev/writings/offline-first-craft/) ([বাংলা](https://omor.is-a.dev/bn/writings/offline-first-craft/)): Thoughts on designing tools that belong to the user rather than to a distant tracking server.
 
 ## Reflections & Inspiration
-- [Index (Reflections & Inspiration)](https://muhammedomor-studio.github.io/videos/)
-- [The Secret of Limitless Motivation](https://muhammedomor-studio.github.io/videos/the-secret-of-limitless-motivation/): Discover why temporary motivation fades so quickly, the psychology behind sustainable drive, and how to stay consistent toward your goals every day.
-- [How to Get What You Want Without Arguing](https://muhammedomor-studio.github.io/videos/get-what-you-want-without-arguing/): Learn calm, respectful communication techniques to convey your point, win cooperation, and resolve matters without unnecessary conflict or argument.
-- [Practical Ways to Master Self-Control](https://muhammedomor-studio.github.io/videos/how-to-master-self-control/): Practical steps to control sudden impulses, manage emotions, overcome distractions, and build lasting self-discipline in everyday life.
-- [Boost Energy & Focus with the Sunnah Power Nap (Qailulah)](https://muhammedomor-studio.github.io/videos/boost-energy-focus-sunnah-power-nap/): Discover the prophetic Sunnah of midday rest (Qailulah) and four simple steps to take a refreshing power nap that restores mental clarity, energy, and focus.
+- [Index (Reflections & Inspiration)](https://omor.is-a.dev/videos/)
+- [The Secret of Limitless Motivation](https://omor.is-a.dev/videos/the-secret-of-limitless-motivation/): Discover why temporary motivation fades so quickly, the psychology behind sustainable drive, and how to stay consistent toward your goals every day.
+- [How to Get What You Want Without Arguing](https://omor.is-a.dev/videos/get-what-you-want-without-arguing/): Learn calm, respectful communication techniques to convey your point, win cooperation, and resolve matters without unnecessary conflict or argument.
+- [Practical Ways to Master Self-Control](https://omor.is-a.dev/videos/how-to-master-self-control/): Practical steps to control sudden impulses, manage emotions, overcome distractions, and build lasting self-discipline in everyday life.
+- [Boost Energy & Focus with the Sunnah Power Nap (Qailulah)](https://omor.is-a.dev/videos/boost-energy-focus-sunnah-power-nap/): Discover the prophetic Sunnah of midday rest (Qailulah) and four simple steps to take a refreshing power nap that restores mental clarity, energy, and focus.

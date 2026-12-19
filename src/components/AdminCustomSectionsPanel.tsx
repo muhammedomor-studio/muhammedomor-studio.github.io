@@ -77,6 +77,7 @@ export const AdminCustomSectionsPanel: React.FC<AdminCustomSectionsPanelProps> =
   const [newSlug, setNewSlug] = useState('');
   const [newTemplate, setNewTemplate] = useState<CustomSectionTemplate>('editorial');
   const [newNavbar, setNewNavbar] = useState(true);
+  const [newFooter, setNewFooter] = useState(true);
   const [newOnHome, setNewOnHome] = useState(true);
 
   const [editingMetaOpen, setEditingMetaOpen] = useState(false);
@@ -235,22 +236,31 @@ export const AdminCustomSectionsPanel: React.FC<AdminCustomSectionsPanelProps> =
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-4">
-          <label className="flex items-center gap-2 text-xs text-[#F4F6FB] cursor-pointer">
+        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <label className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-white/10 bg-[#040C24]/70 px-3.5 py-2 text-xs text-[#F4F6FB] hover:border-[#F5B614]/40 cursor-pointer">
             <input
               type="checkbox"
               checked={newNavbar}
               onChange={(e) => setNewNavbar(e.target.checked)}
-              className="h-4 w-4 accent-[#F5B614]"
+              className="h-4 w-4 shrink-0 accent-[#F5B614]"
             />
-            <span>{lang === 'bn' ? 'উপরের নেভবার মেনুতে দেখান' : 'Show in Top Navbar'}</span>
+            <span>{lang === 'bn' ? 'মেনু অপশনে (Navbar) রাখুন' : 'Show in Top Menu (Navbar)'}</span>
           </label>
-          <label className="flex items-center gap-2 text-xs text-[#F4F6FB] cursor-pointer">
+          <label className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-white/10 bg-[#040C24]/70 px-3.5 py-2 text-xs text-[#F4F6FB] hover:border-[#F5B614]/40 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={newFooter}
+              onChange={(e) => setNewFooter(e.target.checked)}
+              className="h-4 w-4 shrink-0 accent-[#F5B614]"
+            />
+            <span>{lang === 'bn' ? 'ফুটারে কুইক লিংক হিসেবে রাখুন' : 'Show in Footer Quick Links'}</span>
+          </label>
+          <label className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-white/10 bg-[#040C24]/70 px-3.5 py-2 text-xs text-[#F4F6FB] hover:border-[#F5B614]/40 cursor-pointer">
             <input
               type="checkbox"
               checked={newOnHome}
               onChange={(e) => setNewOnHome(e.target.checked)}
-              className="h-4 w-4 accent-[#F5B614]"
+              className="h-4 w-4 shrink-0 accent-[#F5B614]"
             />
             <span>{lang === 'bn' ? 'হোম পেজে ফিচার সেকশন দেখান' : 'Show Featured Grid on Home Page'}</span>
           </label>
@@ -289,6 +299,7 @@ export const AdminCustomSectionsPanel: React.FC<AdminCustomSectionsPanelProps> =
                 template: newTemplate,
                 enabled: true,
                 showInNavbar: newNavbar,
+                showInFooter: newFooter,
                 showOnHome: newOnHome,
                 order: draft.customSections.sections.length + 1,
               };
@@ -355,6 +366,51 @@ export const AdminCustomSectionsPanel: React.FC<AdminCustomSectionsPanelProps> =
             <p className="mt-1 text-xs text-[#A9B7D6]">
               {activeSection.subtitle[lang] || activeSection.subtitle.en || activeSection.subtitle.bn}
             </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <label
+                className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                  activeSection.showInNavbar
+                    ? 'border-[#F5B614]/50 bg-[#F5B614]/15 text-[#FFE08A]'
+                    : 'border-white/15 bg-[#040C24]/70 text-[#A9B7D6] hover:border-white/30'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={activeSection.showInNavbar}
+                  onChange={(e) =>
+                    mutateDraft((p) => {
+                      const s = p.customSections.sections.find((x) => x.id === activeSection.id);
+                      if (s) s.showInNavbar = e.target.checked;
+                      return p;
+                    })
+                  }
+                  className="h-3.5 w-3.5 accent-[#F5B614]"
+                />
+                <span>{lang === 'bn' ? 'মেনু অপশনে (Navbar)' : 'In Menu (Navbar)'}</span>
+              </label>
+
+              <label
+                className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                  Boolean(activeSection.showInFooter)
+                    ? 'border-[#F5B614]/50 bg-[#F5B614]/15 text-[#FFE08A]'
+                    : 'border-white/15 bg-[#040C24]/70 text-[#A9B7D6] hover:border-white/30'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={Boolean(activeSection.showInFooter)}
+                  onChange={(e) =>
+                    mutateDraft((p) => {
+                      const s = p.customSections.sections.find((x) => x.id === activeSection.id);
+                      if (s) s.showInFooter = e.target.checked;
+                      return p;
+                    })
+                  }
+                  className="h-3.5 w-3.5 accent-[#F5B614]"
+                />
+                <span>{lang === 'bn' ? 'ফুটার কুইক লিংক' : 'Footer Quick Link'}</span>
+              </label>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -528,7 +584,22 @@ export const AdminCustomSectionsPanel: React.FC<AdminCustomSectionsPanelProps> =
                     }
                     className="h-4 w-4 accent-[#F5B614]"
                   />
-                  <span>{lang === 'bn' ? 'নেভবারে দেখান' : 'Show in Navbar'}</span>
+                  <span>{lang === 'bn' ? 'মেনু অপশনে (Navbar)' : 'Show in Menu (Navbar)'}</span>
+                </label>
+                <label className="flex items-center gap-2 text-xs text-[#F4F6FB] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(activeSection.showInFooter)}
+                    onChange={(e) =>
+                      mutateDraft((p) => {
+                        const s = p.customSections.sections.find((x) => x.id === activeSection.id);
+                        if (s) s.showInFooter = e.target.checked;
+                        return p;
+                      })
+                    }
+                    className="h-4 w-4 accent-[#F5B614]"
+                  />
+                  <span>{lang === 'bn' ? 'ফুটারে কুইক লিংক' : 'Show in Footer Quick Links'}</span>
                 </label>
                 <label className="flex items-center gap-2 text-xs text-[#F4F6FB] cursor-pointer">
                   <input

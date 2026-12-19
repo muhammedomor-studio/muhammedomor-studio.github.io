@@ -1,7 +1,7 @@
 import siteConfig from '../../site.config.json';
 
 export const LIVE_COMMIT_SHA_KEY = 'omorLiveCommitSha';
-export const SITE_BASE_URL = (siteConfig.baseUrl || 'https://muhammedomor-studio.github.io').replace(/\/+$/, '');
+export const SITE_BASE_URL = (siteConfig.baseUrl || 'https://omor.is-a.dev').replace(/\/+$/, '');
 export const DEFAULT_PUBLIC_REPO = siteConfig.repo || 'muhammedomor-studio/muhammedomor-studio.github.io';
 export const LEGACY_PUBLIC_REPO = siteConfig.legacyRepo || 'muhammedomor-studio/portfolio';
 export const DEFAULT_PUBLIC_BRANCH = siteConfig.branch || 'main';

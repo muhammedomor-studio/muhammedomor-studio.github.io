@@ -208,6 +208,7 @@ export interface CustomSectionDefinition {
   template: CustomSectionTemplate;
   enabled: boolean;
   showInNavbar: boolean;
+  showInFooter?: boolean;
   showOnHome: boolean;
   order: number;
 }

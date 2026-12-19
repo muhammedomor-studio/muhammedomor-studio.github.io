@@ -14,4 +14,4 @@ Allow: /
 User-agent: Google-Extended
 Allow: /
 
-Sitemap: https://muhammedomor-studio.github.io/sitemap.xml
+Sitemap: https://omor.is-a.dev/sitemap.xml

@@ -2813,7 +2813,7 @@ export const AdminGaPage: React.FC<AdminGaPageProps> = ({
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <code className="max-w-full rounded-lg bg-[#071A4A] px-2.5 py-1 font-mono text-[11px] text-[#F4F6FB] break-all">
-                    {typeof window !== 'undefined' ? window.location.origin : 'https://muhammedomor-studio.github.io'}
+                    {typeof window !== 'undefined' ? window.location.origin : 'https://omor.is-a.dev'}
                   </code>
                   <button
                     type="button"

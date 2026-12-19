@@ -440,7 +440,7 @@ export const PortfolioShell: React.FC<PortfolioShellProps> = ({
         </PageTransition>
       </main>
 
-      <Footer site={site} lang={lang} />
+      <Footer site={site} customSections={bundle.customSections.sections} lang={lang} />
     </div>
   );
 };

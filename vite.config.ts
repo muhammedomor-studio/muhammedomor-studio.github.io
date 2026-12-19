@@ -19,7 +19,7 @@ const resolvedBase = envBase
     : `${envBase}/`
   : '/';
 
-const DEFAULT_PUBLIC_ORIGIN = 'https://muhammedomor-studio.github.io/';
+const DEFAULT_PUBLIC_ORIGIN = 'https://omor.is-a.dev/';
 const envSiteUrl = process.env.VITE_SITE_URL?.trim();
 const liveSiteUrl = envSiteUrl
   ? envSiteUrl.endsWith('/')
@@ -27,7 +27,7 @@ const liveSiteUrl = envSiteUrl
     : `${envSiteUrl}/`
   : hasCustomDomain
     ? `https://${customDomain.replace(/^https?:\/\//, '').replace(/\/+$/, '')}/`
-    : `https://muhammedomor-studio.github.io${resolvedBase}`;
+    : `https://omor.is-a.dev${resolvedBase}`;
 
 function githubPagesResilientPlugin(): Plugin {
   return {

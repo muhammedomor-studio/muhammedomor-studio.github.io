@@ -25,7 +25,7 @@ const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 
 function resolveSiteBaseUrl(): string {
   const envUrl = process.env.VITE_SITE_URL?.trim();
-  const base = envUrl || siteConfigJson.baseUrl || 'https://muhammedomor-studio.github.io';
+  const base = envUrl || siteConfigJson.baseUrl || 'https://omor.is-a.dev';
   return base.replace(/\/+$/, '');
 }
 

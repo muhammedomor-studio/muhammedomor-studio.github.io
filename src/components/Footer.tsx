@@ -1,15 +1,16 @@
 import React from 'react';
-import { Lang, SiteConfig } from '../types/portfolio';
+import { CustomSectionDefinition, Lang, SiteConfig } from '../types/portfolio';
 import { UI_TEXT } from '../utils/i18n';
 import { localizedHref } from '../utils/paths';
 import { IslamicDivider } from './MotionPrimitives';
 
 interface FooterProps {
   site: SiteConfig;
+  customSections?: CustomSectionDefinition[];
   lang: Lang;
 }
 
-export const Footer: React.FC<FooterProps> = ({ site, lang }) => {
+export const Footer: React.FC<FooterProps> = ({ site, customSections = [], lang }) => {
   const t = UI_TEXT[lang];
   const year = 2026;
 
@@ -20,6 +21,10 @@ export const Footer: React.FC<FooterProps> = ({ site, lang }) => {
       : lang === 'bn'
         ? `${site.name}। সর্বস্বত্ব সংরক্ষিত।`
         : `${site.name}. All rights reserved.`;
+
+  const footerCustomSections = customSections
+    .filter((sec) => sec.enabled && Boolean(sec.showInFooter))
+    .sort((a, b) => a.order - b.order);
 
   return (
     <footer className="border-t border-white/10 bg-[#040C24] py-10 text-sm text-[#A9B7D6]">
@@ -63,6 +68,15 @@ export const Footer: React.FC<FooterProps> = ({ site, lang }) => {
                 {t.nav.store}
               </a>
             )}
+            {footerCustomSections.map((sec) => (
+              <a
+                key={sec.id}
+                href={localizedHref(`/${sec.slug}`, lang)}
+                className="hover:text-[#F5B614] transition-colors whitespace-nowrap"
+              >
+                {sec.title[lang] || sec.title.bn || sec.title.en}
+              </a>
+            ))}
             {site.sections.aboutEnabled && (
               <a
                 href={localizedHref('/about', lang)}

@@ -281,6 +281,7 @@ export function normalizeCustomSections(raw: unknown): CustomSectionsData {
       template,
       enabled: s.enabled !== false,
       showInNavbar: s.showInNavbar !== false,
+      showInFooter: typeof s.showInFooter === 'boolean' ? s.showInFooter : false,
       showOnHome: s.showOnHome !== false,
       order: typeof s.order === 'number' ? s.order : idx + 1,
     };
