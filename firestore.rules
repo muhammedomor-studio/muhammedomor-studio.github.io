@@ -46,7 +46,7 @@ service cloud.firestore {
     function isValidStoreConfig(data) {
       return data.keys().hasOnly([
           'name', 'accountName', 'taglineEn', 'taglineBn', 'descEn', 'descBn',
-          'logoUrl', 'ogImageUrl', 'ghBuilderUrl', 'whatsapp', 'categories',
+          'logoUrl', 'ogImageUrl', 'ghBuilderUrl', 'uploadEndpointUrl', 'whatsapp', 'categories',
           'featuredPkg', 'editorsPicks', 'autoApproveEnabled', 'minDelayMin',
           'maxDelayMin', 'blockedKeywords', 'maintenanceMode',
           'termsEn', 'termsBn', 'privacyEn', 'privacyBn', 'updatedAt'
@@ -61,6 +61,7 @@ service cloud.firestore {
         && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 600))
         && (!('ogImageUrl' in data) || (data.ogImageUrl is string && data.ogImageUrl.size() <= 600))
         && (!('ghBuilderUrl' in data) || isOptionalUrl(data.ghBuilderUrl, 300))
+        && (!('uploadEndpointUrl' in data) || isOptionalUrl(data.uploadEndpointUrl, 300))
         && (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 32))
         && (!('categories' in data) || isValidStringList(data.categories, 24, 40))
         && (!('featuredPkg' in data) || (data.featuredPkg is string && data.featuredPkg.size() <= 120))
@@ -92,7 +93,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'packageName', 'ownerId', 'developerId', 'developerName', 'title', 'shortDesc',
           'fullDesc', 'category', 'tags', 'version', 'minAndroid', 'size', 'sha256',
-          'downloadUrl', 'changelog', 'iconUrl', 'ogImageUrl', 'screenshotUrls',
+          'downloadUrl', 'releaseTag', 'releaseId', 'changelog', 'iconUrl', 'ogImageUrl', 'screenshotUrls',
           'offline', 'noAds', 'featured', 'editorsPick', 'status', 'downloadCount',
           'ratingAvg', 'ratingCount', 'createdAt', 'updatedAt'
         ])
@@ -107,6 +108,8 @@ service cloud.firestore {
         && (!('size' in data) || (data.size is string && data.size.size() <= 32))
         && (!('sha256' in data) || (data.sha256 is string && data.sha256.size() <= 128))
         && (!('downloadUrl' in data) || isOptionalUrl(data.downloadUrl, 600))
+        && (!('releaseTag' in data) || (data.releaseTag is string && data.releaseTag.size() <= 160))
+        && (!('releaseId' in data) || (data.releaseId is int && data.releaseId >= 0))
         && (!('changelog' in data) || (data.changelog is string && data.changelog.size() <= 1500))
         && (!('iconUrl' in data) || (data.iconUrl is string && data.iconUrl.size() <= 600))
         && (!('ogImageUrl' in data) || (data.ogImageUrl is string && data.ogImageUrl.size() <= 600))
@@ -176,10 +179,10 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'submissionId', 'ownerId', 'developerId', 'developerName', 'submissionType',
           'packageName', 'title', 'shortDesc', 'fullDesc', 'category', 'version',
-          'minAndroid', 'size', 'sha256', 'downloadUrl', 'changelog', 'iconUrl',
-          'ogImageUrl', 'screenshotUrls', 'offline', 'noAds', 'hasPendingMedia',
-          'mediaCount', 'status', 'flaggedReason', 'adminNote', 'termsAccepted',
-          'publishAfterMs', 'createdAt', 'updatedAt'
+          'minAndroid', 'size', 'sha256', 'downloadUrl', 'releaseTag', 'releaseId', 'releaseDeleted',
+          'changelog', 'iconUrl', 'ogImageUrl', 'screenshotUrls', 'offline', 'noAds',
+          'hasPendingMedia', 'mediaCount', 'status', 'flaggedReason', 'adminNote',
+          'termsAccepted', 'publishAfterMs', 'createdAt', 'updatedAt'
         ])
         && data.submissionId == submissionId
         && isValidId(data.ownerId)
@@ -196,6 +199,9 @@ service cloud.firestore {
         && (!('size' in data) || (data.size is string && data.size.size() <= 32))
         && (!('sha256' in data) || (data.sha256 is string && data.sha256.size() <= 128))
         && (!('downloadUrl' in data) || isOptionalUrl(data.downloadUrl, 600))
+        && (!('releaseTag' in data) || (data.releaseTag is string && data.releaseTag.size() <= 160))
+        && (!('releaseId' in data) || (data.releaseId is int && data.releaseId >= 0))
+        && (!('releaseDeleted' in data) || data.releaseDeleted is bool)
         && (!('changelog' in data) || (data.changelog is string && data.changelog.size() <= 1500))
         && (!('iconUrl' in data) || (data.iconUrl is string && data.iconUrl.size() <= 600))
         && (!('ogImageUrl' in data) || (data.ogImageUrl is string && data.ogImageUrl.size() <= 600))
