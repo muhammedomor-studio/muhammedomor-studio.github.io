@@ -39,7 +39,7 @@ jobs:
             echo "Creating public repo ${TARGET_OWNER}/${TARGET_REPO}..."
             gh api -X POST "user/repos" \
               -f name="${TARGET_REPO}" \
-              -f description="Omor App Store — Direct Android APK releases at https://omor.is-a.dev/appstore" \
+              -f description="App Store — MiniAppStoreBD Android APK releases at https://omor.is-a.dev/appstore" \
               -f homepage="https://omor.is-a.dev/appstore/" \
               -F private=false \
               -F auto_init=true >/dev/null

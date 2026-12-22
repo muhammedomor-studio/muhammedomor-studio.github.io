@@ -1,0 +1,285 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net — default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Primitives ----
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidPkg(pkg) {
+      return pkg is string && pkg.size() >= 5 && pkg.size() <= 120 && pkg.matches('^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$');
+    }
+    function isValidDevId(devId) {
+      return devId is string && devId.size() >= 3 && devId.size() <= 40 && devId.matches('^[a-z0-9][a-z0-9_\\-]{2,39}$');
+    }
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'muhammedomor.dev@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function isOptionalUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (val == '' || val.matches('^https?://.*'));
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidDeveloper(data, uid) {
+      return data.keys().hasAll(['uid', 'developerId', 'displayName', 'bio', 'website', 'photoUrl', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'developerId', 'displayName', 'bio', 'website', 'photoUrl', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid
+        && isValidDevId(data.developerId)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 60
+        && data.bio is string && data.bio.size() <= 300
+        && isOptionalUrl(data.website, 250)
+        && isOptionalUrl(data.photoUrl, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeveloperPrivate(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'whatsapp', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'whatsapp', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid
+        && data.email is string && data.email.size() <= 160
+        && data.whatsapp is string && data.whatsapp.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScreenshotList(arr) {
+      return arr is list && arr.size() <= 8 && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 600));
+    }
+
+    function isValidSubmission(data, submissionId) {
+      return data.keys().hasAll([
+          'submissionId', 'ownerId', 'developerId', 'developerName', 'packageName',
+          'title', 'shortDesc', 'fullDesc', 'category', 'version', 'minAndroid',
+          'size', 'sha256', 'downloadUrl', 'changelog', 'iconUrl', 'ogImageUrl',
+          'screenshotUrls', 'hasPendingMedia', 'mediaCount', 'status', 'adminNote',
+          'termsAccepted', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'submissionId', 'ownerId', 'developerId', 'developerName', 'packageName',
+          'title', 'shortDesc', 'fullDesc', 'category', 'version', 'minAndroid',
+          'size', 'sha256', 'downloadUrl', 'changelog', 'iconUrl', 'ogImageUrl',
+          'screenshotUrls', 'hasPendingMedia', 'mediaCount', 'status', 'adminNote',
+          'termsAccepted', 'createdAt', 'updatedAt'
+        ])
+        && data.submissionId is string && data.submissionId == submissionId
+        && isValidId(data.ownerId)
+        && isValidDevId(data.developerId)
+        && data.developerName is string && data.developerName.size() >= 2 && data.developerName.size() <= 60
+        && isValidPkg(data.packageName)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 80
+        && data.shortDesc is string && data.shortDesc.size() >= 10 && data.shortDesc.size() <= 160
+        && data.fullDesc is string && data.fullDesc.size() <= 4000
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 40
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 32
+        && data.minAndroid is string && data.minAndroid.size() <= 40
+        && data.size is string && data.size.size() <= 32
+        && data.sha256 is string && data.sha256.size() <= 128
+        && isOptionalUrl(data.downloadUrl, 600)
+        && data.changelog is string && data.changelog.size() <= 1500
+        && isOptionalUrl(data.iconUrl, 600)
+        && isOptionalUrl(data.ogImageUrl, 600)
+        && isValidScreenshotList(data.screenshotUrls)
+        && data.hasPendingMedia is bool
+        && data.mediaCount is int && data.mediaCount >= 0 && data.mediaCount <= 10
+        && data.status is string && data.status in ['pending', 'approved', 'rejected']
+        && data.adminNote is string && data.adminNote.size() <= 600
+        && data.termsAccepted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubmissionMedia(data, submissionId) {
+      return data.keys().hasAll(['submissionId', 'ownerId', 'kind', 'order', 'dataUrl', 'mimeType', 'byteSize', 'createdAt'])
+        && data.keys().hasOnly(['submissionId', 'ownerId', 'kind', 'order', 'dataUrl', 'mimeType', 'byteSize', 'createdAt'])
+        && data.submissionId is string && data.submissionId == submissionId
+        && isValidId(data.ownerId)
+        && data.kind is string && data.kind in ['icon', 'og', 'screenshot']
+        && data.order is int && data.order >= 0 && data.order <= 10
+        && data.dataUrl is string && data.dataUrl.size() <= 160000 && data.dataUrl.matches('^data:image/jpeg;base64,.*')
+        && data.mimeType is string && data.mimeType == 'image/jpeg'
+        && data.byteSize is int && data.byteSize > 0 && data.byteSize <= 120000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReview(data, reviewId) {
+      return data.keys().hasAll(['packageName', 'userId', 'userName', 'userPhoto', 'rating', 'comment', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['packageName', 'userId', 'userName', 'userPhoto', 'rating', 'comment', 'createdAt', 'updatedAt'])
+        && isValidPkg(data.packageName)
+        && isValidId(data.userId)
+        && reviewId == data.packageName + '__' + data.userId
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80
+        && isOptionalUrl(data.userPhoto, 500)
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- admins/{uid} ----
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // ---- developers/{uid} (public non-PII profile) ----
+    match /developers/{uid} {
+      allow get: if isValidId(uid);
+      allow list: if resource.data.uid is string;
+      allow create: if isValidId(uid)
+        && isOwner(uid)
+        && isValidDeveloper(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid)
+        && isValidDeveloper(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().developerId == existing().developerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(uid) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bio', 'website', 'photoUrl', 'updatedAt']))
+        );
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // ---- developers_private/{uid} (PII isolated) ----
+    match /developers_private/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+        && isOwner(uid)
+        && isValidDeveloperPrivate(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid)
+        && isValidDeveloperPrivate(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(uid) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'whatsapp', 'updatedAt']))
+        );
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+
+    // ---- submissions/{submissionId} (developer submission & admin approval queue) ----
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && (
+        isAdmin() || (isVerified() && existing().ownerId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (
+        isVerified() && resource.data.ownerId == request.auth.uid
+      );
+      allow create: if isValidId(submissionId)
+        && isVerified()
+        && isValidSubmission(incoming(), submissionId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().adminNote == ''
+        && incoming().termsAccepted == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/developers/$(request.auth.uid));
+      allow update: if isValidId(submissionId)
+        && isValidSubmission(incoming(), submissionId)
+        && incoming().submissionId == existing().submissionId
+        && incoming().ownerId == existing().ownerId
+        && incoming().packageName == existing().packageName
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'adminNote', 'updatedAt', 'downloadUrl', 'iconUrl', 'ogImageUrl', 'screenshotUrls', 'hasPendingMedia', 'mediaCount'
+          ])) ||
+          (isVerified()
+            && existing().ownerId == request.auth.uid
+            && existing().status == 'pending'
+            && incoming().status == 'pending'
+            && incoming().adminNote == existing().adminNote
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'shortDesc', 'fullDesc', 'category', 'version', 'minAndroid',
+              'size', 'sha256', 'downloadUrl', 'changelog', 'iconUrl', 'ogImageUrl',
+              'screenshotUrls', 'hasPendingMedia', 'mediaCount', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(submissionId) && (
+        isAdmin() || (isVerified() && existing().ownerId == request.auth.uid && existing().status == 'pending')
+      );
+
+      // ---- Master Gate: compressed media attached to a submission ----
+      match /media/{mediaId} {
+        allow get: if isValidId(submissionId) && isValidId(mediaId) && (
+          isAdmin() || (
+            isVerified() &&
+            get(/databases/$(database)/documents/submissions/$(submissionId)).data.ownerId == request.auth.uid
+          )
+        );
+        allow list: if isAdmin() || (
+          isVerified() && resource.data.ownerId == request.auth.uid
+        );
+        allow create: if isValidId(submissionId) && isValidId(mediaId)
+          && isVerified()
+          && isValidSubmissionMedia(incoming(), submissionId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/submissions/$(submissionId)).data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/submissions/$(submissionId)).data.status == 'pending';
+        allow update: if false;
+        allow delete: if isValidId(submissionId) && isValidId(mediaId) && (
+          isAdmin() || (
+            isVerified() &&
+            get(/databases/$(database)/documents/submissions/$(submissionId)).data.ownerId == request.auth.uid &&
+            get(/databases/$(database)/documents/submissions/$(submissionId)).data.status == 'pending'
+          )
+        );
+      }
+    }
+
+    // ---- reviews/{reviewId} (public read; Google login required to write) ----
+    match /reviews/{reviewId} {
+      allow get: if reviewId is string && reviewId.size() <= 260 && reviewId.matches('^[a-z0-9._\\-]+$');
+      allow list: if resource.data.packageName is string;
+      allow create: if reviewId is string && reviewId.size() <= 260 && reviewId.matches('^[a-z0-9._\\-]+$')
+        && isVerified()
+        && isValidReview(incoming(), reviewId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if reviewId is string && reviewId.size() <= 260 && reviewId.matches('^[a-z0-9._\\-]+$')
+        && isValidReview(incoming(), reviewId)
+        && incoming().packageName == existing().packageName
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isVerified() && existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['userName', 'userPhoto', 'rating', 'comment', 'updatedAt']))
+        );
+      allow delete: if reviewId is string && reviewId.size() <= 260 && reviewId.matches('^[a-z0-9._\\-]+$') && (
+        isAdmin() || (isVerified() && existing().userId == request.auth.uid)
+      );
+    }
+  }
+}

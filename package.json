@@ -27,6 +27,8 @@
     "vite": "^8.4.2"
   },
   "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "eslint": "^10.17.0",
     "sharp": "^0.35.6"
   }
 }

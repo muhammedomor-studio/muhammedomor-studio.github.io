@@ -1,0 +1,348 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted administrator marker document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "role", "createdAt"]
+    },
+    "DeveloperProfile": {
+      "title": "DeveloperProfile",
+      "description": "Public developer profile shown on MiniAppStoreBD app listings (no PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "developerId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9][a-z0-9_\\-]{2,39}$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "website": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "developerId", "displayName", "bio", "website", "photoUrl", "createdAt", "updatedAt"]
+    },
+    "DeveloperPrivate": {
+      "title": "DeveloperPrivate",
+      "description": "Private developer contact details (PII isolated from public reads).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "whatsapp": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "whatsapp", "createdAt", "updatedAt"]
+    },
+    "AppSubmission": {
+      "title": "AppSubmission",
+      "description": "Android APK submission waiting for admin review before publishing to the static App Store.",
+      "type": "object",
+      "properties": {
+        "submissionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "developerId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9][a-z0-9_\\-]{2,39}$"
+        },
+        "developerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "packageName": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "shortDesc": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 160
+        },
+        "fullDesc": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "minAndroid": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "size": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "sha256": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "downloadUrl": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "changelog": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "iconUrl": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "ogImageUrl": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "screenshotUrls": {
+          "type": "array",
+          "description": "Up to 8 external screenshot URLs."
+        },
+        "hasPendingMedia": {
+          "type": "boolean"
+        },
+        "mediaCount": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "termsAccepted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "submissionId",
+        "ownerId",
+        "developerId",
+        "developerName",
+        "packageName",
+        "title",
+        "shortDesc",
+        "fullDesc",
+        "category",
+        "version",
+        "minAndroid",
+        "size",
+        "sha256",
+        "downloadUrl",
+        "changelog",
+        "iconUrl",
+        "ogImageUrl",
+        "screenshotUrls",
+        "hasPendingMedia",
+        "mediaCount",
+        "status",
+        "adminNote",
+        "termsAccepted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SubmissionMedia": {
+      "title": "SubmissionMedia",
+      "description": "Low-KB compressed JPEG preview attached by a developer to a pending submission.",
+      "type": "object",
+      "properties": {
+        "submissionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["icon", "og", "screenshot"]
+        },
+        "order": {
+          "type": "integer"
+        },
+        "dataUrl": {
+          "type": "string",
+          "maxLength": 160000
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg"]
+        },
+        "byteSize": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["submissionId", "ownerId", "kind", "order", "dataUrl", "mimeType", "byteSize", "createdAt"]
+    },
+    "AppReview": {
+      "title": "AppReview",
+      "description": "Public star rating and review left by a Google-authenticated user (1 review per user per app).",
+      "type": "object",
+      "properties": {
+        "packageName": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "userPhoto": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "rating": {
+          "type": "integer"
+        },
+        "comment": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["packageName", "userId", "userName", "userPhoto", "rating", "comment", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin role markers readable only by self or existing admins."
+    },
+    "/developers/{uid}": {
+      "schema": { "$ref": "#/entities/DeveloperProfile" },
+      "description": "Public developer profile records without PII."
+    },
+    "/developers_private/{uid}": {
+      "schema": { "$ref": "#/entities/DeveloperPrivate" },
+      "description": "Private developer contact info (email, WhatsApp) isolated from public access."
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/AppSubmission" },
+      "description": "Developer-submitted APK listings awaiting Admin approval."
+    },
+    "/submissions/{submissionId}/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/SubmissionMedia" },
+      "description": "Compressed low-KB JPEG assets attached to a pending submission."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/AppReview" },
+      "description": "Public app reviews keyed by <packageName>__<uid>."
+    }
+  }
+}
