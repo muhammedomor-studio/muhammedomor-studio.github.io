@@ -3,11 +3,11 @@
   "accountName": "MiniAppStoreBD",
   "tagline": {
     "en": "Clean, verified Android APK releases by MiniAppStoreBD and approved independent developers.",
-    "bn": "MiniAppStoreBD এবং অনুমোদিত স্বাধীন ডেভেলপারদের পরিচ্ছন্ন ও যাচাইকৃত অ্যান্ড্রয়েড APK অ্যাপ স্টোর।"
+    "bn": "MiniAppStoreBD এবং অনুমোদিত স্বাধীন ডেভেলপারদের পরিচ্ছন্ন ও যাচাইকৃত অ্যান্ড্রয়েড APK।"
   },
   "description": {
-    "en": "Download verified Android APK apps directly from App Store (MiniAppStoreBD) with no account required. Share links with rich WhatsApp and Facebook previews.",
-    "bn": "কোনো অ্যাকাউন্ট ছাড়াই সরাসরি App Store (MiniAppStoreBD) থেকে যাচাইকৃত অ্যান্ড্রয়েড APK ডাউনলোড করুন এবং সুন্দর প্রিভিউসহ লিংক শেয়ার করুন।"
+    "en": "Download verified Android APK apps directly from App Store (MiniAppStoreBD) with no account required. Rich WhatsApp and Facebook previews included.",
+    "bn": "কোনো লগইন ছাড়াই সরাসরি App Store (MiniAppStoreBD) থেকে যাচাইকৃত অ্যান্ড্রয়েড APK ডাউনলোড করুন।"
   },
   "siteUrl": "https://omor.is-a.dev/appstore",
   "portfolioUrl": "https://omor.is-a.dev",
@@ -16,7 +16,6 @@
   "branch": "main",
   "ownerName": "MiniAppStoreBD",
   "adminEmail": "muhammedomor.dev@gmail.com",
-  "email": "muhammedomor.dev@gmail.com",
   "whatsapp": "8801949437370",
   "logo": "assets/logo.png",
   "favicon": "assets/favicon.png",
@@ -30,5 +29,28 @@
     "Education",
     "Islamic",
     "Games"
+  ],
+  "blockedKeywords": [
+    "gambling",
+    "betting",
+    "casino",
+    "1xbet",
+    "melbet",
+    "mostbet",
+    "teen patti",
+    "poker",
+    "slot machine",
+    "porn",
+    "xxx",
+    "hentai",
+    "nsfw",
+    "sex chat",
+    "adult video",
+    "18+",
+    "জুয়া",
+    "বেটিং",
+    "ক্যাসিনো",
+    "পর্ন",
+    "অ্যাডাল্ট"
   ]
 }

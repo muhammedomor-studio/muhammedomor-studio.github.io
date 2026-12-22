@@ -2,7 +2,7 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Global safety net — default deny
+    // Default deny safety net
     match /{document=**} {
       allow read, write: if false;
     }
@@ -35,17 +35,125 @@ service cloud.firestore {
     function isOptionalUrl(val, maxLen) {
       return val is string && val.size() <= maxLen && (val == '' || val.matches('^https?://.*'));
     }
+    function isOptionalJpegDataUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (val == '' || val.matches('^data:image/(jpeg|png);base64,.*'));
+    }
+    function isValidStringList(arr, maxCount, maxLen) {
+      return arr is list && arr.size() <= maxCount && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxLen));
+    }
 
-    // ---- Validation Blueprints ----
+    // ---- Validation Helpers ----
+    function isValidStoreConfig(data) {
+      return data.keys().hasOnly([
+          'name', 'accountName', 'taglineEn', 'taglineBn', 'descEn', 'descBn',
+          'logoUrl', 'ogImageUrl', 'ghBuilderUrl', 'whatsapp', 'categories',
+          'featuredPkg', 'editorsPicks', 'autoApproveEnabled', 'minDelayMin',
+          'maxDelayMin', 'blockedKeywords', 'maintenanceMode',
+          'termsEn', 'termsBn', 'privacyEn', 'privacyBn', 'updatedAt'
+        ])
+        && data.keys().hasAll(['name', 'accountName', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.accountName is string && data.accountName.size() >= 1 && data.accountName.size() <= 60
+        && (!('taglineEn' in data) || (data.taglineEn is string && data.taglineEn.size() <= 240))
+        && (!('taglineBn' in data) || (data.taglineBn is string && data.taglineBn.size() <= 240))
+        && (!('descEn' in data) || (data.descEn is string && data.descEn.size() <= 300))
+        && (!('descBn' in data) || (data.descBn is string && data.descBn.size() <= 300))
+        && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 600))
+        && (!('ogImageUrl' in data) || (data.ogImageUrl is string && data.ogImageUrl.size() <= 600))
+        && (!('ghBuilderUrl' in data) || isOptionalUrl(data.ghBuilderUrl, 300))
+        && (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 32))
+        && (!('categories' in data) || isValidStringList(data.categories, 24, 40))
+        && (!('featuredPkg' in data) || (data.featuredPkg is string && data.featuredPkg.size() <= 120))
+        && (!('editorsPicks' in data) || isValidStringList(data.editorsPicks, 20, 120))
+        && (!('autoApproveEnabled' in data) || data.autoApproveEnabled is bool)
+        && (!('minDelayMin' in data) || (data.minDelayMin is int && data.minDelayMin >= 1 && data.minDelayMin <= 60))
+        && (!('maxDelayMin' in data) || (data.maxDelayMin is int && data.maxDelayMin >= 5 && data.maxDelayMin <= 240))
+        && (!('blockedKeywords' in data) || isValidStringList(data.blockedKeywords, 100, 60))
+        && (!('maintenanceMode' in data) || data.maintenanceMode is bool)
+        && (!('termsEn' in data) || (data.termsEn is string && data.termsEn.size() <= 4000))
+        && (!('termsBn' in data) || (data.termsBn is string && data.termsBn.size() <= 4000))
+        && (!('privacyEn' in data) || (data.privacyEn is string && data.privacyEn.size() <= 4000))
+        && (!('privacyBn' in data) || (data.privacyBn is string && data.privacyBn.size() <= 4000))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoreAsset(data, assetId) {
+      return data.keys().hasAll(['assetId', 'dataUrl', 'mimeType', 'byteSize', 'updatedAt'])
+        && data.keys().hasOnly(['assetId', 'dataUrl', 'mimeType', 'byteSize', 'updatedAt'])
+        && data.assetId == assetId
+        && isOptionalJpegDataUrl(data.dataUrl, 160000) && data.dataUrl.size() > 20
+        && data.mimeType is string && data.mimeType in ['image/jpeg', 'image/png']
+        && data.byteSize is int && data.byteSize > 0 && data.byteSize <= 125000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublishedApp(data, pkg) {
+      return data.keys().hasAll(['packageName', 'title', 'shortDesc', 'category', 'version', 'status', 'updatedAt'])
+        && data.keys().hasOnly([
+          'packageName', 'ownerId', 'developerId', 'developerName', 'title', 'shortDesc',
+          'fullDesc', 'category', 'tags', 'version', 'minAndroid', 'size', 'sha256',
+          'downloadUrl', 'changelog', 'iconUrl', 'ogImageUrl', 'screenshotUrls',
+          'offline', 'noAds', 'featured', 'editorsPick', 'status', 'downloadCount',
+          'ratingAvg', 'ratingCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidPkg(pkg) && data.packageName == pkg
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.shortDesc is string && data.shortDesc.size() <= 160
+        && (!('fullDesc' in data) || (data.fullDesc is string && data.fullDesc.size() <= 4000))
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && (!('tags' in data) || isValidStringList(data.tags, 12, 30))
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 32
+        && (!('minAndroid' in data) || (data.minAndroid is string && data.minAndroid.size() <= 40))
+        && (!('size' in data) || (data.size is string && data.size.size() <= 32))
+        && (!('sha256' in data) || (data.sha256 is string && data.sha256.size() <= 128))
+        && (!('downloadUrl' in data) || isOptionalUrl(data.downloadUrl, 600))
+        && (!('changelog' in data) || (data.changelog is string && data.changelog.size() <= 1500))
+        && (!('iconUrl' in data) || (data.iconUrl is string && data.iconUrl.size() <= 600))
+        && (!('ogImageUrl' in data) || (data.ogImageUrl is string && data.ogImageUrl.size() <= 600))
+        && (!('screenshotUrls' in data) || isValidStringList(data.screenshotUrls, 10, 600))
+        && (!('offline' in data) || data.offline is bool)
+        && (!('noAds' in data) || data.noAds is bool)
+        && (!('featured' in data) || data.featured is bool)
+        && (!('editorsPick' in data) || data.editorsPick is bool)
+        && data.status is string && data.status in ['published', 'hidden', 'banned']
+        && (!('downloadCount' in data) || (data.downloadCount is int && data.downloadCount >= 0))
+        && (!('ratingAvg' in data) || (data.ratingAvg is number && data.ratingAvg >= 0 && data.ratingAvg <= 5))
+        && (!('ratingCount' in data) || (data.ratingCount is int && data.ratingCount >= 0))
+        && (!('ownerId' in data) || (data.ownerId is string && data.ownerId.size() <= 128))
+        && (!('developerId' in data) || (data.developerId is string && data.developerId.size() <= 40))
+        && (!('developerName' in data) || (data.developerName is string && data.developerName.size() <= 60))
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppMedia(data, pkg) {
+      return data.keys().hasAll(['packageName', 'kind', 'order', 'dataUrl', 'mimeType', 'byteSize', 'createdAt'])
+        && data.keys().hasOnly(['packageName', 'kind', 'order', 'dataUrl', 'mimeType', 'byteSize', 'createdAt'])
+        && data.packageName == pkg
+        && data.kind is string && data.kind in ['icon', 'og', 'screenshot']
+        && data.order is int && data.order >= 0 && data.order <= 12
+        && data.dataUrl is string && data.dataUrl.size() <= 160000 && data.dataUrl.matches('^data:image/jpeg;base64,.*')
+        && data.mimeType == 'image/jpeg'
+        && data.byteSize is int && data.byteSize > 0 && data.byteSize <= 120000
+        && data.createdAt is timestamp;
+    }
+
     function isValidDeveloper(data, uid) {
-      return data.keys().hasAll(['uid', 'developerId', 'displayName', 'bio', 'website', 'photoUrl', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'developerId', 'displayName', 'bio', 'website', 'photoUrl', 'createdAt', 'updatedAt'])
-        && data.uid is string && data.uid == uid
+      return data.keys().hasAll(['uid', 'developerId', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'developerId', 'displayName', 'bio', 'website', 'photoUrl',
+          'avatarDataUrl', 'socialLinks', 'verified', 'banned', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
         && isValidDevId(data.developerId)
         && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 60
-        && data.bio is string && data.bio.size() <= 300
-        && isOptionalUrl(data.website, 250)
-        && isOptionalUrl(data.photoUrl, 500)
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 400))
+        && (!('website' in data) || isOptionalUrl(data.website, 250))
+        && (!('photoUrl' in data) || isOptionalUrl(data.photoUrl, 500))
+        && (!('avatarDataUrl' in data) || isOptionalJpegDataUrl(data.avatarDataUrl, 120000))
+        && (!('socialLinks' in data) || (data.socialLinks is map && data.socialLinks.keys().hasOnly(['github', 'youtube', 'facebook', 'x', 'telegram', 'instagram', 'linkedin'])))
+        && (!('verified' in data) || data.verified is bool)
+        && (!('banned' in data) || data.banned is bool)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -53,55 +161,54 @@ service cloud.firestore {
     function isValidDeveloperPrivate(data, uid) {
       return data.keys().hasAll(['uid', 'email', 'whatsapp', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['uid', 'email', 'whatsapp', 'createdAt', 'updatedAt'])
-        && data.uid is string && data.uid == uid
+        && data.uid == uid
         && data.email is string && data.email.size() <= 160
         && data.whatsapp is string && data.whatsapp.size() <= 32
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    function isValidScreenshotList(arr) {
-      return arr is list && arr.size() <= 8 && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 600));
-    }
-
     function isValidSubmission(data, submissionId) {
       return data.keys().hasAll([
           'submissionId', 'ownerId', 'developerId', 'developerName', 'packageName',
-          'title', 'shortDesc', 'fullDesc', 'category', 'version', 'minAndroid',
-          'size', 'sha256', 'downloadUrl', 'changelog', 'iconUrl', 'ogImageUrl',
-          'screenshotUrls', 'hasPendingMedia', 'mediaCount', 'status', 'adminNote',
-          'termsAccepted', 'createdAt', 'updatedAt'
+          'title', 'shortDesc', 'version', 'status', 'termsAccepted', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'submissionId', 'ownerId', 'developerId', 'developerName', 'packageName',
-          'title', 'shortDesc', 'fullDesc', 'category', 'version', 'minAndroid',
-          'size', 'sha256', 'downloadUrl', 'changelog', 'iconUrl', 'ogImageUrl',
-          'screenshotUrls', 'hasPendingMedia', 'mediaCount', 'status', 'adminNote',
-          'termsAccepted', 'createdAt', 'updatedAt'
+          'submissionId', 'ownerId', 'developerId', 'developerName', 'submissionType',
+          'packageName', 'title', 'shortDesc', 'fullDesc', 'category', 'version',
+          'minAndroid', 'size', 'sha256', 'downloadUrl', 'changelog', 'iconUrl',
+          'ogImageUrl', 'screenshotUrls', 'offline', 'noAds', 'hasPendingMedia',
+          'mediaCount', 'status', 'flaggedReason', 'adminNote', 'termsAccepted',
+          'publishAfterMs', 'createdAt', 'updatedAt'
         ])
-        && data.submissionId is string && data.submissionId == submissionId
+        && data.submissionId == submissionId
         && isValidId(data.ownerId)
         && isValidDevId(data.developerId)
         && data.developerName is string && data.developerName.size() >= 2 && data.developerName.size() <= 60
+        && (!('submissionType' in data) || (data.submissionType is string && data.submissionType in ['new', 'update']))
         && isValidPkg(data.packageName)
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 80
         && data.shortDesc is string && data.shortDesc.size() >= 10 && data.shortDesc.size() <= 160
-        && data.fullDesc is string && data.fullDesc.size() <= 4000
-        && data.category is string && data.category.size() >= 2 && data.category.size() <= 40
+        && (!('fullDesc' in data) || (data.fullDesc is string && data.fullDesc.size() <= 4000))
+        && (!('category' in data) || (data.category is string && data.category.size() <= 40))
         && data.version is string && data.version.size() >= 1 && data.version.size() <= 32
-        && data.minAndroid is string && data.minAndroid.size() <= 40
-        && data.size is string && data.size.size() <= 32
-        && data.sha256 is string && data.sha256.size() <= 128
-        && isOptionalUrl(data.downloadUrl, 600)
-        && data.changelog is string && data.changelog.size() <= 1500
-        && isOptionalUrl(data.iconUrl, 600)
-        && isOptionalUrl(data.ogImageUrl, 600)
-        && isValidScreenshotList(data.screenshotUrls)
-        && data.hasPendingMedia is bool
-        && data.mediaCount is int && data.mediaCount >= 0 && data.mediaCount <= 10
-        && data.status is string && data.status in ['pending', 'approved', 'rejected']
-        && data.adminNote is string && data.adminNote.size() <= 600
+        && (!('minAndroid' in data) || (data.minAndroid is string && data.minAndroid.size() <= 40))
+        && (!('size' in data) || (data.size is string && data.size.size() <= 32))
+        && (!('sha256' in data) || (data.sha256 is string && data.sha256.size() <= 128))
+        && (!('downloadUrl' in data) || isOptionalUrl(data.downloadUrl, 600))
+        && (!('changelog' in data) || (data.changelog is string && data.changelog.size() <= 1500))
+        && (!('iconUrl' in data) || (data.iconUrl is string && data.iconUrl.size() <= 600))
+        && (!('ogImageUrl' in data) || (data.ogImageUrl is string && data.ogImageUrl.size() <= 600))
+        && (!('screenshotUrls' in data) || isValidStringList(data.screenshotUrls, 8, 600))
+        && (!('offline' in data) || data.offline is bool)
+        && (!('noAds' in data) || data.noAds is bool)
+        && (!('hasPendingMedia' in data) || data.hasPendingMedia is bool)
+        && (!('mediaCount' in data) || (data.mediaCount is int && data.mediaCount >= 0 && data.mediaCount <= 10))
+        && data.status is string && data.status in ['pending', 'flagged', 'approved', 'rejected']
+        && (!('flaggedReason' in data) || (data.flaggedReason is string && data.flaggedReason.size() <= 300))
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 600))
         && data.termsAccepted is bool
+        && (!('publishAfterMs' in data) || (data.publishAfterMs is int && data.publishAfterMs >= 0))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -109,28 +216,51 @@ service cloud.firestore {
     function isValidSubmissionMedia(data, submissionId) {
       return data.keys().hasAll(['submissionId', 'ownerId', 'kind', 'order', 'dataUrl', 'mimeType', 'byteSize', 'createdAt'])
         && data.keys().hasOnly(['submissionId', 'ownerId', 'kind', 'order', 'dataUrl', 'mimeType', 'byteSize', 'createdAt'])
-        && data.submissionId is string && data.submissionId == submissionId
+        && data.submissionId == submissionId
         && isValidId(data.ownerId)
         && data.kind is string && data.kind in ['icon', 'og', 'screenshot']
         && data.order is int && data.order >= 0 && data.order <= 10
         && data.dataUrl is string && data.dataUrl.size() <= 160000 && data.dataUrl.matches('^data:image/jpeg;base64,.*')
-        && data.mimeType is string && data.mimeType == 'image/jpeg'
+        && data.mimeType == 'image/jpeg'
         && data.byteSize is int && data.byteSize > 0 && data.byteSize <= 120000
         && data.createdAt is timestamp;
     }
 
     function isValidReview(data, reviewId) {
-      return data.keys().hasAll(['packageName', 'userId', 'userName', 'userPhoto', 'rating', 'comment', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['packageName', 'userId', 'userName', 'userPhoto', 'rating', 'comment', 'createdAt', 'updatedAt'])
+      return data.keys().hasAll(['packageName', 'userId', 'userName', 'rating', 'comment', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['packageName', 'userId', 'userName', 'userPhoto', 'rating', 'comment', 'developerReply', 'helpfulCount', 'createdAt', 'updatedAt'])
         && isValidPkg(data.packageName)
         && isValidId(data.userId)
         && reviewId == data.packageName + '__' + data.userId
         && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80
-        && isOptionalUrl(data.userPhoto, 500)
+        && (!('userPhoto' in data) || isOptionalUrl(data.userPhoto, 500))
         && data.rating is int && data.rating >= 1 && data.rating <= 5
         && data.comment is string && data.comment.size() <= 1000
+        && (!('developerReply' in data) || (data.developerReply is string && data.developerReply.size() <= 600))
+        && (!('helpfulCount' in data) || (data.helpfulCount is int && data.helpfulCount >= 0))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidDownloadEvent(data, eventId) {
+      return data.keys().hasAll(['packageName', 'deviceId', 'version', 'completed', 'createdAt'])
+        && data.keys().hasOnly(['packageName', 'deviceId', 'version', 'completed', 'createdAt'])
+        && isValidPkg(data.packageName)
+        && isValidId(data.deviceId)
+        && eventId == data.packageName + '__' + data.deviceId
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 32
+        && data.completed == true
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['packageName', 'reason', 'details', 'status', 'createdAt'])
+        && data.keys().hasOnly(['packageName', 'reason', 'details', 'status', 'createdAt'])
+        && isValidPkg(data.packageName)
+        && data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 60
+        && data.details is string && data.details.size() <= 600
+        && data.status == 'open'
+        && data.createdAt is timestamp;
     }
 
     // ---- admins/{uid} ----
@@ -140,6 +270,51 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // ---- store_config/{docId} ----
+    match /store_config/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if false;
+      allow create, update: if isValidId(docId) && isAdmin() && isValidStoreConfig(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ---- store_assets/{assetId} ----
+    match /store_assets/{assetId} {
+      allow get: if isValidId(assetId);
+      allow list: if false;
+      allow create, update: if isValidId(assetId) && isAdmin() && isValidStoreAsset(incoming(), assetId) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(assetId) && isAdmin();
+    }
+
+    // ---- apps/{packageName} (public live catalog; Admin writes) ----
+    match /apps/{packageName} {
+      allow get: if isValidPkg(packageName);
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isValidPkg(packageName) && isAdmin() && isValidPublishedApp(incoming(), packageName) && incoming().updatedAt == request.time;
+      allow update: if isValidPkg(packageName) && isAdmin() && isValidPublishedApp(incoming(), packageName) && incoming().updatedAt == request.time;
+      allow delete: if isValidPkg(packageName) && isAdmin();
+
+      match /media/{mediaId} {
+        allow get: if isValidPkg(packageName) && isValidId(mediaId);
+        allow list: if resource.data.packageName == packageName;
+        allow create, update: if isValidPkg(packageName) && isValidId(mediaId) && isAdmin() && isValidAppMedia(incoming(), packageName) && incoming().createdAt == request.time;
+        allow delete: if isValidPkg(packageName) && isValidId(mediaId) && isAdmin();
+      }
+    }
+
+    // ---- banned_packages/{packageName} ----
+    match /banned_packages/{packageName} {
+      allow get: if isValidPkg(packageName);
+      allow list: if isAdmin();
+      allow create, update: if isValidPkg(packageName) && isAdmin()
+        && incoming().keys().hasAll(['packageName', 'reason', 'createdAt'])
+        && incoming().keys().hasOnly(['packageName', 'reason', 'createdAt'])
+        && incoming().packageName == packageName
+        && incoming().reason is string && incoming().reason.size() <= 300
+        && incoming().createdAt == request.time;
+      allow delete: if isValidPkg(packageName) && isAdmin();
+    }
+
     // ---- developers/{uid} (public non-PII profile) ----
     match /developers/{uid} {
       allow get: if isValidId(uid);
@@ -147,6 +322,8 @@ service cloud.firestore {
       allow create: if isValidId(uid)
         && isOwner(uid)
         && isValidDeveloper(incoming(), uid)
+        && (!('verified' in incoming()) || incoming().verified == false)
+        && (!('banned' in incoming()) || incoming().banned == false)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(uid)
@@ -157,7 +334,11 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           isAdmin() ||
-          (isOwner(uid) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bio', 'website', 'photoUrl', 'updatedAt']))
+          (isOwner(uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'bio', 'website', 'photoUrl', 'avatarDataUrl', 'socialLinks', 'updatedAt'
+            ])
+          )
         );
       allow delete: if isValidId(uid) && isAdmin();
     }
@@ -183,24 +364,24 @@ service cloud.firestore {
       allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
     }
 
-    // ---- submissions/{submissionId} (developer submission & admin approval queue) ----
+    // ---- submissions/{submissionId} ----
     match /submissions/{submissionId} {
       allow get: if isValidId(submissionId) && (
         isAdmin() || (isVerified() && existing().ownerId == request.auth.uid)
       );
-      allow list: if isAdmin() || (
-        isVerified() && resource.data.ownerId == request.auth.uid
-      );
+      allow list: if isAdmin() || (isVerified() && resource.data.ownerId == request.auth.uid);
       allow create: if isValidId(submissionId)
         && isVerified()
         && isValidSubmission(incoming(), submissionId)
         && incoming().ownerId == request.auth.uid
-        && incoming().status == 'pending'
-        && incoming().adminNote == ''
+        && incoming().status in ['pending', 'flagged']
+        && (!('adminNote' in incoming()) || incoming().adminNote == '')
         && incoming().termsAccepted == true
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && exists(/databases/$(database)/documents/developers/$(request.auth.uid));
+        && !exists(/databases/$(database)/documents/banned_packages/$(incoming().packageName))
+        && exists(/databases/$(database)/documents/developers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/developers/$(request.auth.uid)).data.banned != true;
       allow update: if isValidId(submissionId)
         && isValidSubmission(incoming(), submissionId)
         && incoming().submissionId == existing().submissionId
@@ -209,18 +390,15 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
-            'status', 'adminNote', 'updatedAt', 'downloadUrl', 'iconUrl', 'ogImageUrl', 'screenshotUrls', 'hasPendingMedia', 'mediaCount'
-          ])) ||
+          isAdmin() ||
           (isVerified()
             && existing().ownerId == request.auth.uid
             && existing().status == 'pending'
             && incoming().status == 'pending'
-            && incoming().adminNote == existing().adminNote
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'title', 'shortDesc', 'fullDesc', 'category', 'version', 'minAndroid',
               'size', 'sha256', 'downloadUrl', 'changelog', 'iconUrl', 'ogImageUrl',
-              'screenshotUrls', 'hasPendingMedia', 'mediaCount', 'updatedAt'
+              'screenshotUrls', 'offline', 'noAds', 'hasPendingMedia', 'mediaCount', 'updatedAt'
             ])
           )
         );
@@ -228,7 +406,6 @@ service cloud.firestore {
         isAdmin() || (isVerified() && existing().ownerId == request.auth.uid && existing().status == 'pending')
       );
 
-      // ---- Master Gate: compressed media attached to a submission ----
       match /media/{mediaId} {
         allow get: if isValidId(submissionId) && isValidId(mediaId) && (
           isAdmin() || (
@@ -236,38 +413,50 @@ service cloud.firestore {
             get(/databases/$(database)/documents/submissions/$(submissionId)).data.ownerId == request.auth.uid
           )
         );
-        allow list: if isAdmin() || (
-          isVerified() && resource.data.ownerId == request.auth.uid
-        );
+        allow list: if isAdmin() || (isVerified() && resource.data.ownerId == request.auth.uid);
         allow create: if isValidId(submissionId) && isValidId(mediaId)
           && isVerified()
           && isValidSubmissionMedia(incoming(), submissionId)
           && incoming().ownerId == request.auth.uid
           && incoming().createdAt == request.time
           && get(/databases/$(database)/documents/submissions/$(submissionId)).data.ownerId == request.auth.uid
-          && get(/databases/$(database)/documents/submissions/$(submissionId)).data.status == 'pending';
+          && get(/databases/$(database)/documents/submissions/$(submissionId)).data.status in ['pending', 'flagged'];
         allow update: if false;
         allow delete: if isValidId(submissionId) && isValidId(mediaId) && (
           isAdmin() || (
             isVerified() &&
             get(/databases/$(database)/documents/submissions/$(submissionId)).data.ownerId == request.auth.uid &&
-            get(/databases/$(database)/documents/submissions/$(submissionId)).data.status == 'pending'
+            get(/databases/$(database)/documents/submissions/$(submissionId)).data.status in ['pending', 'flagged']
           )
         );
       }
     }
 
-    // ---- reviews/{reviewId} (public read; Google login required to write) ----
-    match /reviews/{reviewId} {
-      allow get: if reviewId is string && reviewId.size() <= 260 && reviewId.matches('^[a-z0-9._\\-]+$');
+    // ---- download_events/{eventId} (100%-completed downloads; deduplicated per device) ----
+    match /download_events/{eventId} {
+      allow get: if eventId is string && eventId.size() <= 260 && eventId.matches('^[a-zA-Z0-9._\\-]+$');
       allow list: if resource.data.packageName is string;
-      allow create: if reviewId is string && reviewId.size() <= 260 && reviewId.matches('^[a-z0-9._\\-]+$')
+      allow create: if eventId is string && eventId.size() <= 260 && eventId.matches('^[a-zA-Z0-9._\\-]+$')
+        && isValidDownloadEvent(incoming(), eventId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/apps/$(incoming().packageName));
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // ---- reviews/{reviewId} ----
+    match /reviews/{reviewId} {
+      allow get: if reviewId is string && reviewId.size() <= 260 && reviewId.matches('^[a-zA-Z0-9._\\-]+$');
+      allow list: if resource.data.packageName is string;
+      allow create: if reviewId is string && reviewId.size() <= 260 && reviewId.matches('^[a-zA-Z0-9._\\-]+$')
         && isVerified()
         && isValidReview(incoming(), reviewId)
         && incoming().userId == request.auth.uid
+        && (!('developerReply' in incoming()) || incoming().developerReply == '')
+        && (!('helpfulCount' in incoming()) || incoming().helpfulCount == 0)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if reviewId is string && reviewId.size() <= 260 && reviewId.matches('^[a-z0-9._\\-]+$')
+      allow update: if reviewId is string && reviewId.size() <= 260 && reviewId.matches('^[a-zA-Z0-9._\\-]+$')
         && isValidReview(incoming(), reviewId)
         && incoming().packageName == existing().packageName
         && incoming().userId == existing().userId
@@ -275,11 +464,46 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           isAdmin() ||
-          (isVerified() && existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['userName', 'userPhoto', 'rating', 'comment', 'updatedAt']))
+          (isVerified() && existing().userId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['userName', 'userPhoto', 'rating', 'comment', 'updatedAt'])) ||
+          (isVerified()
+            && get(/databases/$(database)/documents/apps/$(existing().packageName)).data.ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['developerReply', 'updatedAt'])) ||
+          (isVerified()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['helpfulCount', 'updatedAt'])
+            && incoming().helpfulCount == (existing().helpfulCount is int ? existing().helpfulCount : 0) + 1
+            && existsAfter(/databases/$(database)/documents/review_votes/$(reviewId + '__' + request.auth.uid)))
         );
-      allow delete: if reviewId is string && reviewId.size() <= 260 && reviewId.matches('^[a-z0-9._\\-]+$') && (
+      allow delete: if reviewId is string && reviewId.size() <= 260 && reviewId.matches('^[a-zA-Z0-9._\\-]+$') && (
         isAdmin() || (isVerified() && existing().userId == request.auth.uid)
       );
+    }
+
+    // ---- review_votes/{voteId} ----
+    match /review_votes/{voteId} {
+      allow get: if voteId is string && voteId.size() <= 400 && isVerified();
+      allow list: if isVerified() && resource.data.userId == request.auth.uid;
+      allow create: if voteId is string && voteId.size() <= 400
+        && isVerified()
+        && incoming().keys().hasAll(['reviewId', 'userId', 'createdAt'])
+        && incoming().keys().hasOnly(['reviewId', 'userId', 'createdAt'])
+        && incoming().userId == request.auth.uid
+        && voteId == incoming().reviewId + '__' + request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // ---- reports/{reportId} (abuse/gambling/porn/malware reports; Admin-only read) ----
+    match /reports/{reportId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(reportId) && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+        && incoming().status in ['open', 'resolved'];
+      allow delete: if isValidId(reportId) && isAdmin();
     }
   }
 }

@@ -65,12 +65,14 @@ jobs:
             --exclude='dist' \
             --exclude='assets/apps' \
             --exclude='data/apps.json' \
+            --exclude='data/developers.json' \
             --exclude='data/store.json' \
             "${GITHUB_WORKSPACE}/appstore/" "$TMP_DIR/target/"
 
           mkdir -p "$TMP_DIR/target/data"
           [ -f "$TMP_DIR/target/data/store.json" ] || cp "${GITHUB_WORKSPACE}/appstore/data/store.json" "$TMP_DIR/target/data/store.json"
           [ -f "$TMP_DIR/target/data/apps.json" ] || cp "${GITHUB_WORKSPACE}/appstore/data/apps.json" "$TMP_DIR/target/data/apps.json"
+          [ -f "$TMP_DIR/target/data/developers.json" ] || echo "[]" > "$TMP_DIR/target/data/developers.json"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
