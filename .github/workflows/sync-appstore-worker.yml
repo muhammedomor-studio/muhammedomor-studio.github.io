@@ -1,0 +1,74 @@
+name: Sync App Store Worker (Private Repo)
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "appstore-worker/**"
+      - ".github/workflows/sync-appstore-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync-worker:
+    runs-on: ubuntu-latest
+    env:
+      TARGET_OWNER: "muhammedomor-studio"
+      TARGET_REPO: "appstore-worker"
+      TARGET_BRANCH: "main"
+      GH_TOKEN: ${{ secrets.APPSTORE_SYNC_TOKEN }}
+
+    steps:
+      - name: Check APPSTORE_SYNC_TOKEN secret
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Missing secret APPSTORE_SYNC_TOKEN (Classic PAT with 'repo' scope)."
+            exit 1
+          fi
+
+      - name: Checkout portfolio repository
+        uses: actions/checkout@v4
+
+      - name: Validate Worker JS syntax
+        run: |
+          node --check appstore-worker/src/index.js
+
+      - name: Ensure private worker repo exists (auto-create if missing)
+        run: |
+          if gh api "repos/${TARGET_OWNER}/${TARGET_REPO}" >/dev/null 2>&1; then
+            echo "Private repo ${TARGET_OWNER}/${TARGET_REPO} already exists."
+          else
+            echo "Creating private repo ${TARGET_OWNER}/${TARGET_REPO}..."
+            gh api -X POST "user/repos" \
+              -f name="${TARGET_REPO}" \
+              -f description="Private Cloudflare Worker backend & Telegram Developer Bot for App Store (MiniAppStoreBD)" \
+              -F private=true \
+              -F auto_init=true >/dev/null
+            sleep 3
+          fi
+
+      - name: Sync /appstore-worker/ contents to private repo
+        run: |
+          TMP_DIR="$(mktemp -d)"
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/${TARGET_OWNER}/${TARGET_REPO}.git" "$TMP_DIR/target"
+          cd "$TMP_DIR/target"
+          git checkout -B "${TARGET_BRANCH}"
+
+          rsync -a --delete \
+            --exclude='.git' \
+            --exclude='node_modules' \
+            --exclude='.wrangler' \
+            "${GITHUB_WORKSPACE}/appstore-worker/" "$TMP_DIR/target/"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+
+          if git diff --cached --quiet; then
+            echo "No worker changes to sync."
+          else
+            git commit -m "Sync appstore-worker from portfolio (${GITHUB_SHA::7})"
+            git push origin "${TARGET_BRANCH}"
+          fi

@@ -46,9 +46,10 @@ service cloud.firestore {
     function isValidStoreConfig(data) {
       return data.keys().hasOnly([
           'name', 'accountName', 'taglineEn', 'taglineBn', 'descEn', 'descBn',
-          'logoUrl', 'ogImageUrl', 'ghBuilderUrl', 'uploadEndpointUrl', 'whatsapp', 'categories',
-          'featuredPkg', 'editorsPicks', 'autoApproveEnabled', 'minDelayMin',
-          'maxDelayMin', 'blockedKeywords', 'maintenanceMode',
+          'logoUrl', 'ogImageUrl', 'ghBuilderUrl', 'workerBaseUrl',
+          'telegramBotUsername', 'telegramChannelId', 'autoBroadcastEnabled', 'betaLabel',
+          'whatsapp', 'categories', 'featuredPkg', 'editorsPicks', 'autoApproveEnabled',
+          'minDelayMin', 'maxDelayMin', 'blockedKeywords', 'maintenanceMode',
           'termsEn', 'termsBn', 'privacyEn', 'privacyBn', 'updatedAt'
         ])
         && data.keys().hasAll(['name', 'accountName', 'updatedAt'])
@@ -61,7 +62,11 @@ service cloud.firestore {
         && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 600))
         && (!('ogImageUrl' in data) || (data.ogImageUrl is string && data.ogImageUrl.size() <= 600))
         && (!('ghBuilderUrl' in data) || isOptionalUrl(data.ghBuilderUrl, 300))
-        && (!('uploadEndpointUrl' in data) || isOptionalUrl(data.uploadEndpointUrl, 300))
+        && (!('workerBaseUrl' in data) || isOptionalUrl(data.workerBaseUrl, 300))
+        && (!('telegramBotUsername' in data) || (data.telegramBotUsername is string && data.telegramBotUsername.size() <= 64))
+        && (!('telegramChannelId' in data) || (data.telegramChannelId is string && data.telegramChannelId.size() <= 80))
+        && (!('autoBroadcastEnabled' in data) || data.autoBroadcastEnabled is bool)
+        && (!('betaLabel' in data) || data.betaLabel is bool)
         && (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 32))
         && (!('categories' in data) || isValidStringList(data.categories, 24, 40))
         && (!('featuredPkg' in data) || (data.featuredPkg is string && data.featuredPkg.size() <= 120))
@@ -93,7 +98,10 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'packageName', 'ownerId', 'developerId', 'developerName', 'title', 'shortDesc',
           'fullDesc', 'category', 'tags', 'version', 'minAndroid', 'size', 'sha256',
-          'downloadUrl', 'releaseTag', 'releaseId', 'changelog', 'iconUrl', 'ogImageUrl', 'screenshotUrls',
+          'downloadUrl', 'releaseTag', 'releaseId', 'changelog',
+          'previousVersion', 'previousDownloadUrl', 'previousReleaseTag', 'previousSize', 'previousSha256',
+          'lastHealthCheckOk', 'lastHealthCheckAt',
+          'iconUrl', 'ogImageUrl', 'screenshotUrls',
           'offline', 'noAds', 'featured', 'editorsPick', 'status', 'downloadCount',
           'ratingAvg', 'ratingCount', 'createdAt', 'updatedAt'
         ])
@@ -111,6 +119,13 @@ service cloud.firestore {
         && (!('releaseTag' in data) || (data.releaseTag is string && data.releaseTag.size() <= 160))
         && (!('releaseId' in data) || (data.releaseId is int && data.releaseId >= 0))
         && (!('changelog' in data) || (data.changelog is string && data.changelog.size() <= 1500))
+        && (!('previousVersion' in data) || (data.previousVersion is string && data.previousVersion.size() <= 32))
+        && (!('previousDownloadUrl' in data) || isOptionalUrl(data.previousDownloadUrl, 600))
+        && (!('previousReleaseTag' in data) || (data.previousReleaseTag is string && data.previousReleaseTag.size() <= 160))
+        && (!('previousSize' in data) || (data.previousSize is string && data.previousSize.size() <= 32))
+        && (!('previousSha256' in data) || (data.previousSha256 is string && data.previousSha256.size() <= 128))
+        && (!('lastHealthCheckOk' in data) || data.lastHealthCheckOk is bool)
+        && (!('lastHealthCheckAt' in data) || data.lastHealthCheckAt is timestamp)
         && (!('iconUrl' in data) || (data.iconUrl is string && data.iconUrl.size() <= 600))
         && (!('ogImageUrl' in data) || (data.ogImageUrl is string && data.ogImageUrl.size() <= 600))
         && (!('screenshotUrls' in data) || isValidStringList(data.screenshotUrls, 10, 600))
@@ -145,7 +160,8 @@ service cloud.firestore {
       return data.keys().hasAll(['uid', 'developerId', 'displayName', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
           'uid', 'developerId', 'displayName', 'bio', 'website', 'photoUrl',
-          'avatarDataUrl', 'socialLinks', 'verified', 'banned', 'createdAt', 'updatedAt'
+          'avatarDataUrl', 'socialLinks', 'telegramUsername', 'telegramLinked',
+          'verified', 'banned', 'createdAt', 'updatedAt'
         ])
         && data.uid == uid
         && isValidDevId(data.developerId)
@@ -155,6 +171,8 @@ service cloud.firestore {
         && (!('photoUrl' in data) || isOptionalUrl(data.photoUrl, 500))
         && (!('avatarDataUrl' in data) || isOptionalJpegDataUrl(data.avatarDataUrl, 120000))
         && (!('socialLinks' in data) || (data.socialLinks is map && data.socialLinks.keys().hasOnly(['github', 'youtube', 'facebook', 'x', 'telegram', 'instagram', 'linkedin'])))
+        && (!('telegramUsername' in data) || (data.telegramUsername is string && data.telegramUsername.size() <= 64))
+        && (!('telegramLinked' in data) || data.telegramLinked is bool)
         && (!('verified' in data) || data.verified is bool)
         && (!('banned' in data) || data.banned is bool)
         && data.createdAt is timestamp
@@ -163,10 +181,13 @@ service cloud.firestore {
 
     function isValidDeveloperPrivate(data, uid) {
       return data.keys().hasAll(['uid', 'email', 'whatsapp', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'whatsapp', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'whatsapp', 'telegramUserId', 'telegramUsername', 'telegramLinkedAt', 'createdAt', 'updatedAt'])
         && data.uid == uid
         && data.email is string && data.email.size() <= 160
         && data.whatsapp is string && data.whatsapp.size() <= 32
+        && (!('telegramUserId' in data) || (data.telegramUserId is string && data.telegramUserId.size() <= 32))
+        && (!('telegramUsername' in data) || (data.telegramUsername is string && data.telegramUsername.size() <= 64))
+        && (!('telegramLinkedAt' in data) || data.telegramLinkedAt is timestamp)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -269,6 +290,34 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidFeedback(data, feedbackId) {
+      return data.keys().hasAll(['feedbackId', 'ownerId', 'developerId', 'developerName', 'category', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['feedbackId', 'ownerId', 'developerId', 'developerName', 'category', 'message', 'adminReply', 'status', 'source', 'createdAt', 'updatedAt'])
+        && data.feedbackId == feedbackId
+        && isValidId(data.ownerId)
+        && isValidDevId(data.developerId)
+        && data.developerName is string && data.developerName.size() >= 1 && data.developerName.size() <= 60
+        && data.category is string && data.category in ['bug', 'feature', 'improvement', 'other']
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 1500
+        && (!('adminReply' in data) || (data.adminReply is string && data.adminReply.size() <= 1000))
+        && data.status is string && data.status in ['open', 'planned', 'resolved']
+        && (!('source' in data) || (data.source is string && data.source in ['web', 'telegram']))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTelegramLink(data, code) {
+      return data.keys().hasAll(['code', 'uid', 'developerId', 'expiresAtMs', 'used', 'createdAt'])
+        && data.keys().hasOnly(['code', 'uid', 'developerId', 'expectedUsername', 'expiresAtMs', 'used', 'createdAt'])
+        && data.code == code
+        && isValidId(data.uid)
+        && isValidDevId(data.developerId)
+        && (!('expectedUsername' in data) || (data.expectedUsername is string && data.expectedUsername.size() <= 64))
+        && data.expiresAtMs is int && data.expiresAtMs > 0
+        && data.used is bool
+        && data.createdAt is timestamp;
+    }
+
     // ---- admins/{uid} ----
     match /admins/{uid} {
       allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
@@ -342,7 +391,7 @@ service cloud.firestore {
           isAdmin() ||
           (isOwner(uid)
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'displayName', 'bio', 'website', 'photoUrl', 'avatarDataUrl', 'socialLinks', 'updatedAt'
+              'displayName', 'bio', 'website', 'photoUrl', 'avatarDataUrl', 'socialLinks', 'telegramUsername', 'updatedAt'
             ])
           )
         );
@@ -365,7 +414,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           isAdmin() ||
-          (isOwner(uid) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'whatsapp', 'updatedAt']))
+          (isOwner(uid) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'whatsapp', 'telegramUsername', 'updatedAt']))
         );
       allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
     }
@@ -510,6 +559,51 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
         && incoming().status in ['open', 'resolved'];
       allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // ---- telegram_links/{code} (one-time safe linking; consumed by Cloudflare Worker) ----
+    match /telegram_links/{code} {
+      allow get: if isValidId(code) && (isAdmin() || (isVerified() && existing().uid == request.auth.uid));
+      allow list: if isAdmin() || (isVerified() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(code)
+        && code.size() >= 6 && code.size() <= 32
+        && isVerified()
+        && isValidTelegramLink(incoming(), code)
+        && incoming().uid == request.auth.uid
+        && incoming().used == false
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/developers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/developers/$(request.auth.uid)).data.banned != true;
+      allow update: if false;
+      allow delete: if isValidId(code) && (isAdmin() || (isVerified() && existing().uid == request.auth.uid));
+    }
+
+    // ---- feedback/{feedbackId} (STRICTLY Developer-Account Only create; Admin manages) ----
+    match /feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
+      allow list: if isAdmin() || (isVerified() && resource.data.ownerId == request.auth.uid);
+      allow create: if isValidId(feedbackId)
+        && isVerified()
+        && isValidFeedback(incoming(), feedbackId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'open'
+        && (!('adminReply' in incoming()) || incoming().adminReply == '')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/developers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/developers/$(request.auth.uid)).data.banned != true;
+      allow update: if isValidId(feedbackId) && isAdmin()
+        && isValidFeedback(incoming(), feedbackId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(feedbackId) && isAdmin();
+    }
+
+    // ---- daily_stats/{statId} (Worker-verified download analytics; read-only for Admin) ----
+    match /daily_stats/{statId} {
+      allow get, list: if isAdmin();
+      allow write: if false;
     }
   }
 }

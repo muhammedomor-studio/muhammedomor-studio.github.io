@@ -1,0 +1,26 @@
+name = "miniappstorebd-worker"
+main = "src/index.js"
+compatibility_date = "2025-01-15"
+
+# Runs every 2 minutes:
+# - Auto-approves clean pending submissions after 5–7 minutes
+# - Publishes draft GitHub Releases & broadcasts to Telegram Channel
+# - Deletes GitHub Releases & tags for rejected/banned submissions
+# - Periodically checks live APK link health
+[triggers]
+crons = ["*/2 * * * *"]
+
+[vars]
+FIREBASE_PROJECT_ID = "miniappstorebd"
+GITHUB_REPO = "muhammedomor-studio/appstore"
+STORE_PUBLIC_URL = "https://omor.is-a.dev/appstore"
+ALLOWED_ORIGINS = "https://omor.is-a.dev,http://localhost:3000,http://127.0.0.1:3000"
+# Required Encrypted Secrets (add in Cloudflare Dashboard -> Settings -> Variables & Secrets):
+#   FIREBASE_SERVICE_ACCOUNT_JSON   (JSON key from miniappstorebd Project Settings -> Service accounts)
+#   FIREBASE_WEB_API_KEY            (Web API key from miniappstorebd firebaseConfig)
+#   GITHUB_PAT                      (Classic PAT with 'repo' scope for muhammedomor-studio/appstore)
+#   TELEGRAM_BOT_TOKEN              (From @BotFather)
+#   TELEGRAM_WEBHOOK_SECRET         (Any random 24+ char string used when calling setWebhook)
+#   ADMIN_TELEGRAM_ID               (Your numeric Telegram user ID from @userinfobot)
+# Optional Secret/Var:
+#   TELEGRAM_CHANNEL_ID             (e.g. @MiniAppStoreBD for auto-broadcasting approved apps)
