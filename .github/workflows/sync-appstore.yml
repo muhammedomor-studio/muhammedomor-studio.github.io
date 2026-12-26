@@ -78,11 +78,21 @@ jobs:
           node -e '
             const fs = require("fs");
             const storePath = "data/store.json";
+            const srcStore = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
             if (fs.existsSync(storePath)) {
               const s = JSON.parse(fs.readFileSync(storePath, "utf8"));
               if (!s.name || /omor app store/i.test(s.name)) {
                 fs.copyFileSync(process.argv[1], storePath);
                 console.log("Updated data/store.json to App Store (MiniAppStoreBD).");
+              } else {
+                let changed = false;
+                for (const key of ["workerBaseUrl", "telegramChannelUrl", "whatsappGroupUrl"]) {
+                  if (!s[key] && srcStore[key]) { s[key] = srcStore[key]; changed = true; }
+                }
+                if (changed) {
+                  fs.writeFileSync(storePath, JSON.stringify(s, null, 2) + "\n", "utf8");
+                  console.log("Merged integration URLs into data/store.json.");
+                }
               }
             }
             const appsPath = "data/apps.json";

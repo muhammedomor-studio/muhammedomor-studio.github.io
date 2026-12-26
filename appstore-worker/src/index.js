@@ -23,7 +23,7 @@ export default {
 
     try {
       if (url.pathname === '/health' || url.pathname === '/') {
-        return json({ ok: true, service: 'miniappstorebd-worker', version: '1.0.0' }, 200, request, env);
+        return json({ ok: true, service: 'miniappstorebd-worker', version: '2.0.0' }, 200, request, env);
       }
       if (url.pathname === '/upload-apk' && request.method === 'POST') {
         return await handleUploadApk(request, env, ctx);
@@ -31,6 +31,24 @@ export default {
       if (url.pathname.startsWith('/download/') && (request.method === 'GET' || request.method === 'HEAD')) {
         const pkg = decodeURIComponent(url.pathname.slice('/download/'.length)).trim().toLowerCase();
         return await handleDownloadApk(request, env, ctx, pkg);
+      }
+      if (url.pathname.startsWith('/stats/app/') && request.method === 'GET') {
+        const pkg = decodeURIComponent(url.pathname.slice('/stats/app/'.length)).trim().toLowerCase();
+        return await handleAppStats(request, env, pkg);
+      }
+      if (url.pathname.startsWith('/media/app/') && (request.method === 'GET' || request.method === 'HEAD')) {
+        return await handleAppMedia(request, env, url.pathname);
+      }
+      if (url.pathname.startsWith('/media/dev/') && (request.method === 'GET' || request.method === 'HEAD')) {
+        return await handleDevAvatar(request, env, url.pathname);
+      }
+      if (url.pathname.startsWith('/og/app/') && request.method === 'GET') {
+        const pkg = decodeURIComponent(url.pathname.slice('/og/app/'.length)).replace(/\/+$/, '').trim().toLowerCase();
+        return await handleDynamicAppOg(request, env, url.origin, pkg);
+      }
+      if (url.pathname.startsWith('/og/dev/') && request.method === 'GET') {
+        const devId = decodeURIComponent(url.pathname.slice('/og/dev/'.length)).replace(/\/+$/, '').trim().toLowerCase();
+        return await handleDynamicDevOg(request, env, url.origin, devId);
       }
       if (url.pathname === '/notify' && request.method === 'POST') {
         return await handleNotify(request, env);
@@ -523,6 +541,171 @@ async function recordVerifiedDownload(env, pkg, version, ip, ua, day) {
 }
 
 // ============================================================
+// Public HTTPS Media, Dynamic OG/SEO & Exact Stats Endpoints
+// ============================================================
+function decodeDataUrlBytes(dataUrl) {
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/i.exec(String(dataUrl || ''));
+  if (!m) return null;
+  const bin = atob(m[2]);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return { bytes, contentType: m[1].toLowerCase() };
+}
+
+function imageResponse(decoded, maxAge = 3600) {
+  return new Response(decoded.bytes, {
+    status: 200,
+    headers: {
+      'Content-Type': decoded.contentType,
+      'Cache-Control': `public, max-age=${maxAge}, s-maxage=${maxAge * 2}`,
+      'Access-Control-Allow-Origin': '*',
+    },
+  });
+}
+
+async function handleAppStats(request, env, pkg) {
+  if (!PKG_REGEX.test(pkg)) return json({ error: 'Invalid packageName' }, 400, request, env);
+  const app = await fsGet(env, `apps/${pkg}`);
+  if (!app) return json({ error: 'Not found' }, 404, request, env);
+  return json({ packageName: pkg, downloadCount: Number(app.downloadCount || 0) }, 200, request, env);
+}
+
+async function handleAppMedia(request, env, pathname) {
+  const storeUrl = (env.STORE_PUBLIC_URL || 'https://omor.is-a.dev/appstore').replace(/\/+$/, '');
+  const parts = pathname.slice('/media/app/'.length).split('/');
+  const pkg = decodeURIComponent(parts[0] || '').trim().toLowerCase();
+  const file = String(parts[1] || '').toLowerCase();
+  const wantIcon = file.startsWith('icon');
+  if (!PKG_REGEX.test(pkg)) return Response.redirect(`${storeUrl}/assets/default-og.jpg`, 302);
+
+  try {
+    const media = await fsList(env, `apps/${pkg}/media`, 20);
+    const ogItem = media.find((m) => m.kind === 'og' && m.dataUrl);
+    const iconItem = media.find((m) => m.kind === 'icon' && m.dataUrl);
+    const shotItem = media.find((m) => m.kind === 'screenshot' && m.dataUrl);
+    const chosen = wantIcon ? (iconItem || ogItem) : (ogItem || iconItem || shotItem);
+    if (chosen?.dataUrl) {
+      const dec = decodeDataUrlBytes(chosen.dataUrl);
+      if (dec) return imageResponse(dec, 3600);
+    }
+
+    const app = await fsGet(env, `apps/${pkg}`);
+    const remote = wantIcon ? (app?.iconUrl || app?.ogImageUrl) : (app?.ogImageUrl || app?.iconUrl);
+    if (remote && /^https:\/\//i.test(remote)) return Response.redirect(remote, 302);
+
+    const storeAsset = await fsGet(env, wantIcon ? 'store_assets/logo' : 'store_assets/default_og');
+    if (storeAsset?.dataUrl) {
+      const dec = decodeDataUrlBytes(storeAsset.dataUrl);
+      if (dec) return imageResponse(dec, 3600);
+    }
+  } catch (err) {
+    console.warn('Media serve fallback:', err?.message);
+  }
+  return Response.redirect(wantIcon ? `${storeUrl}/assets/logo.png` : `${storeUrl}/assets/default-og.jpg`, 302);
+}
+
+async function handleDevAvatar(request, env, pathname) {
+  const storeUrl = (env.STORE_PUBLIC_URL || 'https://omor.is-a.dev/appstore').replace(/\/+$/, '');
+  const parts = pathname.slice('/media/dev/'.length).split('/');
+  const devId = decodeURIComponent(parts[0] || '').trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9_-]{2,39}$/.test(devId)) return Response.redirect(`${storeUrl}/assets/logo.png`, 302);
+  try {
+    const devs = await fsList(env, 'developers', 300);
+    const dev = devs.find((d) => String(d.developerId || '').toLowerCase() === devId);
+    if (dev?.avatarDataUrl) {
+      const dec = decodeDataUrlBytes(dev.avatarDataUrl);
+      if (dec) return imageResponse(dec, 3600);
+    }
+    if (dev?.photoUrl && /^https:\/\//i.test(dev.photoUrl)) return Response.redirect(dev.photoUrl, 302);
+  } catch (err) {
+    console.warn('Dev avatar fallback:', err?.message);
+  }
+  return Response.redirect(`${storeUrl}/assets/logo.png`, 302);
+}
+
+function buildDynamicOgHtml({ title, desc, pageUrl, imageUrl, jsonLd, redirectUrl }) {
+  const e = escapeHtml;
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>${e(title)}</title>
+  <meta name="description" content="${e(desc)}" />
+  <link rel="canonical" href="${e(pageUrl)}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="App Store — MiniAppStoreBD" />
+  <meta property="og:title" content="${e(title)}" />
+  <meta property="og:description" content="${e(desc)}" />
+  <meta property="og:url" content="${e(pageUrl)}" />
+  <meta property="og:image" content="${e(imageUrl)}" />
+  <meta property="og:image:secure_url" content="${e(imageUrl)}" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${e(title)}" />
+  <meta name="twitter:description" content="${e(desc)}" />
+  <meta name="twitter:image" content="${e(imageUrl)}" />
+  ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>` : ''}
+  <meta http-equiv="refresh" content="0;url=${e(redirectUrl)}" />
+</head>
+<body style="font-family:system-ui,sans-serif;padding:24px;text-align:center;">
+  <p>Opening <a href="${e(redirectUrl)}">${e(title)}</a>...</p>
+</body>
+</html>`;
+}
+
+async function handleDynamicAppOg(request, env, workerOrigin, pkg) {
+  const storeUrl = (env.STORE_PUBLIC_URL || 'https://omor.is-a.dev/appstore').replace(/\/+$/, '');
+  const app = PKG_REGEX.test(pkg) ? await fsGet(env, `apps/${pkg}`) : null;
+  if (!app || app.status !== 'published') return Response.redirect(`${storeUrl}/`, 302);
+  const pageUrl = `${storeUrl}/apk/${encodeURIComponent(pkg)}`;
+  const imgUrl = `${workerOrigin}/media/app/${encodeURIComponent(pkg)}/og.jpg`;
+  const title = `${app.title} APK v${app.version || '1.0.0'} — App Store`;
+  const desc = String(app.shortDesc || `Download ${app.title} verified Android APK on App Store (MiniAppStoreBD).`).slice(0, 180);
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: app.title,
+    operatingSystem: 'ANDROID',
+    applicationCategory: app.category || 'UtilitiesApplication',
+    softwareVersion: app.version || '1.0.0',
+    fileSize: app.size || undefined,
+    url: pageUrl,
+    image: imgUrl,
+    description: desc,
+    author: { '@type': 'Person', name: app.developerName || 'MiniAppStoreBD' },
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    ...(Number(app.ratingCount || 0) > 0
+      ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: Number(app.ratingAvg || 0).toFixed(1), ratingCount: Number(app.ratingCount) } }
+      : {}),
+  };
+  return new Response(buildDynamicOgHtml({ title, desc, pageUrl, imageUrl: imgUrl, jsonLd, redirectUrl: pageUrl }), {
+    status: 200,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
+  });
+}
+
+async function handleDynamicDevOg(request, env, workerOrigin, devId) {
+  const storeUrl = (env.STORE_PUBLIC_URL || 'https://omor.is-a.dev/appstore').replace(/\/+$/, '');
+  const devs = await fsList(env, 'developers', 300);
+  const dev = devs.find((d) => String(d.developerId || '').toLowerCase() === devId);
+  if (!dev) return Response.redirect(`${storeUrl}/`, 302);
+  const pageUrl = `${storeUrl}/dev/${encodeURIComponent(devId)}`;
+  const imgUrl = `${workerOrigin}/media/dev/${encodeURIComponent(devId)}/avatar.jpg`;
+  const title = `${dev.displayName || devId} (@${devId}) — App Store`;
+  const desc = String(dev.bio || `Android apps published by ${dev.displayName || devId} on App Store (MiniAppStoreBD).`).slice(0, 180);
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    mainEntity: { '@type': 'Person', name: dev.displayName || devId, alternateName: `@${devId}`, description: desc, image: imgUrl, url: pageUrl },
+  };
+  return new Response(buildDynamicOgHtml({ title, desc, pageUrl, imageUrl: imgUrl, jsonLd, redirectUrl: pageUrl }), {
+    status: 200,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
+  });
+}
+
+// ============================================================
 // Endpoint: POST /notify (instant Telegram alerts for events)
 // ============================================================
 async function handleNotify(request, env) {
@@ -603,21 +786,63 @@ async function notifyAdminSubmission(env, sub) {
   });
 }
 
-async function broadcastApprovedApp(env, app) {
+async function tgSendPhoto(env, chatId, photoUrl, caption, replyMarkup = null) {
+  if (!chatId || !env.TELEGRAM_BOT_TOKEN || !photoUrl) return null;
+  const payload = { chat_id: chatId, photo: photoUrl, caption: String(caption || '').slice(0, 1020), parse_mode: 'HTML' };
+  if (replyMarkup) payload.reply_markup = replyMarkup;
+  return tgCall(env, 'sendPhoto', payload);
+}
+
+async function registerBotCommands(env) {
+  const cmds = [
+    { command: 'menu', description: 'Open control menu' },
+    { command: 'apps', description: 'My apps, stats & rollback' },
+    { command: 'pending', description: 'Pending review queue' },
+    { command: 'stats', description: 'Store analytics & top apps' },
+    { command: 'feedback', description: 'Send developer feedback' },
+    { command: 'unlink', description: 'Disconnect Telegram account' },
+  ];
+  return tgCall(env, 'setMyCommands', { commands: cmds });
+}
+
+async function broadcastApprovedApp(env, app, { isUpdate = false } = {}) {
   const cfg = await fsGet(env, 'store_config/main');
   const channel = env.TELEGRAM_CHANNEL_ID || cfg?.telegramChannelId || '';
   if (!channel || cfg?.autoBroadcastEnabled === false) return;
   const storeUrl = (env.STORE_PUBLIC_URL || 'https://omor.is-a.dev/appstore').replace(/\/+$/, '');
-  const text = [
-    `📱 <b>${escapeHtml(app.title)}</b> v${escapeHtml(app.version)}`,
-    `By: ${escapeHtml(app.developerName || 'MiniAppStoreBD')}`,
-    app.size ? `Size: ${escapeHtml(app.size)} · ${escapeHtml(app.category || 'App')}` : escapeHtml(app.category || 'App'),
+  const workerBase = String(env.WORKER_PUBLIC_URL || cfg?.workerBaseUrl || '').replace(/\/+$/, '');
+  const badge = isUpdate ? '🔄 <b>APP UPDATED</b>' : '🆕 <b>NEW APP ON APP STORE</b>';
+  const catTag = String(app.category || 'Apps').replace(/[^a-zA-Z0-9]/g, '');
+  const caption = [
+    badge,
     '',
-    escapeHtml(app.shortDesc || ''),
-  ].join('\n');
-  await tgSend(env, channel, text, {
-    inline_keyboard: [[{ text: '⬇️ Download APK', url: `${storeUrl}/apk/${encodeURIComponent(app.packageName)}` }]],
-  });
+    `📱 <b>${escapeHtml(app.title)}</b> · <code>v${escapeHtml(app.version || '1.0.0')}</code>`,
+    `👤 Developer: ${escapeHtml(app.developerName || 'MiniAppStoreBD')}`,
+    `📂 ${escapeHtml(app.category || 'Utilities')}${app.size ? ` · 📦 ${escapeHtml(app.size)}` : ''}${app.noAds ? ' · ✨ No Ads' : ''}${app.offline ? ' · 📴 Offline' : ''}`,
+    '',
+    escapeHtml(String(app.shortDesc || '').slice(0, 240)),
+    isUpdate && app.changelog ? `\n<b>What's new:</b> ${escapeHtml(String(app.changelog).slice(0, 220))}` : '',
+    '',
+    `#MiniAppStoreBD #Android #APK #${catTag || 'Apps'}`,
+  ].filter((l, i, arr) => l !== '' || arr[i - 1] !== '').join('\n');
+
+  const buttons = [
+    [{ text: '⬇️ Download APK', url: `${storeUrl}/apk/${encodeURIComponent(app.packageName)}` }],
+  ];
+  if (app.developerId) {
+    buttons.push([{ text: `👨💻 ${app.developerName || app.developerId}`, url: `${storeUrl}/dev/${encodeURIComponent(app.developerId)}` }]);
+  }
+  const kb = { inline_keyboard: buttons };
+
+  if (workerBase) {
+    const photoUrl = `${workerBase}/media/app/${encodeURIComponent(app.packageName)}/og.jpg?v=${encodeURIComponent(app.version || '1')}`;
+    const res = await tgSendPhoto(env, channel, photoUrl, caption, kb);
+    if (res?.ok) return res;
+  } else if (app.ogImageUrl && /^https:\/\//i.test(app.ogImageUrl)) {
+    const res = await tgSendPhoto(env, channel, app.ogImageUrl, caption, kb);
+    if (res?.ok) return res;
+  }
+  return tgSend(env, channel, caption, kb);
 }
 
 async function findDevByTelegramId(env, tgId) {
@@ -685,9 +910,54 @@ async function processTelegramUpdate(env, update) {
         }
       } else if (action === 'adm_stats') {
         await sendAdminStats(env, chatId);
+      } else if (action === 'adm_pending') {
+        await sendAdminPendingQueue(env, chatId);
+      } else if (action === 'adm_reports') {
+        await sendAdminReports(env, chatId);
+      } else if (action === 'adm_feedback') {
+        await sendAdminFeedback(env, chatId);
+      } else if (action === 'adm_controls') {
+        await sendAdminControls(env, chatId);
+      } else if (action === 'adm_sync_cmds') {
+        await registerBotCommands(env);
+        await tgSend(env, chatId, '✅ Bot slash menu commands refreshed!');
+      } else if (action === 'adm_broadcast_list') {
+        await sendBroadcastPicker(env, chatId);
+      } else if (action === 'adm_broadcast' && id) {
+        const app = await fsGet(env, `apps/${id}`);
+        if (app) {
+          await broadcastApprovedApp(env, app, { isUpdate: false });
+          await tgSend(env, chatId, `📢 Broadcasted <b>${escapeHtml(app.title)}</b> with photo to channel!`);
+        }
+      } else if (action === 'adm_rep_resolve' && id) {
+        await fsPatch(env, `reports/${id}`, { status: 'resolved' });
+        await tgSend(env, chatId, `✅ Report marked resolved.`);
+      } else if (action === 'adm_fb_plan' && id) {
+        await fsPatch(env, `feedback/${id}`, { status: 'planned', updatedAt: new Date() });
+        await tgSend(env, chatId, `🗓 Feedback marked <b>planned</b>.`);
+      } else if (action === 'adm_fb_done' && id) {
+        await fsPatch(env, `feedback/${id}`, { status: 'resolved', updatedAt: new Date() });
+        await tgSend(env, chatId, `✅ Feedback marked <b>resolved</b>.`);
       } else if (action === 'adm_maint_on' || action === 'adm_maint_off') {
         await fsPatch(env, 'store_config/main', { maintenanceMode: action === 'adm_maint_on', updatedAt: new Date() });
         await tgSend(env, chatId, `🛠 Maintenance mode: <b>${action === 'adm_maint_on' ? 'ON' : 'OFF'}</b>`);
+      } else if (action === 'adm_auto_toggle') {
+        const cfg = await fsGet(env, 'store_config/main');
+        const next = cfg?.autoApproveEnabled === false;
+        await fsPatch(env, 'store_config/main', { autoApproveEnabled: next, updatedAt: new Date() });
+        await tgSend(env, chatId, `⚡ Auto-Approve: <b>${next ? 'ON' : 'OFF'}</b>`);
+      } else if (action === 'adm_beta_toggle') {
+        const cfg = await fsGet(env, 'store_config/main');
+        const next = cfg?.betaLabel === false;
+        await fsPatch(env, 'store_config/main', { betaLabel: next, updatedAt: new Date() });
+        await tgSend(env, chatId, `🏷 Beta Badge: <b>${next ? 'ON' : 'OFF'}</b>`);
+      } else if (action === 'adm_bcast_toggle') {
+        const cfg = await fsGet(env, 'store_config/main');
+        const next = cfg?.autoBroadcastEnabled === false;
+        await fsPatch(env, 'store_config/main', { autoBroadcastEnabled: next, updatedAt: new Date() });
+        await tgSend(env, chatId, `📢 Auto-Broadcast: <b>${next ? 'ON' : 'OFF'}</b>`);
+      } else if (action === 'adm_menu') {
+        await sendMainMenu(env, chatId, fromId, isAdminTg, storeUrl);
       }
       await tgCall(env, 'answerCallbackQuery', { callback_query_id: cb.id });
       return;
@@ -721,14 +991,37 @@ async function processTelegramUpdate(env, update) {
       return;
     }
 
+    if (data.startsWith('dev_toggle:')) {
+      const pkg = data.slice('dev_toggle:'.length);
+      const dev = await findDevByTelegramId(env, fromId);
+      const app = await fsGet(env, `apps/${pkg}`);
+      if (!dev || !app || (app.ownerId !== dev.pub.uid && !isAdminTg)) {
+        await tgCall(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'Not authorized.', show_alert: true });
+        return;
+      }
+      if (app.status === 'banned') {
+        await tgCall(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'Banned app cannot be unhidden.', show_alert: true });
+        return;
+      }
+      const next = app.status === 'published' ? 'hidden' : 'published';
+      await fsPatch(env, `apps/${pkg}`, { status: next, updatedAt: new Date() });
+      await tgSend(env, chatId, `👁 <b>${escapeHtml(app.title)}</b> is now <b>${next.toUpperCase()}</b>.`);
+      await tgCall(env, 'answerCallbackQuery', { callback_query_id: cb.id });
+      return;
+    }
+
     if (data === 'dev_apps') {
-      await sendDeveloperApps(env, chatId, fromId);
+      await sendDeveloperApps(env, chatId, fromId, storeUrl);
+    } else if (data === 'dev_pending') {
+      await sendDeveloperPending(env, chatId, fromId);
     } else if (data === 'dev_submit') {
       await tgSend(env, chatId,
-        `📦 <b>Submit or Update APK</b>\n\n• <b>≤ 20 MB APK:</b> Send the <code>.apk</code> file directly in this chat!\n• <b>&gt; 20 MB APK:</b> Upload straight from your Developer Console:\n${storeUrl}/console/#submit`
+        `📦 <b>Submit or Update APK</b>\n\n• <b>≤ 20 MB APK:</b> Send the <code>.apk</code> file directly in this chat with caption:\n<code>com.author.app 1.2.0</code>\n• <b>&gt; 20 MB APK:</b> Upload straight from your Developer Console:\n${storeUrl}/console/#submit\n\n✏️ <b>Quick Edit Commands:</b>\n<code>/editdesc com.app Short summary here</code>\n<code>/whatsnew com.app Bug fixes &amp; speed boost</code>`
       );
     } else if (data === 'dev_feedback') {
-      await tgSend(env, chatId, `💬 Send your feedback anytime using:\n<code>/feedback Your message here</code>`);
+      await sendDeveloperFeedbackHistory(env, chatId, fromId);
+    } else if (data === 'dev_menu') {
+      await sendMainMenu(env, chatId, fromId, isAdminTg, storeUrl);
     }
     await tgCall(env, 'answerCallbackQuery', { callback_query_id: cb.id });
     return;
@@ -770,12 +1063,74 @@ async function processTelegramUpdate(env, update) {
   }
 
   if (text === '/menu') return sendMainMenu(env, chatId, fromId, isAdminTg, storeUrl);
-  if (text === '/apps') return sendDeveloperApps(env, chatId, fromId);
+  if (text === '/apps') return sendDeveloperApps(env, chatId, fromId, storeUrl);
+  if (text === '/pending') return isAdminTg ? sendAdminPendingQueue(env, chatId) : sendDeveloperPending(env, chatId, fromId);
   if (text === '/stats' && isAdminTg) return sendAdminStats(env, chatId);
   if (text.startsWith('/maintenance ') && isAdminTg) {
     const mode = text.split(/\s+/)[1]?.toLowerCase() === 'on';
     await fsPatch(env, 'store_config/main', { maintenanceMode: mode, updatedAt: new Date() });
     return tgSend(env, chatId, `🛠 Maintenance mode set to <b>${mode ? 'ON' : 'OFF'}</b>.`);
+  }
+  if (text.startsWith('/feature ') && isAdminTg) {
+    const pkg = text.split(/\s+/)[1]?.trim().toLowerCase() || '';
+    await fsPatch(env, 'store_config/main', { featuredPkg: pkg, updatedAt: new Date() });
+    return tgSend(env, chatId, `⭐ Featured app set to <code>${escapeHtml(pkg || 'none')}</code>.`);
+  }
+  if (text.startsWith('/broadcast ') && isAdminTg) {
+    const pkg = text.split(/\s+/)[1]?.trim().toLowerCase() || '';
+    const app = await fsGet(env, `apps/${pkg}`);
+    if (!app) return tgSend(env, chatId, 'App not found.');
+    await broadcastApprovedApp(env, app, { isUpdate: false });
+    return tgSend(env, chatId, `📢 Broadcasted <b>${escapeHtml(app.title)}</b> to channel!`);
+  }
+  if (text.startsWith('/announce ') && isAdminTg) {
+    const body = text.replace(/^\/announce\s+/i, '').trim();
+    const cfg = await fsGet(env, 'store_config/main');
+    const channel = env.TELEGRAM_CHANNEL_ID || cfg?.telegramChannelId || '';
+    if (!channel || !body) return tgSend(env, chatId, 'Channel not configured or empty message.');
+    await tgSend(env, channel, `📢 <b>Announcement</b>\n\n${escapeHtml(body)}`);
+    return tgSend(env, chatId, '✅ Announcement posted to channel.');
+  }
+  if (text.startsWith('/replyfb ') && isAdminTg) {
+    const rest = text.replace(/^\/replyfb\s+/i, '').trim();
+    const sp = rest.indexOf(' ');
+    if (sp < 2) return tgSend(env, chatId, 'Usage: <code>/replyfb fb_id Your reply here</code>');
+    const fbId = rest.slice(0, sp).trim();
+    const reply = rest.slice(sp + 1).trim().slice(0, 1000);
+    const fb = await fsGet(env, `feedback/${fbId}`);
+    if (!fb) return tgSend(env, chatId, 'Feedback not found.');
+    await fsPatch(env, `feedback/${fbId}`, { adminReply: reply, status: 'resolved', updatedAt: new Date() });
+    const priv = await fsGet(env, `developers_private/${fb.ownerId}`);
+    if (priv?.telegramUserId) {
+      await tgSend(env, priv.telegramUserId, `💬 <b>Admin replied to your feedback:</b>\n\n${escapeHtml(reply)}`);
+    }
+    return tgSend(env, chatId, '✅ Reply saved and sent to developer!');
+  }
+  if (text.startsWith('/editdesc ')) {
+    const dev = await findDevByTelegramId(env, fromId);
+    if (!dev && !isAdminTg) return tgSend(env, chatId, 'Link your developer account first.');
+    const rest = text.replace(/^\/editdesc\s+/i, '').trim();
+    const sp = rest.indexOf(' ');
+    if (sp < 3) return tgSend(env, chatId, 'Usage: <code>/editdesc com.author.app Short description</code>');
+    const pkg = rest.slice(0, sp).trim().toLowerCase();
+    const desc = rest.slice(sp + 1).trim().slice(0, 160);
+    const app = await fsGet(env, `apps/${pkg}`);
+    if (!app || (!isAdminTg && app.ownerId !== dev?.pub.uid)) return tgSend(env, chatId, 'Not authorized or app not found.');
+    await fsPatch(env, `apps/${pkg}`, { shortDesc: desc, updatedAt: new Date() });
+    return tgSend(env, chatId, `✅ Updated description for <b>${escapeHtml(app.title)}</b>!`);
+  }
+  if (text.startsWith('/whatsnew ')) {
+    const dev = await findDevByTelegramId(env, fromId);
+    if (!dev && !isAdminTg) return tgSend(env, chatId, 'Link your developer account first.');
+    const rest = text.replace(/^\/whatsnew\s+/i, '').trim();
+    const sp = rest.indexOf(' ');
+    if (sp < 3) return tgSend(env, chatId, 'Usage: <code>/whatsnew com.author.app Changelog notes</code>');
+    const pkg = rest.slice(0, sp).trim().toLowerCase();
+    const log = rest.slice(sp + 1).trim().slice(0, 1500);
+    const app = await fsGet(env, `apps/${pkg}`);
+    if (!app || (!isAdminTg && app.ownerId !== dev?.pub.uid)) return tgSend(env, chatId, 'Not authorized or app not found.');
+    await fsPatch(env, `apps/${pkg}`, { changelog: log, updatedAt: new Date() });
+    return tgSend(env, chatId, `✅ Updated changelog for <b>${escapeHtml(app.title)}</b>!`);
   }
   if (text === '/unlink') {
     const dev = await findDevByTelegramId(env, fromId);
@@ -889,71 +1244,184 @@ async function sendMainMenu(env, chatId, fromId, isAdminTg, storeUrl) {
   const dev = await findDevByTelegramId(env, fromId);
   const rows = [];
   if (dev) {
-    rows.push([{ text: '📱 My Apps & Stats', callback_data: 'dev_apps' }]);
-    rows.push([{ text: '📦 Submit / Update APK', callback_data: 'dev_submit' }]);
-    rows.push([{ text: '💬 Send Feedback', callback_data: 'dev_feedback' }]);
-  }
-  if (isAdminTg) {
-    rows.push([{ text: '📊 Admin KPIs', callback_data: 'adm_stats' }]);
     rows.push([
-      { text: '🛠 Maint ON', callback_data: 'adm_maint_on' },
-      { text: '🟢 Maint OFF', callback_data: 'adm_maint_off' },
+      { text: '📱 My Apps', callback_data: 'dev_apps' },
+      { text: '⏳ Pending', callback_data: 'dev_pending' },
+    ]);
+    rows.push([
+      { text: '📦 Submit APK', callback_data: 'dev_submit' },
+      { text: '💬 Feedback', callback_data: 'dev_feedback' },
     ]);
   }
-  rows.push([{ text: '🌐 Open Console', url: `${storeUrl}/console/` }]);
+  if (isAdminTg) {
+    rows.push([
+      { text: '📥 Pending Queue', callback_data: 'adm_pending' },
+      { text: '📊 KPIs & Top 5', callback_data: 'adm_stats' },
+    ]);
+    rows.push([
+      { text: '🚩 Reports', callback_data: 'adm_reports' },
+      { text: '💬 Feedback Inbox', callback_data: 'adm_feedback' },
+    ]);
+    rows.push([
+      { text: '📢 Broadcast App', callback_data: 'adm_broadcast_list' },
+      { text: '⚙️ Store Controls', callback_data: 'adm_controls' },
+    ]);
+  }
+  rows.push([
+    { text: '🌐 Open Store', url: `${storeUrl}/` },
+    { text: '🛠 Console', url: `${storeUrl}/console/` },
+  ]);
   const greeting = dev
-    ? `👋 Welcome <b>${escapeHtml(dev.pub.displayName)}</b> (@${escapeHtml(dev.pub.developerId)})`
-    : `👋 Welcome to <b>App Store (Beta)</b> Bot!\nLink your account from:\n${storeUrl}/console/#profile`;
+    ? `✨ <b>App Store · Beta</b>\nWelcome back, <b>${escapeHtml(dev.pub.displayName)}</b> (<code>@${escapeHtml(dev.pub.developerId)}</code>)\n\nChoose an action below:`
+    : `✨ <b>App Store · Beta Bot</b>\nManage apps, analytics, updates &amp; feedback right from Telegram.\n\nLink your Developer Account at:\n${storeUrl}/console/#profile`;
   return tgSend(env, chatId, greeting, { inline_keyboard: rows });
 }
 
-async function sendDeveloperApps(env, chatId, fromId) {
+async function sendDeveloperApps(env, chatId, fromId, storeUrl = 'https://omor.is-a.dev/appstore') {
   const dev = await findDevByTelegramId(env, fromId);
   if (!dev) return tgSend(env, chatId, 'No linked developer account found.');
-  const [apps, subs] = await Promise.all([
-    fsList(env, 'apps', 300),
-    fsList(env, 'submissions', 300),
-  ]);
-  const myApps = apps.filter((a) => a.ownerId === dev.pub.uid);
-  const mySubs = subs.filter((s) => s.ownerId === dev.pub.uid && s.status !== 'approved').slice(0, 5);
-  if (!myApps.length && !mySubs.length) {
-    return tgSend(env, chatId, 'You have no apps or pending submissions yet.');
+  const apps = (await fsList(env, 'apps', 300)).filter((a) => a.ownerId === dev.pub.uid);
+  if (!apps.length) {
+    return tgSend(env, chatId, 'You have no published apps yet. Send an APK (≤20 MB) or use Developer Console!');
   }
-  const lines = [];
-  const kb = [];
-  for (const a of myApps.slice(0, 10)) {
-    lines.push(`• <b>${escapeHtml(a.title)}</b> v${escapeHtml(a.version)} — ${a.downloadCount || 0} downloads (${escapeHtml(a.status)})`);
+  for (const a of apps.slice(0, 8)) {
+    const statusIcon = a.status === 'published' ? '🟢' : a.status === 'hidden' ? '👁‍🗨' : '🚫';
+    const text = [
+      `${statusIcon} <b>${escapeHtml(a.title)}</b> · <code>v${escapeHtml(a.version)}</code>`,
+      `Package: <code>${escapeHtml(a.packageName)}</code>`,
+      `Downloads: <b>${Number(a.downloadCount || 0)}</b> · Rating: <b>${Number(a.ratingAvg || 0).toFixed(1)}</b> (${Number(a.ratingCount || 0)})`,
+      a.lastHealthCheckOk === false ? '⚠️ <i>Download link needs attention!</i>' : '',
+    ].filter(Boolean).join('\n');
+    const kb = [
+      [
+        { text: '🔗 Share Page', url: `${storeUrl}/apk/${encodeURIComponent(a.packageName)}` },
+        a.status !== 'banned' ? { text: a.status === 'published' ? '🙈 Hide' : '👁 Unhide', callback_data: `dev_toggle:${a.packageName}` } : null,
+      ].filter(Boolean),
+    ];
     if (a.previousVersion && a.previousDownloadUrl) {
-      kb.push([{ text: `↩️ Rollback ${a.title} → v${a.previousVersion}`, callback_data: `dev_rollback:${a.packageName}` }]);
+      kb.push([{ text: `↩️ Rollback → v${a.previousVersion}`, callback_data: `dev_rollback:${a.packageName}` }]);
     }
+    await tgSend(env, chatId, text, { inline_keyboard: kb });
   }
-  for (const s of mySubs) {
-    lines.push(`• [${escapeHtml(s.status.toUpperCase())}] <b>${escapeHtml(s.title)}</b> v${escapeHtml(s.version)}${s.adminNote ? ` — ${escapeHtml(s.adminNote)}` : ''}`);
+}
+
+async function sendDeveloperPending(env, chatId, fromId) {
+  const dev = await findDevByTelegramId(env, fromId);
+  if (!dev) return tgSend(env, chatId, 'No linked developer account found.');
+  const subs = (await fsList(env, 'submissions', 300)).filter((s) => s.ownerId === dev.pub.uid && s.status !== 'approved').slice(0, 8);
+  if (!subs.length) return tgSend(env, chatId, '✅ No pending or rejected submissions right now.');
+  const lines = subs.map((s) => `• <b>[${escapeHtml(s.status.toUpperCase())}]</b> ${escapeHtml(s.title)} v${escapeHtml(s.version)}${s.adminNote ? `\n  <i>${escapeHtml(s.adminNote)}</i>` : ''}`);
+  return tgSend(env, chatId, `⏳ <b>Your Submissions</b>\n\n${lines.join('\n')}`);
+}
+
+async function sendDeveloperFeedbackHistory(env, chatId, fromId) {
+  const dev = await findDevByTelegramId(env, fromId);
+  if (!dev) return tgSend(env, chatId, 'No linked developer account found.');
+  const items = (await fsList(env, 'feedback', 200)).filter((f) => f.ownerId === dev.pub.uid).slice(0, 5);
+  const lines = items.length
+    ? items.map((f) => `• <b>[${escapeHtml(f.status)}]</b> ${escapeHtml(String(f.message).slice(0, 120))}${f.adminReply ? `\n  ↪ <i>${escapeHtml(f.adminReply)}</i>` : ''}`)
+    : ['No feedback sent yet.'];
+  return tgSend(env, chatId, `💬 <b>Your Feedback</b>\n\n${lines.join('\n\n')}\n\nSend new:\n<code>/feedback Your idea or bug report</code>`);
+}
+
+async function sendAdminPendingQueue(env, chatId) {
+  const subs = (await fsList(env, 'submissions', 200)).filter((s) => s.status === 'pending' || s.status === 'flagged').slice(0, 6);
+  if (!subs.length) return tgSend(env, chatId, '✅ Pending queue is completely clear!');
+  for (const s of subs) {
+    await notifyAdminSubmission(env, s);
   }
-  return tgSend(env, chatId, `<b>Your Apps & Submissions</b>\n\n${lines.join('\n')}`, kb.length ? { inline_keyboard: kb } : null);
+}
+
+async function sendAdminReports(env, chatId) {
+  const reps = (await fsList(env, 'reports', 200)).filter((r) => r.status === 'open').slice(0, 6);
+  if (!reps.length) return tgSend(env, chatId, '✅ No open reports!');
+  for (const r of reps) {
+    await tgSend(env, chatId,
+      `🚩 <b>Report: ${escapeHtml(r.reason)}</b>\nApp: <code>${escapeHtml(r.packageName)}</code>\n${escapeHtml(r.details || '')}`,
+      { inline_keyboard: [[{ text: '✅ Mark Resolved', callback_data: `adm_rep_resolve:${r._id}` }]] }
+    );
+  }
+}
+
+async function sendAdminFeedback(env, chatId) {
+  const list = (await fsList(env, 'feedback', 200)).filter((f) => f.status !== 'resolved').slice(0, 6);
+  if (!list.length) return tgSend(env, chatId, '✅ No unresolved feedback!');
+  for (const f of list) {
+    await tgSend(env, chatId,
+      `💬 <b>${escapeHtml(f.developerName)}</b> (@${escapeHtml(f.developerId)}) · <i>${escapeHtml(f.category)}</i>\nID: <code>${escapeHtml(f._id)}</code>\n\n${escapeHtml(f.message)}\n\nReply: <code>/replyfb ${escapeHtml(f._id)} Your reply</code>`,
+      { inline_keyboard: [[
+        { text: '🗓 Planned', callback_data: `adm_fb_plan:${f._id}` },
+        { text: '✅ Resolved', callback_data: `adm_fb_done:${f._id}` },
+      ]] }
+    );
+  }
+}
+
+async function sendBroadcastPicker(env, chatId) {
+  const apps = (await fsList(env, 'apps', 200)).filter((a) => a.status === 'published').slice(0, 10);
+  if (!apps.length) return tgSend(env, chatId, 'No live apps to broadcast yet.');
+  const rows = apps.map((a) => [{ text: `📢 ${a.title} v${a.version}`, callback_data: `adm_broadcast:${a.packageName}` }]);
+  return tgSend(env, chatId, 'Pick an app to broadcast with photo to your channel:', { inline_keyboard: rows });
+}
+
+async function sendAdminControls(env, chatId) {
+  const cfg = await fsGet(env, 'store_config/main') || {};
+  const text = [
+    '⚙️ <b>Store Controls</b>',
+    `Maintenance: <b>${cfg.maintenanceMode ? 'ON' : 'OFF'}</b>`,
+    `Auto-Approve: <b>${cfg.autoApproveEnabled !== false ? 'ON' : 'OFF'}</b>`,
+    `Beta Badge: <b>${cfg.betaLabel !== false ? 'ON' : 'OFF'}</b>`,
+    `Auto-Broadcast: <b>${cfg.autoBroadcastEnabled !== false ? 'ON' : 'OFF'}</b>`,
+    `Featured: <code>${escapeHtml(cfg.featuredPkg || 'none')}</code>`,
+    '',
+    'Commands: <code>/feature pkg</code> · <code>/announce text</code> · <code>/broadcast pkg</code>',
+  ].join('\n');
+  return tgSend(env, chatId, text, {
+    inline_keyboard: [
+      [
+        { text: cfg.maintenanceMode ? '🟢 Maint OFF' : '🛠 Maint ON', callback_data: cfg.maintenanceMode ? 'adm_maint_off' : 'adm_maint_on' },
+        { text: '⚡ Toggle Auto-Approve', callback_data: 'adm_auto_toggle' },
+      ],
+      [
+        { text: '🏷 Toggle Beta Badge', callback_data: 'adm_beta_toggle' },
+        { text: '📢 Toggle Broadcast', callback_data: 'adm_bcast_toggle' },
+      ],
+      [
+        { text: '📋 Refresh Bot Menu (/)', callback_data: 'adm_sync_cmds' },
+        { text: '◀️ Back', callback_data: 'adm_menu' },
+      ],
+    ],
+  });
 }
 
 async function sendAdminStats(env, chatId) {
-  const [apps, subs, devs, reports, feedbacks] = await Promise.all([
+  const day = new Date().toISOString().slice(0, 10);
+  const [apps, subs, devs, reports, feedbacks, todayDoc] = await Promise.all([
     fsList(env, 'apps', 500),
     fsList(env, 'submissions', 500),
     fsList(env, 'developers', 500),
     fsList(env, 'reports', 300),
     fsList(env, 'feedback', 300),
+    fsGet(env, `daily_stats/${day}`).catch(() => null),
   ]);
+  const live = apps.filter((a) => a.status === 'published');
   const dl = apps.reduce((sum, a) => sum + Number(a.downloadCount || 0), 0);
+  const todayDl = Number(todayDoc?.completedDownloads || 0);
+  const top5 = [...live].sort((a, b) => Number(b.downloadCount || 0) - Number(a.downloadCount || 0)).slice(0, 5);
   const pending = subs.filter((s) => s.status === 'pending' || s.status === 'flagged').length;
   const openRep = reports.filter((r) => r.status === 'open').length;
   const openFb = feedbacks.filter((f) => f.status === 'open').length;
   return tgSend(env, chatId, [
     '📊 <b>App Store Admin KPIs</b>',
-    `Live Apps: <b>${apps.filter((a) => a.status === 'published').length}</b>`,
-    `Verified Downloads: <b>${dl}</b>`,
-    `Pending/Flagged: <b>${pending}</b>`,
+    `Live Apps: <b>${live.length}</b>`,
+    `Today Downloads: <b>${todayDl}</b>`,
+    `Total Verified Downloads: <b>${dl}</b>`,
     `Developers: <b>${devs.length}</b>`,
-    `Open Reports: <b>${openRep}</b>`,
-    `Open Feedback: <b>${openFb}</b>`,
-  ].join('\n'));
+    `Pending/Flagged: <b>${pending}</b> · Reports: <b>${openRep}</b> · Feedback: <b>${openFb}</b>`,
+    top5.length ? `\n<b>Top Apps:</b>\n${top5.map((a, i) => `${i + 1}. ${escapeHtml(a.title)} — ${Number(a.downloadCount || 0)}`).join('\n')}` : '',
+  ].filter(Boolean).join('\n'), {
+    inline_keyboard: [[{ text: '◀️ Back to Menu', callback_data: 'adm_menu' }]],
+  });
 }
 
 // ============================================================
@@ -1046,7 +1514,7 @@ async function approveSubmissionServer(env, sub, note = 'Auto-approved after rev
       `🎉 <b>${escapeHtml(sub.title)} v${escapeHtml(sub.version)}</b> is now LIVE!\n${storeUrl}/apk/${encodeURIComponent(pkg)}`
     );
   }
-  await broadcastApprovedApp(env, savedApp || { ...sub, downloadUrl: finalUrl });
+  await broadcastApprovedApp(env, savedApp || { ...sub, downloadUrl: finalUrl }, { isUpdate: Boolean(existing) });
 }
 
 async function runCronTasks(env) {
