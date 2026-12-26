@@ -1,5 +1,29 @@
 [
   {
+    "id": "proj-my4jt4ur",
+    "slug": "personal-app-store",
+    "legacyIds": [
+      "proj-my4jt4ur"
+    ],
+    "title": "Personal App Store",
+    "category": "web",
+    "featured": false,
+    "year": "2026",
+    "tags": [],
+    "image": "",
+    "videoUrl": "",
+    "link": "https://omor.is-a.dev/appstore",
+    "repoLink": "",
+    "desc": {
+      "en": "",
+      "bn": ""
+    },
+    "details": {
+      "en": "",
+      "bn": ""
+    }
+  },
+  {
     "id": "gh-builder",
     "slug": "gh-builder",
     "legacyIds": [],
