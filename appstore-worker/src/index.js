@@ -803,17 +803,51 @@ async function handleDownloadApk(request, env, ctx, pkg) {
     const headers = env.GITHUB_PAT
       ? ghHeaders(env)
       : { Accept: 'application/vnd.github+json', 'User-Agent': 'MiniAppStoreBD-Worker/1.0' };
-    const relRes = await fetch(`https://api.github.com/repos/${ghRepo}/releases/tags/${encodeURIComponent(ghTag)}`, { headers });
-    if (!relRes.ok) return json({ error: `Upstream APK release unavailable (HTTP ${relRes.status}).` }, 502, request, env);
-    const rel = await relRes.json();
+
+    // Resolve release robustly: releaseId (works for untagged drafts!) -> app.releaseTag -> URL tag
+    let rel = null;
+    const tryUrls = [];
+    const relId = Number(requestedVer ? 0 : (app.releaseId || 0));
+    if (relId > 0) tryUrls.push(`https://api.github.com/repos/${ghRepo}/releases/${relId}`);
+    if (!requestedVer && app.releaseTag) tryUrls.push(`https://api.github.com/repos/${ghRepo}/releases/tags/${encodeURIComponent(app.releaseTag)}`);
+    if (ghTag && !ghTag.startsWith('untagged-')) tryUrls.push(`https://api.github.com/repos/${ghRepo}/releases/tags/${encodeURIComponent(ghTag)}`);
+
+    for (const u of tryUrls) {
+      const r = await fetch(u, { headers }).catch(() => null);
+      if (r?.ok) {
+        rel = await r.json().catch(() => null);
+        if (rel?.assets?.length) break;
+      }
+    }
+    if (!rel) return json({ error: 'Upstream APK release unavailable.' }, 502, request, env);
+
+    // Self-heal: if app is already published in Firestore but release stayed draft, publish it now!
+    if (rel.draft && env.GITHUB_PAT && rel.id) {
+      const pubRes = await fetch(`https://api.github.com/repos/${ghRepo}/releases/${rel.id}`, {
+        method: 'PATCH',
+        headers: ghHeaders(env),
+        body: JSON.stringify({ draft: false, body: `Published release for ${pkg} v${targetVer}` }),
+      }).catch(() => null);
+      if (pubRes?.ok) {
+        const pubRel = await pubRes.json().catch(() => null);
+        if (pubRel?.assets?.length) {
+          rel = pubRel;
+          const p0 = pubRel.assets.find((a) => /\.apk\.part0$/i.test(a.name));
+          if (p0?.browser_download_url && !requestedVer) {
+            ctx.waitUntil(fsPatch(env, `apps/${pkg}`, { downloadUrl: p0.browser_download_url, releaseTag: pubRel.tag_name || app.releaseTag || '', updatedAt: new Date() }).catch(() => {}));
+          }
+        }
+      }
+    }
+
     const escBase = baseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const re = new RegExp(`^${escBase}\\.part(\\d+)$`, 'i');
     const parts = (rel.assets || [])
       .map((a) => {
         const m = String(a.name || '').match(re);
-        return m ? { idx: Number(m[1]), url: a.browser_download_url, size: Number(a.size || 0) } : null;
+        return m ? { idx: Number(m[1]), url: a.browser_download_url, apiUrl: a.url, size: Number(a.size || 0) } : null;
       })
-      .filter((x) => x && x.url && x.size > 0)
+      .filter((x) => x && (x.url || x.apiUrl) && x.size > 0)
       .sort((a, b) => a.idx - b.idx);
     if (!parts.length) return json({ error: 'APK parts missing from release.' }, 502, request, env);
 
@@ -845,28 +879,61 @@ async function handleDownloadApk(request, env, ctx, pkg) {
     respHeaders.set('Content-Length', String(respLen));
     if (request.method === 'HEAD') return new Response(null, { status, headers: respHeaders });
 
-    const { readable, writable } = new TransformStream();
+    // Helper to fetch a single part (public CDN if published, authenticated GitHub API asset endpoint if still draft)
+    const fetchPart = async (p, sliceStart, sliceEnd) => {
+      const useRange = sliceStart > 0 || sliceEnd < p.size - 1;
+      const rangeVal = `bytes=${sliceStart}-${sliceEnd}`;
+      const pubHeaders = { 'User-Agent': 'MiniAppStoreBD-Worker/1.0' };
+      if (useRange) pubHeaders.Range = rangeVal;
+      if (!rel.draft && p.url) {
+        const res = await fetch(p.url, { headers: pubHeaders, redirect: 'follow' });
+        if ((res.ok || res.status === 206) && res.body) return res;
+      }
+      if (env.GITHUB_PAT && p.apiUrl) {
+        const apiHeaders = {
+          Authorization: `Bearer ${env.GITHUB_PAT}`,
+          Accept: 'application/octet-stream',
+          'User-Agent': 'MiniAppStoreBD-Worker/1.0',
+        };
+        if (useRange) apiHeaders.Range = rangeVal;
+        return await fetch(p.apiUrl, { headers: apiHeaders, redirect: 'follow' });
+      }
+      return await fetch(p.url, { headers: pubHeaders, redirect: 'follow' });
+    };
+
+    // Determine exact overlapping parts and PRE-FLIGHT the first part before sending HTTP 200!
+    const selected = [];
+    let cursor = 0;
+    for (const p of parts) {
+      const pStart = cursor;
+      const pEnd = cursor + p.size - 1;
+      cursor += p.size;
+      if (pEnd < start) continue;
+      if (pStart > end) break;
+      selected.push({ p, sliceStart: Math.max(0, start - pStart), sliceEnd: Math.min(p.size - 1, end - pStart) });
+    }
+    if (!selected.length) return json({ error: 'Requested byte range is empty.' }, 416, request, env);
+
+    const firstRes = await fetchPart(selected[0].p, selected[0].sliceStart, selected[0].sliceEnd);
+    if ((!firstRes.ok && firstRes.status !== 206) || !firstRes.body) {
+      return json({ error: `Upstream APK part 0 unavailable (HTTP ${firstRes.status}).` }, 502, request, env);
+    }
+
+    const { readable, writable } = typeof FixedLengthStream === 'function'
+      ? new FixedLengthStream(respLen)
+      : new TransformStream();
     const shouldTrack = status === 200;
-    (async () => {
+
+    ctx.waitUntil((async () => {
       const writer = writable.getWriter();
       let bytesSent = 0;
-      let cursor = 0;
       try {
-        for (const p of parts) {
-          const pStart = cursor;
-          const pEnd = cursor + p.size - 1;
-          cursor += p.size;
-          if (pEnd < start) continue;
-          if (pStart > end) break;
-          const sliceStart = Math.max(0, start - pStart);
-          const sliceEnd = Math.min(p.size - 1, end - pStart);
-          const upHeaders = { 'User-Agent': 'MiniAppStoreBD-Worker/1.0' };
-          if (sliceStart > 0 || sliceEnd < p.size - 1) {
-            upHeaders.Range = `bytes=${sliceStart}-${sliceEnd}`;
-          }
-          const partRes = await fetch(p.url, { headers: upHeaders, redirect: 'follow' });
+        for (let i = 0; i < selected.length; i++) {
+          const partRes = i === 0
+            ? firstRes
+            : await fetchPart(selected[i].p, selected[i].sliceStart, selected[i].sliceEnd);
           if ((!partRes.ok && partRes.status !== 206) || !partRes.body) {
-            throw new Error(`Part ${p.idx} HTTP ${partRes.status}`);
+            throw new Error(`Part ${selected[i].p.idx} HTTP ${partRes.status}`);
           }
           const r = partRes.body.getReader();
           while (true) {
@@ -878,12 +945,12 @@ async function handleDownloadApk(request, env, ctx, pkg) {
         }
         await writer.close();
         if (shouldTrack && bytesSent >= totalLen) {
-          ctx.waitUntil(recordVerifiedDownload(env, pkg, targetVer, ip, ua, day));
+          await recordVerifiedDownload(env, pkg, targetVer, ip, ua, day);
         }
       } catch (err) {
         await writer.abort(err).catch(() => {});
       }
-    })();
+    })());
 
     return new Response(readable, { status, headers: respHeaders });
   }
@@ -1277,6 +1344,16 @@ async function handleNotify(request, env) {
         );
       }
     }
+  } else if (type === 'publish_release' && user.isAdmin && body.packageName) {
+    const pkg = String(body.packageName).trim().toLowerCase();
+    const app = await fsGet(env, `apps/${pkg}`).catch(() => null);
+    if (app?.releaseId > 0) {
+      const pubUrl = await publishDraftRelease(env, Number(app.releaseId), pkg, app.version || '1.0.0');
+      if (pubUrl) {
+        await fsPatch(env, `apps/${pkg}`, { downloadUrl: pubUrl, updatedAt: new Date() }).catch(() => {});
+      }
+    }
+    await triggerPagesRebuild(env, true);
   } else if (type === 'seo_rebuild') {
     const allowed = user.isAdmin || Boolean(await fsGet(env, `developers/${user.uid}`).catch(() => null));
     if (allowed) await triggerPagesRebuild(env);
