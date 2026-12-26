@@ -9,7 +9,7 @@
 
 const ADMIN_EMAIL = 'muhammedomor.dev@gmail.com';
 const PKG_REGEX = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/;
-const MAX_APK_BYTES = 100 * 1024 * 1024; // 100 MB upload limit
+const MAX_APK_BYTES = 98 * 1024 * 1024; // 98 MiB safe ceiling under Cloudflare Workers 100 MiB ingress cap
 const MAX_TG_FILE_BYTES = 20 * 1024 * 1024; // Telegram Bot API download cap
 
 let cachedSaToken = { token: '', exp: 0 };
@@ -89,7 +89,7 @@ function corsHeaders(request, env) {
   return {
     'Access-Control-Allow-Origin': ok ? (origin || '*') : allowedList[0],
     'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Pkg, X-Version, X-File-Size',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Pkg, X-Version, X-File-Size, X-Sha256',
     'Access-Control-Expose-Headers': 'Content-Length, Content-Disposition, Accept-Ranges',
     'Vary': 'Origin',
   };
@@ -352,7 +352,7 @@ function ghHeaders(env, contentType = 'application/json') {
   };
 }
 
-async function createReleaseAndUploadApk(env, { pkg, version, apkBytes, draft = true }) {
+async function createReleaseAndUploadApk(env, { pkg, version, apkStream, contentLength, draft = true }) {
   if (!env.GITHUB_PAT) throw new Error('GITHUB_PAT secret is missing on Worker.');
   const repo = env.GITHUB_REPO || 'muhammedomor-studio/appstore';
   const tag = slugTag(pkg, version);
@@ -373,13 +373,16 @@ async function createReleaseAndUploadApk(env, { pkg, version, apkBytes, draft = 
   const rel = await relRes.json();
 
   const uploadUrl = String(rel.upload_url || '').replace(/\{.*$/, '') + `?name=${encodeURIComponent(assetName)}`;
+  const upHeaders = ghHeaders(env, 'application/vnd.android.package-archive');
+  if (contentLength > 0) upHeaders['Content-Length'] = String(contentLength);
+
   const upRes = await fetch(uploadUrl, {
     method: 'POST',
-    headers: ghHeaders(env, 'application/vnd.android.package-archive'),
-    body: apkBytes,
+    headers: upHeaders,
+    body: apkStream,
+    duplex: 'half',
   });
   if (!upRes.ok) {
-    // Clean up empty release on failed upload
     await deleteReleaseAndTag(env, rel.id, tag).catch(() => {});
     throw new Error(`APK asset upload failed (HTTP ${upRes.status})`);
   }
@@ -425,7 +428,7 @@ async function deleteReleaseAndTag(env, releaseId, releaseTag) {
 }
 
 // ============================================================
-// Endpoint: POST /upload-apk
+// Endpoint: POST /upload-apk (Zero-RAM Streaming!)
 // ============================================================
 async function handleUploadApk(request, env) {
   const user = await verifyFirebaseIdToken(request, env);
@@ -442,18 +445,67 @@ async function handleUploadApk(request, env) {
   if (banned) return json({ error: 'This package name is permanently banned.' }, 403, request, env);
 
   const declaredSize = Number(request.headers.get('X-File-Size') || request.headers.get('Content-Length') || 0);
-  if (declaredSize > MAX_APK_BYTES) return json({ error: 'APK exceeds 100 MB limit.' }, 413, request, env);
-
-  const apkBuf = await request.arrayBuffer();
-  if (!apkBuf.byteLength || apkBuf.byteLength > MAX_APK_BYTES) {
-    return json({ error: 'Invalid APK file size (max 100 MB).' }, 400, request, env);
+  if (!declaredSize || declaredSize <= 0) {
+    return json({ error: 'Missing APK file size header.' }, 400, request, env);
   }
-  if (!isValidApkMagic(apkBuf)) {
+  if (declaredSize > MAX_APK_BYTES) {
+    return json({
+      error: 'Direct upload supports APKs up to 95 MB. For larger APKs, paste a direct https:// APK URL (e.g. GitHub Release) below.',
+    }, 413, request, env);
+  }
+  if (!request.body) return json({ error: 'Empty APK body.' }, 400, request, env);
+
+  const clientSha = String(request.headers.get('X-Sha256') || '').trim().toLowerCase();
+  const sha256 = /^[a-f0-9]{64}$/.test(clientSha) ? clientSha : '';
+
+  // Zero-RAM streaming: inspect first 4 bytes (PK\x03\x04) via reader, then pipe directly to GitHub Release
+  const reader = request.body.getReader();
+  const firstRead = await reader.read();
+  if (firstRead.done || !firstRead.value || firstRead.value.byteLength < 4) {
+    return json({ error: 'Invalid or empty APK file.' }, 400, request, env);
+  }
+  const firstChunk = firstRead.value;
+  if (firstChunk[0] !== 0x50 || firstChunk[1] !== 0x4b || firstChunk[2] !== 0x03 || firstChunk[3] !== 0x04) {
+    reader.cancel().catch(() => {});
     return json({ error: 'File is not a valid Android APK (invalid archive header).' }, 400, request, env);
   }
 
-  const sha256 = await sha256Hex(apkBuf);
-  const uploaded = await createReleaseAndUploadApk(env, { pkg, version, apkBytes: apkBuf, draft: true });
+  let totalBytes = firstChunk.byteLength;
+  const { readable, writable } = typeof FixedLengthStream === 'function'
+    ? new FixedLengthStream(declaredSize)
+    : new TransformStream();
+
+  // Pump remaining chunks concurrently without holding the whole APK in RAM
+  const pumpPromise = (async () => {
+    const writer = writable.getWriter();
+    try {
+      await writer.write(firstChunk);
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > MAX_APK_BYTES) {
+          await writer.abort(new Error('APK exceeded 95 MB direct upload limit.'));
+          return;
+        }
+        await writer.write(value);
+      }
+      await writer.close();
+    } catch (err) {
+      await writer.abort(err).catch(() => {});
+    }
+  })();
+
+  const [uploaded] = await Promise.all([
+    createReleaseAndUploadApk(env, {
+      pkg,
+      version,
+      apkStream: readable,
+      contentLength: declaredSize,
+      draft: true,
+    }),
+    pumpPromise,
+  ]);
 
   return json({
     ok: true,
@@ -461,8 +513,8 @@ async function handleUploadApk(request, env) {
     releaseTag: uploaded.releaseTag,
     releaseId: uploaded.releaseId,
     sha256,
-    size: formatBytes(apkBuf.byteLength),
-    byteSize: apkBuf.byteLength,
+    size: formatBytes(declaredSize),
+    byteSize: declaredSize,
   }, 200, request, env);
 }
 
@@ -893,8 +945,35 @@ async function handleNotify(request, env) {
         );
       }
     }
+  } else if (type === 'seo_rebuild') {
+    const allowed = user.isAdmin || Boolean(await fsGet(env, `developers/${user.uid}`).catch(() => null));
+    if (allowed) await triggerPagesRebuild(env);
   }
   return json({ ok: true }, 200, request, env);
+}
+
+let lastPagesRebuildMs = 0;
+async function triggerPagesRebuild(env, force = false) {
+  if (!env.GITHUB_TOKEN) return false;
+  const now = Date.now();
+  if (!force && now - lastPagesRebuildMs < 45000) return false;
+  lastPagesRebuildMs = now;
+  const repo = env.GITHUB_REPO || 'muhammedomor-studio/appstore';
+  try {
+    await fetch(`https://api.github.com/repos/${repo}/actions/workflows/deploy.yml/dispatches`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'MiniAppStoreBD-Worker/1.0',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ref: 'main' }),
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // ============================================================
@@ -1704,6 +1783,7 @@ async function approveSubmissionServer(env, sub, note = 'Auto-approved after rev
     );
   }
   await broadcastApprovedApp(env, savedApp || { ...sub, downloadUrl: finalUrl }, { isUpdate: Boolean(existing) });
+  await triggerPagesRebuild(env, true);
 }
 
 async function runCronTasks(env) {

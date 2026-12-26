@@ -1,1 +1,38 @@
-[]
+[
+  {
+    "packageName": "com.invisiblelocker.app",
+    "title": "Invisible Locker",
+    "shortDesc": "অপ্রয়োজনীয় অ্যাপ থেকে দূরে থাকুন। Focus Mode ব্যবহার করে সময় ও মনোযোগের নিয়ন্ত্রণ নিজের হাতে রাখুন।",
+    "fullDesc": "Invisible Locker – Focus & Digital Wellbeing\n\nনিজের সময়কে আরও কার্যকরভাবে ব্যবহার করতে এবং অপ্রয়োজনীয় অ্যাপের ব্যবহার কমাতে তৈরি করা হয়েছে Invisible Locker।\n\nসোশ্যাল মিডিয়া, গেম কিংবা অন্যান্য অ্যাপের কারণে পড়াশোনা, কাজ বা গুরুত্বপূর্ণ সময়ে মনোযোগ নষ্ট হচ্ছে? Invisible Locker আপনাকে নির্দিষ্ট সময়ের জন্য প্রয়োজনীয় অ্যাপগুলো চালু রেখে অন্য অ্যাপগুলো থেকে দূরে থাকতে সাহায্য করবে।\n\nপ্রধান ফিচারসমূহ\n\nFocus Mode\nনিজের পছন্দ অনুযায়ী অ্যাপ নির্বাচন করে একটি Focus Session শুরু করুন। সেশন চলাকা",
+    "category": "Productivity",
+    "version": "1.0.0",
+    "sizeLabel": "",
+    "apkUrl": "",
+    "developerId": "muhammedomor",
+    "developerName": "Muhammed Omor",
+    "downloadCount": 0,
+    "ratingAvg": 0,
+    "ratingCount": 0,
+    "status": "published",
+    "hasOgImage": true,
+    "updatedAt": "2026-12-26T16:38:24.415Z"
+  },
+  {
+    "packageName": "com.webtoapk.app",
+    "title": "WebToApk",
+    "shortDesc": "Turn websites and web projects into Android apps directly on your phone.",
+    "fullDesc": "WebToApp – Build Android Apps Directly on Your Phone!\n\nTurn your websites and web projects into Android applications with WebToApp. Create, customize, preview, and build Android APKs directly from your phone without needing a computer or remote build server.\n\nWhether you want to convert a website into an app, package HTML projects, or create advanced web-based applications, WebToApp provides powerful tools to make the process easier.\n\n🚀 KEY FEATURES\n\n🌐 Website to App\n• Convert any compatible w",
+    "category": "Tools",
+    "version": "1.0.0",
+    "sizeLabel": "",
+    "apkUrl": "",
+    "developerId": "junayed_dev",
+    "developerName": "MD JUNAYED",
+    "downloadCount": 4,
+    "ratingAvg": 0,
+    "ratingCount": 0,
+    "status": "published",
+    "hasOgImage": true,
+    "updatedAt": "2026-12-26T16:38:25.194Z"
+  }
+]
