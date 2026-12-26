@@ -1546,7 +1546,8 @@ async function runCronTasks(env) {
   }
 
   // 3) Lightweight health check on up to 3 published apps
-  const apps = (await fsList(env, 'apps', 200)).filter((a) => a.status === 'published' && isSafeHttpsUrl(a.downloadUrl));
+  const allApps = await fsList(env, 'apps', 300);
+  const apps = allApps.filter((a) => a.status === 'published' && isSafeHttpsUrl(a.downloadUrl));
   apps.sort((a, b) => String(a.lastHealthCheckAt || '').localeCompare(String(b.lastHealthCheckAt || '')));
   for (const app of apps.slice(0, 3)) {
     let ok = false;
@@ -1557,6 +1558,43 @@ async function runCronTasks(env) {
     await fsPatch(env, `apps/${app.packageName}`, { lastHealthCheckOk: ok, lastHealthCheckAt: new Date(), updatedAt: new Date() });
     if (!ok && env.ADMIN_TELEGRAM_ID) {
       await tgSend(env, env.ADMIN_TELEGRAM_ID, `⚠️ <b>Broken APK Link Detected</b>\nApp: ${escapeHtml(app.title)} (<code>${escapeHtml(app.packageName)}</code>)`);
+    }
+  }
+
+  // 4) Auto-verify developers 24 hours after their first published app
+  const VERIFY_AFTER_MS = 24 * 60 * 60 * 1000;
+  const publishedApps = allApps.filter((a) => a.status === 'published');
+  const allDevs = await fsList(env, 'developers', 300);
+  const storeUrl = (env.STORE_PUBLIC_URL || 'https://omor.is-a.dev/appstore').replace(/\/+$/, '');
+  for (const dev of allDevs) {
+    if (dev.verified || dev.banned) continue;
+    const uid = String(dev.uid || dev._id || '');
+    const devId = String(dev.developerId || '').toLowerCase();
+    const devApps = publishedApps.filter((a) => (uid && a.ownerId === uid) || (devId && String(a.developerId || '').toLowerCase() === devId));
+    if (!devApps.length) continue;
+
+    let earliestMs = Infinity;
+    for (const a of devApps) {
+      const ms = typeof a.createdAt === 'number' ? a.createdAt : Date.parse(String(a.createdAt || ''));
+      if (Number.isFinite(ms) && ms > 0 && ms < earliestMs) earliestMs = ms;
+    }
+    if (!Number.isFinite(earliestMs) || now - earliestMs < VERIFY_AFTER_MS) continue;
+
+    // Only patch existing schema fields so client Firestore hasOnly rules stay 100% intact
+    await fsPatch(env, `developers/${dev._id}`, {
+      verified: true,
+      updatedAt: new Date(),
+    });
+    const priv = await fsGet(env, `developers_private/${dev._id}`).catch(() => null);
+    if (priv?.telegramUserId) {
+      await tgSend(env, priv.telegramUserId,
+        `🎉 <b>Congratulations!</b> Your developer profile (<b>@${escapeHtml(devId)}</b>) is now <b>Verified</b> with the blue badge!\n${storeUrl}/dev/${encodeURIComponent(devId)}`
+      ).catch(() => {});
+    }
+    if (env.ADMIN_TELEGRAM_ID) {
+      await tgSend(env, env.ADMIN_TELEGRAM_ID,
+        `✅ Auto-verified developer <b>${escapeHtml(dev.displayName || devId)}</b> (<code>@${escapeHtml(devId)}</code>) — 24h after first published app.`
+      ).catch(() => {});
     }
   }
 }
