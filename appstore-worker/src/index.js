@@ -9,7 +9,8 @@
 
 const ADMIN_EMAIL = 'muhammedomor.dev@gmail.com';
 const PKG_REGEX = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/;
-const MAX_APK_BYTES = 98 * 1024 * 1024; // 98 MiB safe ceiling under Cloudflare Workers 100 MiB ingress cap
+const MAX_APK_BYTES = 200 * 1024 * 1024; // 200 MiB total (split into <=45 MiB chunks for files >90 MiB)
+const MAX_SINGLE_CHUNK_BYTES = 95 * 1024 * 1024; // Safe ceiling under Cloudflare Workers 100 MiB ingress cap
 const MAX_TG_FILE_BYTES = 20 * 1024 * 1024; // Telegram Bot API download cap
 
 let cachedSaToken = { token: '', exp: 0 };
@@ -27,6 +28,18 @@ export default {
       }
       if (url.pathname === '/upload-apk' && request.method === 'POST') {
         return await handleUploadApk(request, env, ctx);
+      }
+      if (url.pathname === '/upload-apk/init' && request.method === 'POST') {
+        return await handleUploadApkInit(request, env);
+      }
+      if (url.pathname === '/upload-apk/chunk' && request.method === 'POST') {
+        return await handleUploadApkChunk(request, env);
+      }
+      if (url.pathname === '/upload-apk/complete' && request.method === 'POST') {
+        return await handleUploadApkComplete(request, env);
+      }
+      if (url.pathname === '/upload-apk/abort' && request.method === 'POST') {
+        return await handleUploadApkAbort(request, env);
       }
       if (url.pathname.startsWith('/download/') && (request.method === 'GET' || request.method === 'HEAD')) {
         const pkg = decodeURIComponent(url.pathname.slice('/download/'.length)).trim().toLowerCase();
@@ -68,7 +81,8 @@ export default {
       return json({ error: 'Not found' }, 404, request, env);
     } catch (err) {
       console.error('Worker error:', err);
-      return json({ error: err?.message || 'Internal worker error' }, 500, request, env);
+      const code = Number(err?.status) >= 400 && Number(err?.status) < 600 ? Number(err.status) : 500;
+      return json({ error: err?.message || 'Internal worker error' }, code, request, env);
     }
   },
 
@@ -89,7 +103,7 @@ function corsHeaders(request, env) {
   return {
     'Access-Control-Allow-Origin': ok ? (origin || '*') : allowedList[0],
     'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Pkg, X-Version, X-File-Size, X-Sha256',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Pkg, X-Version, X-File-Size, X-Sha256, X-Release-Id, X-Part-Index, X-Asset-Prefix, X-Part-Count, X-Total-Size',
     'Access-Control-Expose-Headers': 'Content-Length, Content-Disposition, Accept-Ranges',
     'Vary': 'Origin',
   };
@@ -405,7 +419,8 @@ async function publishDraftRelease(env, releaseId, pkg, version) {
   });
   if (!res.ok) return null;
   const rel = await res.json();
-  const apk = (rel.assets || []).find((a) => /\.apk$/i.test(a.name));
+  const apk = (rel.assets || []).find((a) => /\.apk\.part0$/i.test(a.name))
+    || (rel.assets || []).find((a) => /\.apk$/i.test(a.name));
   return apk?.browser_download_url || null;
 }
 
@@ -448,9 +463,9 @@ async function handleUploadApk(request, env) {
   if (!declaredSize || declaredSize <= 0) {
     return json({ error: 'Missing APK file size header.' }, 400, request, env);
   }
-  if (declaredSize > MAX_APK_BYTES) {
+  if (declaredSize > MAX_SINGLE_CHUNK_BYTES) {
     return json({
-      error: 'Direct upload supports APKs up to 95 MB. For larger APKs, paste a direct https:// APK URL (e.g. GitHub Release) below.',
+      error: 'Single-stream uploads support up to 90 MB. Use chunked upload for APKs up to 200 MB.',
     }, 413, request, env);
   }
   if (!request.body) return json({ error: 'Empty APK body.' }, 400, request, env);
@@ -475,7 +490,6 @@ async function handleUploadApk(request, env) {
     ? new FixedLengthStream(declaredSize)
     : new TransformStream();
 
-  // Pump remaining chunks concurrently without holding the whole APK in RAM
   const pumpPromise = (async () => {
     const writer = writable.getWriter();
     try {
@@ -484,8 +498,8 @@ async function handleUploadApk(request, env) {
         const { done, value } = await reader.read();
         if (done) break;
         totalBytes += value.byteLength;
-        if (totalBytes > MAX_APK_BYTES) {
-          await writer.abort(new Error('APK exceeded 95 MB direct upload limit.'));
+        if (totalBytes > MAX_SINGLE_CHUNK_BYTES) {
+          await writer.abort(new Error('APK exceeded single-stream limit.'));
           return;
         }
         await writer.write(value);
@@ -516,6 +530,230 @@ async function handleUploadApk(request, env) {
     size: formatBytes(declaredSize),
     byteSize: declaredSize,
   }, 200, request, env);
+}
+
+// ============================================================
+// Chunked Split-Part APK Upload (up to 200 MB via <=45 MB zero-RAM streams)
+// ============================================================
+async function requireValidUploader(request, env, pkg) {
+  const user = await verifyFirebaseIdToken(request, env);
+  if (!PKG_REGEX.test(pkg)) throw Object.assign(new Error('Invalid Android package name.'), { status: 400 });
+  const dev = await fsGet(env, `developers/${user.uid}`);
+  if (!user.isAdmin && (!dev || dev.banned)) {
+    throw Object.assign(new Error('Valid developer account required.'), { status: 403 });
+  }
+  const banned = await fsGet(env, `banned_packages/${pkg}`);
+  if (banned) throw Object.assign(new Error('This package name is permanently banned.'), { status: 403 });
+  return user;
+}
+
+async function handleUploadApkInit(request, env) {
+  const body = await request.json().catch(() => ({}));
+  const pkg = String(body.packageName || '').trim().toLowerCase();
+  const version = String(body.version || '1.0.0').trim().slice(0, 32);
+  const totalSize = Number(body.totalSize || 0);
+  const partCount = Number(body.partCount || 0);
+
+  await requireValidUploader(request, env, pkg);
+  if (!env.GITHUB_PAT) return json({ error: 'GITHUB_PAT secret is missing on Worker.' }, 500, request, env);
+  if (!Number.isFinite(totalSize) || totalSize <= 0) {
+    return json({ error: 'Invalid total APK size.' }, 400, request, env);
+  }
+  if (totalSize > MAX_APK_BYTES) {
+    return json({ error: 'Direct upload supports APKs up to 200 MB. For larger APKs, paste a direct https:// APK URL.' }, 413, request, env);
+  }
+  if (!Number.isInteger(partCount) || partCount < 1 || partCount > 12) {
+    return json({ error: 'Invalid chunk count.' }, 400, request, env);
+  }
+
+  const repo = env.GITHUB_REPO || 'muhammedomor-studio/appstore';
+  const tag = slugTag(pkg, version);
+  const assetPrefix = `${pkg}-v${String(version).replace(/[^a-zA-Z0-9._-]/g, '')}.apk`;
+
+  const relRes = await fetch(`https://api.github.com/repos/${repo}/releases`, {
+    method: 'POST',
+    headers: ghHeaders(env),
+    body: JSON.stringify({
+      tag_name: tag,
+      name: `${pkg} v${version}`,
+      body: `Pending review (${partCount} parts, ${formatBytes(totalSize)}) — will publish automatically or be deleted if rejected.`,
+      draft: true,
+      prerelease: false,
+    }),
+  });
+  if (!relRes.ok) {
+    return json({ error: `Release init failed (HTTP ${relRes.status}).` }, 502, request, env);
+  }
+  const rel = await relRes.json();
+  return json({
+    ok: true,
+    releaseId: Number(rel.id || 0),
+    releaseTag: tag,
+    assetPrefix,
+  }, 200, request, env);
+}
+
+async function handleUploadApkChunk(request, env) {
+  const pkg = String(request.headers.get('X-Pkg') || '').trim().toLowerCase();
+  const releaseId = Number(request.headers.get('X-Release-Id') || 0);
+  const partIndex = Number(request.headers.get('X-Part-Index') || -1);
+  const assetPrefix = String(request.headers.get('X-Asset-Prefix') || '').trim();
+  const chunkSize = Number(request.headers.get('X-File-Size') || request.headers.get('Content-Length') || 0);
+
+  await requireValidUploader(request, env, pkg);
+  if (!env.GITHUB_PAT) return json({ error: 'GITHUB_PAT secret is missing on Worker.' }, 500, request, env);
+  if (!Number.isInteger(releaseId) || releaseId <= 0) return json({ error: 'Invalid releaseId.' }, 400, request, env);
+  if (!Number.isInteger(partIndex) || partIndex < 0 || partIndex > 11) return json({ error: 'Invalid part index.' }, 400, request, env);
+  if (!/^[a-z0-9._-]+\.apk$/i.test(assetPrefix)) return json({ error: 'Invalid asset prefix.' }, 400, request, env);
+  if (!chunkSize || chunkSize <= 0 || chunkSize > MAX_SINGLE_CHUNK_BYTES) {
+    return json({ error: 'Invalid chunk size.' }, 400, request, env);
+  }
+  if (!request.body) return json({ error: 'Empty chunk body.' }, 400, request, env);
+
+  const repo = env.GITHUB_REPO || 'muhammedomor-studio/appstore';
+  const relInfoRes = await fetch(`https://api.github.com/repos/${repo}/releases/${releaseId}`, {
+    headers: ghHeaders(env),
+  });
+  if (!relInfoRes.ok) return json({ error: `Release lookup failed (HTTP ${relInfoRes.status}).` }, 404, request, env);
+  const rel = await relInfoRes.json();
+  if (!rel.draft) return json({ error: 'Cannot upload chunks to a published release.' }, 409, request, env);
+
+  const assetName = `${assetPrefix}.part${partIndex}`;
+  // Delete existing asset with same name if this is a retry of a failed chunk
+  const existingAsset = (rel.assets || []).find((a) => a.name === assetName);
+  if (existingAsset?.id) {
+    await fetch(`https://api.github.com/repos/${repo}/releases/assets/${existingAsset.id}`, {
+      method: 'DELETE',
+      headers: ghHeaders(env),
+    }).catch(() => {});
+  }
+
+  const reader = request.body.getReader();
+  const firstRead = await reader.read();
+  if (firstRead.done || !firstRead.value || firstRead.value.byteLength < 4) {
+    return json({ error: 'Empty APK chunk.' }, 400, request, env);
+  }
+  const firstChunk = firstRead.value;
+  if (partIndex === 0 && (firstChunk[0] !== 0x50 || firstChunk[1] !== 0x4b || firstChunk[2] !== 0x03 || firstChunk[3] !== 0x04)) {
+    reader.cancel().catch(() => {});
+    return json({ error: 'File is not a valid Android APK (invalid archive header).' }, 400, request, env);
+  }
+
+  let received = firstChunk.byteLength;
+  const { readable, writable } = typeof FixedLengthStream === 'function'
+    ? new FixedLengthStream(chunkSize)
+    : new TransformStream();
+
+  const pumpPromise = (async () => {
+    const writer = writable.getWriter();
+    try {
+      await writer.write(firstChunk);
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        received += value.byteLength;
+        if (received > MAX_SINGLE_CHUNK_BYTES) {
+          await writer.abort(new Error('Chunk exceeded limit.'));
+          return;
+        }
+        await writer.write(value);
+      }
+      await writer.close();
+    } catch (err) {
+      await writer.abort(err).catch(() => {});
+    }
+  })();
+
+  const uploadUrl = String(rel.upload_url || '').replace(/\{.*$/, '') + `?name=${encodeURIComponent(assetName)}`;
+  const upHeaders = ghHeaders(env, 'application/octet-stream');
+  upHeaders['Content-Length'] = String(chunkSize);
+
+  const [upRes] = await Promise.all([
+    fetch(uploadUrl, {
+      method: 'POST',
+      headers: upHeaders,
+      body: readable,
+      duplex: 'half',
+    }),
+    pumpPromise,
+  ]);
+
+  if (!upRes.ok) {
+    return json({ error: `Chunk ${partIndex + 1} upload failed (HTTP ${upRes.status}).` }, 502, request, env);
+  }
+  const asset = await upRes.json();
+  return json({
+    ok: true,
+    partIndex,
+    assetName,
+    byteSize: Number(asset.size || chunkSize),
+  }, 200, request, env);
+}
+
+async function handleUploadApkComplete(request, env) {
+  const body = await request.json().catch(() => ({}));
+  const pkg = String(body.packageName || '').trim().toLowerCase();
+  const releaseId = Number(body.releaseId || 0);
+  const releaseTag = String(body.releaseTag || '').trim();
+  const assetPrefix = String(body.assetPrefix || '').trim();
+  const partCount = Number(body.partCount || 0);
+  const sha256 = /^[a-f0-9]{64}$/i.test(String(body.sha256 || '')) ? String(body.sha256).toLowerCase() : '';
+
+  await requireValidUploader(request, env, pkg);
+  if (!releaseId || !partCount || !/^[a-z0-9._-]+\.apk$/i.test(assetPrefix)) {
+    return json({ error: 'Invalid completion payload.' }, 400, request, env);
+  }
+
+  const repo = env.GITHUB_REPO || 'muhammedomor-studio/appstore';
+  const relRes = await fetch(`https://api.github.com/repos/${repo}/releases/${releaseId}`, {
+    headers: ghHeaders(env),
+  });
+  if (!relRes.ok) return json({ error: `Release lookup failed (HTTP ${relRes.status}).` }, 404, request, env);
+  const rel = await relRes.json();
+  const assets = rel.assets || [];
+
+  let totalBytes = 0;
+  let part0 = null;
+  for (let i = 0; i < partCount; i++) {
+    const a = assets.find((x) => x.name === `${assetPrefix}.part${i}`);
+    if (!a) {
+      return json({ error: `Missing chunk ${i + 1}/${partCount}. Please retry.` }, 409, request, env);
+    }
+    if (i === 0) part0 = a;
+    totalBytes += Number(a.size || 0);
+  }
+  if (!part0?.browser_download_url) {
+    return json({ error: 'Primary APK part URL missing.' }, 502, request, env);
+  }
+  return json({
+    ok: true,
+    downloadUrl: part0.browser_download_url,
+    releaseTag: releaseTag || rel.tag_name || '',
+    releaseId,
+    sha256,
+    size: formatBytes(totalBytes),
+    byteSize: totalBytes,
+    parts: partCount,
+  }, 200, request, env);
+}
+
+async function handleUploadApkAbort(request, env) {
+  const body = await request.json().catch(() => ({}));
+  const pkg = String(body.packageName || '').trim().toLowerCase();
+  const releaseId = Number(body.releaseId || 0);
+  const releaseTag = String(body.releaseTag || '').trim();
+  await requireValidUploader(request, env, pkg);
+  if (releaseId > 0) {
+    const repo = env.GITHUB_REPO || 'muhammedomor-studio/appstore';
+    const relRes = await fetch(`https://api.github.com/repos/${repo}/releases/${releaseId}`, {
+      headers: ghHeaders(env),
+    }).catch(() => null);
+    if (relRes?.ok) {
+      const rel = await relRes.json().catch(() => null);
+      if (rel?.draft) await deleteReleaseAndTag(env, releaseId, releaseTag || rel.tag_name || '');
+    }
+  }
+  return json({ ok: true }, 200, request, env);
 }
 
 // ============================================================
@@ -551,9 +789,108 @@ async function handleDownloadApk(request, env, ctx, pkg) {
     return json({ error: 'Unsafe or missing download target.' }, 400, request, env);
   }
 
-  const isRange = Boolean(request.headers.get('Range'));
+  const filename = `${pkg}-v${String(targetVer).replace(/[^a-zA-Z0-9._-]/g, '')}.apk`;
+  const respHeaders = new Headers(corsHeaders(request, env));
+  const ip = request.headers.get('CF-Connecting-IP') || '0.0.0.0';
+  const ua = request.headers.get('User-Agent') || '';
+  const day = new Date().toISOString().slice(0, 10);
+  const rangeHdr = request.headers.get('Range');
+
+  // Check if this is a multi-part split APK (90-200 MB uploaded in <=45 MB parts)
+  const partMatch = targetUrl.match(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\/download\/([^/]+)\/([^/]+\.apk)\.part0$/i);
+  if (partMatch) {
+    const [, ghRepo, ghTag, baseName] = partMatch;
+    const headers = env.GITHUB_PAT
+      ? ghHeaders(env)
+      : { Accept: 'application/vnd.github+json', 'User-Agent': 'MiniAppStoreBD-Worker/1.0' };
+    const relRes = await fetch(`https://api.github.com/repos/${ghRepo}/releases/tags/${encodeURIComponent(ghTag)}`, { headers });
+    if (!relRes.ok) return json({ error: `Upstream APK release unavailable (HTTP ${relRes.status}).` }, 502, request, env);
+    const rel = await relRes.json();
+    const escBase = baseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`^${escBase}\\.part(\\d+)$`, 'i');
+    const parts = (rel.assets || [])
+      .map((a) => {
+        const m = String(a.name || '').match(re);
+        return m ? { idx: Number(m[1]), url: a.browser_download_url, size: Number(a.size || 0) } : null;
+      })
+      .filter((x) => x && x.url && x.size > 0)
+      .sort((a, b) => a.idx - b.idx);
+    if (!parts.length) return json({ error: 'APK parts missing from release.' }, 502, request, env);
+
+    const totalLen = parts.reduce((acc, p) => acc + p.size, 0);
+    respHeaders.set('Content-Type', 'application/vnd.android.package-archive');
+    respHeaders.set('Content-Disposition', `attachment; filename="${filename}"`);
+    respHeaders.set('Accept-Ranges', 'bytes');
+    respHeaders.set('Cache-Control', 'no-store');
+
+    let start = 0;
+    let end = totalLen - 1;
+    let status = 200;
+    if (rangeHdr) {
+      const m = String(rangeHdr).match(/^bytes=(\d*)-(\d*)$/i);
+      if (m) {
+        if (m[1]) start = Number(m[1]);
+        if (m[2]) end = Number(m[2]);
+        else end = totalLen - 1;
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= totalLen) {
+          respHeaders.set('Content-Range', `bytes */${totalLen}`);
+          return new Response(null, { status: 416, headers: respHeaders });
+        }
+        end = Math.min(end, totalLen - 1);
+        status = 206;
+        respHeaders.set('Content-Range', `bytes ${start}-${end}/${totalLen}`);
+      }
+    }
+    const respLen = end - start + 1;
+    respHeaders.set('Content-Length', String(respLen));
+    if (request.method === 'HEAD') return new Response(null, { status, headers: respHeaders });
+
+    const { readable, writable } = new TransformStream();
+    const shouldTrack = status === 200;
+    (async () => {
+      const writer = writable.getWriter();
+      let bytesSent = 0;
+      let cursor = 0;
+      try {
+        for (const p of parts) {
+          const pStart = cursor;
+          const pEnd = cursor + p.size - 1;
+          cursor += p.size;
+          if (pEnd < start) continue;
+          if (pStart > end) break;
+          const sliceStart = Math.max(0, start - pStart);
+          const sliceEnd = Math.min(p.size - 1, end - pStart);
+          const upHeaders = { 'User-Agent': 'MiniAppStoreBD-Worker/1.0' };
+          if (sliceStart > 0 || sliceEnd < p.size - 1) {
+            upHeaders.Range = `bytes=${sliceStart}-${sliceEnd}`;
+          }
+          const partRes = await fetch(p.url, { headers: upHeaders, redirect: 'follow' });
+          if ((!partRes.ok && partRes.status !== 206) || !partRes.body) {
+            throw new Error(`Part ${p.idx} HTTP ${partRes.status}`);
+          }
+          const r = partRes.body.getReader();
+          while (true) {
+            const { done, value } = await r.read();
+            if (done) break;
+            bytesSent += value.byteLength;
+            await writer.write(value);
+          }
+        }
+        await writer.close();
+        if (shouldTrack && bytesSent >= totalLen) {
+          ctx.waitUntil(recordVerifiedDownload(env, pkg, targetVer, ip, ua, day));
+        }
+      } catch (err) {
+        await writer.abort(err).catch(() => {});
+      }
+    })();
+
+    return new Response(readable, { status, headers: respHeaders });
+  }
+
+  const isRange = Boolean(rangeHdr);
   const upstreamHeaders = { 'User-Agent': 'MiniAppStoreBD-Worker/1.0' };
-  if (isRange) upstreamHeaders.Range = request.headers.get('Range');
+  if (isRange) upstreamHeaders.Range = rangeHdr;
 
   const upstream = await fetch(targetUrl, {
     method: request.method === 'HEAD' ? 'HEAD' : 'GET',
@@ -564,8 +901,6 @@ async function handleDownloadApk(request, env, ctx, pkg) {
     return json({ error: `Upstream APK unavailable (HTTP ${upstream.status}).` }, 502, request, env);
   }
 
-  const filename = `${pkg}-v${String(targetVer).replace(/[^a-zA-Z0-9._-]/g, '')}.apk`;
-  const respHeaders = new Headers(corsHeaders(request, env));
   const contentLen = Number(upstream.headers.get('Content-Length') || 0);
   if (contentLen > 0) respHeaders.set('Content-Length', String(contentLen));
   respHeaders.set('Content-Type', 'application/vnd.android.package-archive');
@@ -580,9 +915,6 @@ async function handleDownloadApk(request, env, ctx, pkg) {
   // Only count non-range full GET transfers once 100% of bytes flush cleanly!
   const shouldTrack = !isRange && upstream.status === 200;
   let bytesSent = 0;
-  const ip = request.headers.get('CF-Connecting-IP') || '0.0.0.0';
-  const ua = request.headers.get('User-Agent') || '';
-  const day = new Date().toISOString().slice(0, 10);
 
   const { readable, writable } = new TransformStream({
     transform(chunk, controller) {
@@ -954,7 +1286,8 @@ async function handleNotify(request, env) {
 
 let lastPagesRebuildMs = 0;
 async function triggerPagesRebuild(env, force = false) {
-  if (!env.GITHUB_TOKEN) return false;
+  const token = env.GITHUB_PAT || env.GITHUB_TOKEN;
+  if (!token) return false;
   const now = Date.now();
   if (!force && now - lastPagesRebuildMs < 45000) return false;
   lastPagesRebuildMs = now;
@@ -963,7 +1296,7 @@ async function triggerPagesRebuild(env, force = false) {
     await fetch(`https://api.github.com/repos/${repo}/actions/workflows/deploy.yml/dispatches`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+        Authorization: `Bearer ${token}`,
         Accept: 'application/vnd.github+json',
         'User-Agent': 'MiniAppStoreBD-Worker/1.0',
         'Content-Type': 'application/json',
