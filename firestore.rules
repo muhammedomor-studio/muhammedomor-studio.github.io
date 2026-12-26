@@ -156,12 +156,29 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidAppVersion(data, pkg) {
+      return data.keys().hasAll(['packageName', 'version', 'createdAt'])
+        && data.keys().hasOnly([
+          'packageName', 'version', 'changelog', 'size', 'sha256',
+          'downloadUrl', 'releaseTag', 'publishedAt', 'createdAt'
+        ])
+        && data.packageName == pkg
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 32
+        && (!('changelog' in data) || (data.changelog is string && data.changelog.size() <= 1500))
+        && (!('size' in data) || (data.size is string && data.size.size() <= 32))
+        && (!('sha256' in data) || (data.sha256 is string && data.sha256.size() <= 128))
+        && (!('downloadUrl' in data) || isOptionalUrl(data.downloadUrl, 600))
+        && (!('releaseTag' in data) || (data.releaseTag is string && data.releaseTag.size() <= 160))
+        && (!('publishedAt' in data) || data.publishedAt is timestamp)
+        && data.createdAt is timestamp;
+    }
+
     function isValidDeveloper(data, uid) {
       return data.keys().hasAll(['uid', 'developerId', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
           'uid', 'developerId', 'displayName', 'bio', 'website', 'photoUrl',
-          'avatarDataUrl', 'socialLinks', 'telegramUsername', 'telegramLinked',
-          'verified', 'banned', 'createdAt', 'updatedAt'
+          'avatarDataUrl', 'coverDataUrl', 'socialLinks', 'telegramUsername', 'telegramLinked',
+          'followerCount', 'verified', 'banned', 'createdAt', 'updatedAt'
         ])
         && data.uid == uid
         && isValidDevId(data.developerId)
@@ -170,9 +187,11 @@ service cloud.firestore {
         && (!('website' in data) || isOptionalUrl(data.website, 250))
         && (!('photoUrl' in data) || isOptionalUrl(data.photoUrl, 500))
         && (!('avatarDataUrl' in data) || isOptionalJpegDataUrl(data.avatarDataUrl, 120000))
+        && (!('coverDataUrl' in data) || isOptionalJpegDataUrl(data.coverDataUrl, 160000))
         && (!('socialLinks' in data) || (data.socialLinks is map && data.socialLinks.keys().hasOnly(['github', 'youtube', 'facebook', 'x', 'telegram', 'instagram', 'linkedin'])))
         && (!('telegramUsername' in data) || (data.telegramUsername is string && data.telegramUsername.size() <= 64))
         && (!('telegramLinked' in data) || data.telegramLinked is bool)
+        && (!('followerCount' in data) || (data.followerCount is int && data.followerCount >= 0))
         && (!('verified' in data) || data.verified is bool)
         && (!('banned' in data) || data.banned is bool)
         && data.createdAt is timestamp
@@ -355,6 +374,22 @@ service cloud.firestore {
         allow create, update: if isValidPkg(packageName) && isValidId(mediaId) && isAdmin() && isValidAppMedia(incoming(), packageName) && incoming().createdAt == request.time;
         allow delete: if isValidPkg(packageName) && isValidId(mediaId) && isAdmin();
       }
+
+      // Version history & changelogs (public read; Admin/Worker writes)
+      match /versions/{versionId} {
+        allow get, list: if isValidPkg(packageName);
+        allow create, update: if isValidPkg(packageName) && isValidId(versionId) && isAdmin() && isValidAppVersion(incoming(), packageName) && incoming().createdAt == request.time;
+        allow delete: if isValidPkg(packageName) && isValidId(versionId) && isAdmin();
+      }
+
+      // Per-app daily download analytics (Worker writes; Owner/Admin read)
+      match /daily_downloads/{statId} {
+        allow get, list: if isValidPkg(packageName) && (
+          isAdmin() ||
+          (isVerified() && get(/databases/$(database)/documents/apps/$(packageName)).data.ownerId == request.auth.uid)
+        );
+        allow write: if false;
+      }
     }
 
     // ---- banned_packages/{packageName} ----
@@ -379,6 +414,7 @@ service cloud.firestore {
         && isValidDeveloper(incoming(), uid)
         && (!('verified' in incoming()) || incoming().verified == false)
         && (!('banned' in incoming()) || incoming().banned == false)
+        && (!('followerCount' in incoming()) || incoming().followerCount == 0)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(uid)
@@ -391,11 +427,39 @@ service cloud.firestore {
           isAdmin() ||
           (isOwner(uid)
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'displayName', 'bio', 'website', 'photoUrl', 'avatarDataUrl', 'socialLinks', 'telegramUsername', 'updatedAt'
+              'displayName', 'bio', 'website', 'photoUrl', 'avatarDataUrl', 'coverDataUrl', 'socialLinks', 'telegramUsername', 'updatedAt'
             ])
+          ) ||
+          (isVerified()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['followerCount', 'updatedAt'])
+            && incoming().followerCount == (existing().followerCount is int ? existing().followerCount : 0) + 1
+            && !exists(/databases/$(database)/documents/developers/$(uid)/followers/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/developers/$(uid)/followers/$(request.auth.uid))
+          ) ||
+          (isVerified()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['followerCount', 'updatedAt'])
+            && (existing().followerCount is int && existing().followerCount > 0)
+            && incoming().followerCount == existing().followerCount - 1
+            && exists(/databases/$(database)/documents/developers/$(uid)/followers/$(request.auth.uid))
+            && !existsAfter(/databases/$(database)/documents/developers/$(uid)/followers/$(request.auth.uid))
           )
         );
       allow delete: if isValidId(uid) && isAdmin();
+
+      // Developer followers (users follow/unfollow their own doc; dev & admin can read list)
+      match /followers/{followerUid} {
+        allow get: if isValidId(uid) && isValidId(followerUid) && (isAdmin() || isOwner(uid) || isOwner(followerUid));
+        allow list: if isValidId(uid) && (isAdmin() || isOwner(uid));
+        allow create: if isValidId(uid) && isValidId(followerUid)
+          && isOwner(followerUid)
+          && incoming().keys().hasAll(['followerUid', 'devUid', 'createdAt'])
+          && incoming().keys().hasOnly(['followerUid', 'devUid', 'createdAt'])
+          && incoming().followerUid == followerUid
+          && incoming().devUid == uid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(uid) && isValidId(followerUid) && (isOwner(followerUid) || isAdmin());
+      }
     }
 
     // ---- developers_private/{uid} (PII isolated) ----

@@ -32,23 +32,32 @@ export default {
         const pkg = decodeURIComponent(url.pathname.slice('/download/'.length)).trim().toLowerCase();
         return await handleDownloadApk(request, env, ctx, pkg);
       }
+      if (url.pathname === '/stats/dev' && request.method === 'GET') {
+        return await handleDevStats(request, env);
+      }
       if (url.pathname.startsWith('/stats/app/') && request.method === 'GET') {
         const pkg = decodeURIComponent(url.pathname.slice('/stats/app/'.length)).trim().toLowerCase();
         return await handleAppStats(request, env, pkg);
+      }
+      if (url.pathname.startsWith('/media/store/') && (request.method === 'GET' || request.method === 'HEAD')) {
+        return await handleStoreMedia(request, env, url.pathname);
       }
       if (url.pathname.startsWith('/media/app/') && (request.method === 'GET' || request.method === 'HEAD')) {
         return await handleAppMedia(request, env, url.pathname);
       }
       if (url.pathname.startsWith('/media/dev/') && (request.method === 'GET' || request.method === 'HEAD')) {
-        return await handleDevAvatar(request, env, url.pathname);
+        return await handleDevMedia(request, env, url.pathname);
       }
-      if (url.pathname.startsWith('/og/app/') && request.method === 'GET') {
+      if ((url.pathname === '/og/store' || url.pathname === '/og/store/') && (request.method === 'GET' || request.method === 'HEAD')) {
+        return await handleDynamicStoreOg(request, env, url.origin, `${url.origin}/og/store`);
+      }
+      if (url.pathname.startsWith('/og/app/') && (request.method === 'GET' || request.method === 'HEAD')) {
         const pkg = decodeURIComponent(url.pathname.slice('/og/app/'.length)).replace(/\/+$/, '').trim().toLowerCase();
-        return await handleDynamicAppOg(request, env, url.origin, pkg);
+        return await handleDynamicAppOg(request, env, url.origin, `${url.origin}/og/app/${encodeURIComponent(pkg)}`, pkg);
       }
-      if (url.pathname.startsWith('/og/dev/') && request.method === 'GET') {
+      if (url.pathname.startsWith('/og/dev/') && (request.method === 'GET' || request.method === 'HEAD')) {
         const devId = decodeURIComponent(url.pathname.slice('/og/dev/'.length)).replace(/\/+$/, '').trim().toLowerCase();
-        return await handleDynamicDevOg(request, env, url.origin, devId);
+        return await handleDynamicDevOg(request, env, url.origin, `${url.origin}/og/dev/${encodeURIComponent(devId)}`, devId);
       }
       if (url.pathname === '/notify' && request.method === 'POST') {
         return await handleNotify(request, env);
@@ -460,21 +469,41 @@ async function handleUploadApk(request, env) {
 // ============================================================
 // Endpoint: GET /download/:pkg (100%-completed download counter!)
 // ============================================================
+function safeVersionId(ver) {
+  return String(ver || '1.0.0').trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64) || 'v1';
+}
+
 async function handleDownloadApk(request, env, ctx, pkg) {
   if (!PKG_REGEX.test(pkg)) return json({ error: 'Invalid package name.' }, 400, request, env);
   const app = await fsGet(env, `apps/${pkg}`);
-  if (!app || app.status !== 'published' || !app.downloadUrl) {
+  if (!app || app.status !== 'published') {
     return json({ error: 'App or APK not available.' }, 404, request, env);
   }
-  if (!isSafeHttpsUrl(app.downloadUrl)) {
-    return json({ error: 'Unsafe download target.' }, 400, request, env);
+  const reqUrl = new URL(request.url);
+  const requestedVer = String(reqUrl.searchParams.get('ver') || '').trim();
+  let targetUrl = app.downloadUrl || '';
+  let targetVer = app.version || '1.0.0';
+  if (requestedVer && requestedVer !== app.version) {
+    const verDoc = await fsGet(env, `apps/${pkg}/versions/${safeVersionId(requestedVer)}`).catch(() => null);
+    if (verDoc?.downloadUrl) {
+      targetUrl = verDoc.downloadUrl;
+      targetVer = verDoc.version || requestedVer;
+    } else if (app.previousVersion === requestedVer && app.previousDownloadUrl) {
+      targetUrl = app.previousDownloadUrl;
+      targetVer = app.previousVersion;
+    } else {
+      return json({ error: 'Requested version is not available.' }, 404, request, env);
+    }
+  }
+  if (!targetUrl || !isSafeHttpsUrl(targetUrl)) {
+    return json({ error: 'Unsafe or missing download target.' }, 400, request, env);
   }
 
   const isRange = Boolean(request.headers.get('Range'));
   const upstreamHeaders = { 'User-Agent': 'MiniAppStoreBD-Worker/1.0' };
   if (isRange) upstreamHeaders.Range = request.headers.get('Range');
 
-  const upstream = await fetch(app.downloadUrl, {
+  const upstream = await fetch(targetUrl, {
     method: request.method === 'HEAD' ? 'HEAD' : 'GET',
     headers: upstreamHeaders,
     redirect: 'follow',
@@ -483,7 +512,7 @@ async function handleDownloadApk(request, env, ctx, pkg) {
     return json({ error: `Upstream APK unavailable (HTTP ${upstream.status}).` }, 502, request, env);
   }
 
-  const filename = `${pkg}-v${String(app.version || '1.0.0').replace(/[^a-zA-Z0-9._-]/g, '')}.apk`;
+  const filename = `${pkg}-v${String(targetVer).replace(/[^a-zA-Z0-9._-]/g, '')}.apk`;
   const respHeaders = new Headers(corsHeaders(request, env));
   const contentLen = Number(upstream.headers.get('Content-Length') || 0);
   if (contentLen > 0) respHeaders.set('Content-Length', String(contentLen));
@@ -510,7 +539,7 @@ async function handleDownloadApk(request, env, ctx, pkg) {
     },
     flush() {
       if (shouldTrack && bytesSent > 0 && (contentLen === 0 || bytesSent >= contentLen)) {
-        ctx.waitUntil(recordVerifiedDownload(env, pkg, app.version || '1.0.0', ip, ua, day));
+        ctx.waitUntil(recordVerifiedDownload(env, pkg, targetVer, ip, ua, day));
       }
     },
   });
@@ -536,8 +565,62 @@ async function recordVerifiedDownload(env, pkg, version, ip, ua, day) {
     createdAt: new Date(),
   });
   await fsIncrement(env, `apps/${pkg}`, 'downloadCount', 1);
+  await fsPatch(env, `apps/${pkg}/daily_downloads/${day}`, { date: day, updatedAt: new Date() }).catch(() => {});
+  await fsIncrement(env, `apps/${pkg}/daily_downloads/${day}`, 'count', 1).catch(() => {});
   await fsPatch(env, `daily_stats/${day}`, { date: day, updatedAt: new Date() }).catch(() => {});
   await fsIncrement(env, `daily_stats/${day}`, 'completedDownloads', 1);
+}
+
+async function handleDevStats(request, env) {
+  const user = await verifyFirebaseIdToken(request, env);
+  const allApps = await fsList(env, 'apps', 300);
+  const mine = user.isAdmin ? allApps : allApps.filter((a) => a.ownerId === user.uid);
+
+  const dayKeys = [];
+  for (let i = 6; i >= 0; i--) {
+    dayKeys.push(new Date(Date.now() - i * 86400000).toISOString().slice(0, 10));
+  }
+  const dayMap = Object.fromEntries(dayKeys.map((d) => [d, 0]));
+
+  if (user.isAdmin) {
+    const snaps = await Promise.all(dayKeys.map((d) => fsGet(env, `daily_stats/${d}`).catch(() => null)));
+    snaps.forEach((s, idx) => { dayMap[dayKeys[idx]] = Number(s?.completedDownloads || 0); });
+  } else {
+    const activeApps = mine.filter((a) => Number(a.downloadCount || 0) > 0).slice(0, 20);
+    await Promise.all(activeApps.map(async (a) => {
+      const snaps = await Promise.all(dayKeys.map((d) => fsGet(env, `apps/${a.packageName}/daily_downloads/${d}`).catch(() => null)));
+      snaps.forEach((s, idx) => { dayMap[dayKeys[idx]] += Number(s?.count || 0); });
+    }));
+  }
+
+  const topApps = [...mine]
+    .sort((a, b) => Number(b.downloadCount || 0) - Number(a.downloadCount || 0))
+    .slice(0, 6)
+    .map((a) => ({
+      packageName: a.packageName,
+      title: a.title || a.packageName,
+      version: a.version || '1.0.0',
+      downloadCount: Number(a.downloadCount || 0),
+      ratingAvg: Number(a.ratingAvg || 0),
+      ratingCount: Number(a.ratingCount || 0),
+      status: a.status || 'published',
+    }));
+
+  const totalDownloads = mine.reduce((s, a) => s + Number(a.downloadCount || 0), 0);
+  const rated = mine.filter((a) => Number(a.ratingCount || 0) > 0);
+  const avgRating = rated.length
+    ? rated.reduce((s, a) => s + Number(a.ratingAvg || 0), 0) / rated.length
+    : 0;
+
+  return json({
+    ok: true,
+    totalApps: mine.length,
+    publishedApps: mine.filter((a) => a.status === 'published').length,
+    totalDownloads,
+    avgRating: Number(avgRating.toFixed(2)),
+    days: dayKeys.map((date) => ({ date, downloads: dayMap[date] || 0 })),
+    topApps,
+  }, 200, request, env);
 }
 
 // ============================================================
@@ -570,6 +653,33 @@ async function handleAppStats(request, env, pkg) {
   return json({ packageName: pkg, downloadCount: Number(app.downloadCount || 0) }, 200, request, env);
 }
 
+function ogVersionToken(raw, fallback = '1') {
+  if (!raw) return fallback;
+  if (typeof raw === 'number' && Number.isFinite(raw)) return String(Math.floor(raw / 1000));
+  if (typeof raw === 'string') {
+    const ms = Date.parse(raw);
+    if (Number.isFinite(ms)) return String(Math.floor(ms / 1000));
+    return raw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || fallback;
+  }
+  return fallback;
+}
+
+async function handleStoreMedia(request, env, pathname) {
+  const storeUrl = (env.STORE_PUBLIC_URL || 'https://omor.is-a.dev/appstore').replace(/\/+$/, '');
+  const file = String(pathname.slice('/media/store/'.length)).toLowerCase();
+  const wantLogo = file.startsWith('logo');
+  try {
+    const asset = await fsGet(env, wantLogo ? 'store_assets/logo' : 'store_assets/default_og');
+    if (asset?.dataUrl) {
+      const dec = decodeDataUrlBytes(asset.dataUrl);
+      if (dec) return imageResponse(dec, 300);
+    }
+  } catch (err) {
+    console.warn('Store media fallback:', err?.message);
+  }
+  return Response.redirect(wantLogo ? `${storeUrl}/assets/logo.png` : `${storeUrl}/assets/default-og.jpg`, 302);
+}
+
 async function handleAppMedia(request, env, pathname) {
   const storeUrl = (env.STORE_PUBLIC_URL || 'https://omor.is-a.dev/appstore').replace(/\/+$/, '');
   const parts = pathname.slice('/media/app/'.length).split('/');
@@ -586,7 +696,7 @@ async function handleAppMedia(request, env, pathname) {
     const chosen = wantIcon ? (iconItem || ogItem) : (ogItem || iconItem || shotItem);
     if (chosen?.dataUrl) {
       const dec = decodeDataUrlBytes(chosen.dataUrl);
-      if (dec) return imageResponse(dec, 3600);
+      if (dec) return imageResponse(dec, 300);
     }
 
     const app = await fsGet(env, `apps/${pkg}`);
@@ -596,7 +706,7 @@ async function handleAppMedia(request, env, pathname) {
     const storeAsset = await fsGet(env, wantIcon ? 'store_assets/logo' : 'store_assets/default_og');
     if (storeAsset?.dataUrl) {
       const dec = decodeDataUrlBytes(storeAsset.dataUrl);
-      if (dec) return imageResponse(dec, 3600);
+      if (dec) return imageResponse(dec, 300);
     }
   } catch (err) {
     console.warn('Media serve fallback:', err?.message);
@@ -604,62 +714,107 @@ async function handleAppMedia(request, env, pathname) {
   return Response.redirect(wantIcon ? `${storeUrl}/assets/logo.png` : `${storeUrl}/assets/default-og.jpg`, 302);
 }
 
-async function handleDevAvatar(request, env, pathname) {
+async function handleDevMedia(request, env, pathname) {
   const storeUrl = (env.STORE_PUBLIC_URL || 'https://omor.is-a.dev/appstore').replace(/\/+$/, '');
   const parts = pathname.slice('/media/dev/'.length).split('/');
   const devId = decodeURIComponent(parts[0] || '').trim().toLowerCase();
-  if (!/^[a-z0-9][a-z0-9_-]{2,39}$/.test(devId)) return Response.redirect(`${storeUrl}/assets/logo.png`, 302);
+  const file = String(parts[1] || 'avatar.jpg').toLowerCase();
+  const wantCover = file.startsWith('cover');
+  if (!/^[a-z0-9][a-z0-9_-]{2,39}$/.test(devId)) {
+    return Response.redirect(wantCover ? `${storeUrl}/assets/default-og.jpg` : `${storeUrl}/assets/logo.png`, 302);
+  }
   try {
     const devs = await fsList(env, 'developers', 300);
     const dev = devs.find((d) => String(d.developerId || '').toLowerCase() === devId);
+    if (wantCover) {
+      if (dev?.coverDataUrl) {
+        const dec = decodeDataUrlBytes(dev.coverDataUrl);
+        if (dec) return imageResponse(dec, 300);
+      }
+      if (dev?.avatarDataUrl) {
+        const dec = decodeDataUrlBytes(dev.avatarDataUrl);
+        if (dec) return imageResponse(dec, 300);
+      }
+      const storeAsset = await fsGet(env, 'store_assets/default_og');
+      if (storeAsset?.dataUrl) {
+        const dec = decodeDataUrlBytes(storeAsset.dataUrl);
+        if (dec) return imageResponse(dec, 300);
+      }
+      return Response.redirect(`${storeUrl}/assets/default-og.jpg`, 302);
+    }
     if (dev?.avatarDataUrl) {
       const dec = decodeDataUrlBytes(dev.avatarDataUrl);
-      if (dec) return imageResponse(dec, 3600);
+      if (dec) return imageResponse(dec, 300);
     }
     if (dev?.photoUrl && /^https:\/\//i.test(dev.photoUrl)) return Response.redirect(dev.photoUrl, 302);
   } catch (err) {
-    console.warn('Dev avatar fallback:', err?.message);
+    console.warn('Dev media fallback:', err?.message);
   }
   return Response.redirect(`${storeUrl}/assets/logo.png`, 302);
 }
 
-function buildDynamicOgHtml({ title, desc, pageUrl, imageUrl, jsonLd, redirectUrl }) {
+function buildDynamicOgHtml({ title, desc, ogUrl, imageUrl, ogWidth = 1200, ogHeight = 630, jsonLd, redirectUrl }) {
   const e = escapeHtml;
+  const ogType = /\.png(\?|$)/i.test(imageUrl) ? 'image/png' : 'image/jpeg';
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${e(title)}</title>
   <meta name="description" content="${e(desc)}" />
-  <link rel="canonical" href="${e(pageUrl)}" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="App Store — MiniAppStoreBD" />
   <meta property="og:title" content="${e(title)}" />
   <meta property="og:description" content="${e(desc)}" />
-  <meta property="og:url" content="${e(pageUrl)}" />
+  <meta property="og:url" content="${e(ogUrl)}" />
   <meta property="og:image" content="${e(imageUrl)}" />
   <meta property="og:image:secure_url" content="${e(imageUrl)}" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
+  <meta property="og:image:type" content="${ogType}" />
+  <meta property="og:image:width" content="${ogWidth}" />
+  <meta property="og:image:height" content="${ogHeight}" />
+  <meta property="og:image:alt" content="${e(title)}" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${e(title)}" />
   <meta name="twitter:description" content="${e(desc)}" />
   <meta name="twitter:image" content="${e(imageUrl)}" />
-  ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>` : ''}
+  ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
   <meta http-equiv="refresh" content="0;url=${e(redirectUrl)}" />
 </head>
 <body style="font-family:system-ui,sans-serif;padding:24px;text-align:center;">
   <p>Opening <a href="${e(redirectUrl)}">${e(title)}</a>...</p>
+  <script>location.replace(${JSON.stringify(redirectUrl)});</script>
 </body>
 </html>`;
 }
 
-async function handleDynamicAppOg(request, env, workerOrigin, pkg) {
+async function handleDynamicStoreOg(request, env, workerOrigin, workerOgUrl) {
+  const storeUrl = (env.STORE_PUBLIC_URL || 'https://omor.is-a.dev/appstore').replace(/\/+$/, '');
+  const [cfg, ogDoc] = await Promise.all([
+    fsGet(env, 'store_config/main').catch(() => null),
+    fsGet(env, 'store_assets/default_og').catch(() => null),
+  ]);
+  const name = cfg?.name || 'App Store';
+  const account = cfg?.accountName || 'MiniAppStoreBD';
+  const title = `${name} — ${account}`;
+  const desc = String(cfg?.taglineEn || 'Download verified Android APK apps directly with no login required.').slice(0, 180);
+  const ver = ogVersionToken(ogDoc?.updatedAt || cfg?.updatedAt, '1');
+  const imgUrl = `${workerOrigin}/media/store/og.jpg?v=${encodeURIComponent(ver)}`;
+  const redirectUrl = `${storeUrl}/`;
+  const html = buildDynamicOgHtml({ title, desc, ogUrl: workerOgUrl, imageUrl: imgUrl, redirectUrl });
+  return new Response(request.method === 'HEAD' ? null : html, {
+    status: 200,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
+  });
+}
+
+async function handleDynamicAppOg(request, env, workerOrigin, workerOgUrl, pkg) {
   const storeUrl = (env.STORE_PUBLIC_URL || 'https://omor.is-a.dev/appstore').replace(/\/+$/, '');
   const app = PKG_REGEX.test(pkg) ? await fsGet(env, `apps/${pkg}`) : null;
   if (!app || app.status !== 'published') return Response.redirect(`${storeUrl}/`, 302);
   const pageUrl = `${storeUrl}/apk/${encodeURIComponent(pkg)}`;
-  const imgUrl = `${workerOrigin}/media/app/${encodeURIComponent(pkg)}/og.jpg`;
+  const ver = ogVersionToken(app.updatedAt || app.version, '1');
+  const imgUrl = `${workerOrigin}/media/app/${encodeURIComponent(pkg)}/og.jpg?v=${encodeURIComponent(ver)}`;
   const title = `${app.title} APK v${app.version || '1.0.0'} — App Store`;
   const desc = String(app.shortDesc || `Download ${app.title} verified Android APK on App Store (MiniAppStoreBD).`).slice(0, 180);
   const jsonLd = {
@@ -679,19 +834,21 @@ async function handleDynamicAppOg(request, env, workerOrigin, pkg) {
       ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: Number(app.ratingAvg || 0).toFixed(1), ratingCount: Number(app.ratingCount) } }
       : {}),
   };
-  return new Response(buildDynamicOgHtml({ title, desc, pageUrl, imageUrl: imgUrl, jsonLd, redirectUrl: pageUrl }), {
+  const html = buildDynamicOgHtml({ title, desc, ogUrl: workerOgUrl, imageUrl: imgUrl, jsonLd, redirectUrl: pageUrl });
+  return new Response(request.method === 'HEAD' ? null : html, {
     status: 200,
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
   });
 }
 
-async function handleDynamicDevOg(request, env, workerOrigin, devId) {
+async function handleDynamicDevOg(request, env, workerOrigin, workerOgUrl, devId) {
   const storeUrl = (env.STORE_PUBLIC_URL || 'https://omor.is-a.dev/appstore').replace(/\/+$/, '');
   const devs = await fsList(env, 'developers', 300);
   const dev = devs.find((d) => String(d.developerId || '').toLowerCase() === devId);
   if (!dev) return Response.redirect(`${storeUrl}/`, 302);
   const pageUrl = `${storeUrl}/dev/${encodeURIComponent(devId)}`;
-  const imgUrl = `${workerOrigin}/media/dev/${encodeURIComponent(devId)}/avatar.jpg`;
+  const ver = ogVersionToken(dev.updatedAt, '1');
+  const imgUrl = `${workerOrigin}/media/dev/${encodeURIComponent(devId)}/cover.jpg?v=${encodeURIComponent(ver)}`;
   const title = `${dev.displayName || devId} (@${devId}) — App Store`;
   const desc = String(dev.bio || `Android apps published by ${dev.displayName || devId} on App Store (MiniAppStoreBD).`).slice(0, 180);
   const jsonLd = {
@@ -699,7 +856,8 @@ async function handleDynamicDevOg(request, env, workerOrigin, devId) {
     '@type': 'ProfilePage',
     mainEntity: { '@type': 'Person', name: dev.displayName || devId, alternateName: `@${devId}`, description: desc, image: imgUrl, url: pageUrl },
   };
-  return new Response(buildDynamicOgHtml({ title, desc, pageUrl, imageUrl: imgUrl, jsonLd, redirectUrl: pageUrl }), {
+  const html = buildDynamicOgHtml({ title, desc, ogUrl: workerOgUrl, imageUrl: imgUrl, ogWidth: 1200, ogHeight: 630, jsonLd, redirectUrl: pageUrl });
+  return new Response(request.method === 'HEAD' ? null : html, {
     status: 200,
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
   });
@@ -833,6 +991,24 @@ async function broadcastApprovedApp(env, app, { isUpdate = false } = {}) {
     buttons.push([{ text: `👨💻 ${app.developerName || app.developerId}`, url: `${storeUrl}/dev/${encodeURIComponent(app.developerId)}` }]);
   }
   const kb = { inline_keyboard: buttons };
+
+  // Notify developer's Telegram-linked followers (bounded to 50 to protect Worker subrequest budget)
+  if (app.ownerId) {
+    try {
+      const followers = await fsList(env, `developers/${app.ownerId}/followers`, 50);
+      const alertText = `${isUpdate ? '🔄' : '🆕'} <b>${escapeHtml(app.developerName || app.developerId)}</b> ${isUpdate ? 'updated' : 'published'} <b>${escapeHtml(app.title)}</b> (v${escapeHtml(app.version || '1.0.0')})\n${storeUrl}/apk/${encodeURIComponent(app.packageName)}`;
+      for (const f of followers) {
+        const fUid = f.followerUid || f.id;
+        if (!fUid || fUid === app.ownerId) continue;
+        const fPriv = await fsGet(env, `developers_private/${fUid}`).catch(() => null);
+        if (fPriv?.telegramUserId) {
+          await tgSend(env, fPriv.telegramUserId, alertText, kb).catch(() => {});
+        }
+      }
+    } catch (err) {
+      console.warn('Follower TG notify skip:', err?.message);
+    }
+  }
 
   if (workerBase) {
     const photoUrl = `${workerBase}/media/app/${encodeURIComponent(app.packageName)}/og.jpg?v=${encodeURIComponent(app.version || '1')}`;
@@ -1450,7 +1626,20 @@ async function approveSubmissionServer(env, sub, note = 'Auto-approved after rev
     });
   }
 
-  // Archive previous version for 1-tap rollback if updating
+  // Archive previous version for 1-tap rollback & public Version History if updating
+  if (existing && existing.version && existing.version !== sub.version) {
+    await fsPatch(env, `apps/${pkg}/versions/${safeVersionId(existing.version)}`, {
+      packageName: pkg,
+      version: String(existing.version || '1.0.0').slice(0, 32),
+      changelog: String(existing.changelog || '').slice(0, 1500),
+      size: String(existing.size || '').slice(0, 32),
+      sha256: String(existing.sha256 || '').slice(0, 128),
+      downloadUrl: String(existing.downloadUrl || '').slice(0, 600),
+      releaseTag: String(existing.releaseTag || '').slice(0, 160),
+      publishedAt: existing.updatedAt || new Date(),
+      createdAt: new Date(),
+    }).catch((err) => console.warn('Archive version skip:', err?.message));
+  }
   const prevFields = existing && existing.downloadUrl && existing.version !== sub.version
     ? {
         previousVersion: existing.version || '',
