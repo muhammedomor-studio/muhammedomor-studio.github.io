@@ -9,9 +9,24 @@
 
 const ADMIN_EMAIL = 'muhammedomor.dev@gmail.com';
 const PKG_REGEX = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/;
-const MAX_APK_BYTES = 200 * 1024 * 1024; // 200 MiB total (split into <=45 MiB chunks for files >90 MiB)
+const MAX_APK_BYTES = 520 * 1024 * 1024; // 520 MiB total (500 MB+ split into <=45 MiB chunks, max 12 parts)
 const MAX_SINGLE_CHUNK_BYTES = 95 * 1024 * 1024; // Safe ceiling under Cloudflare Workers 100 MiB ingress cap
 const MAX_TG_FILE_BYTES = 20 * 1024 * 1024; // Telegram Bot API download cap
+const DEFAULT_BLOCKED_KEYWORDS = [
+  'gambling', 'betting', 'casino', '1xbet', 'melbet', 'mostbet', 'teen patti',
+  'poker', 'slot machine', 'porn', 'xxx', 'hentai', 'nsfw', 'sex chat', 'adult video', '18+',
+  'জুয়া', 'বেটিং', 'ক্যাসিনো', 'পর্ন', 'অ্যাডাল্ট',
+];
+
+function detectBlockedKeyword(fields, blockedKeywords = DEFAULT_BLOCKED_KEYWORDS) {
+  const haystack = fields.map((f) => String(f || '').toLowerCase()).join(' ');
+  const list = Array.isArray(blockedKeywords) && blockedKeywords.length ? blockedKeywords : DEFAULT_BLOCKED_KEYWORDS;
+  for (const raw of list) {
+    const kw = String(raw || '').trim().toLowerCase();
+    if (kw.length >= 2 && haystack.includes(kw)) return kw;
+  }
+  return null;
+}
 
 let cachedSaToken = { token: '', exp: 0 };
 
@@ -37,6 +52,9 @@ export default {
       }
       if (url.pathname === '/upload-apk/complete' && request.method === 'POST') {
         return await handleUploadApkComplete(request, env);
+      }
+      if (url.pathname === '/upload-apk/status' && request.method === 'GET') {
+        return await handleUploadApkStatus(request, env);
       }
       if (url.pathname === '/upload-apk/abort' && request.method === 'POST') {
         return await handleUploadApkAbort(request, env);
@@ -103,8 +121,8 @@ function corsHeaders(request, env) {
   return {
     'Access-Control-Allow-Origin': ok ? (origin || '*') : allowedList[0],
     'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Pkg, X-Version, X-File-Size, X-Sha256, X-Release-Id, X-Part-Index, X-Asset-Prefix, X-Part-Count, X-Total-Size',
-    'Access-Control-Expose-Headers': 'Content-Length, Content-Disposition, Accept-Ranges',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, Range, If-Range, X-Pkg, X-Version, X-File-Size, X-Sha256, X-Release-Id, X-Part-Index, X-Asset-Prefix, X-Part-Count, X-Total-Size',
+    'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Content-Disposition, Accept-Ranges, ETag',
     'Vary': 'Origin',
   };
 }
@@ -366,7 +384,44 @@ function ghHeaders(env, contentType = 'application/json') {
   };
 }
 
-async function createReleaseAndUploadApk(env, { pkg, version, apkStream, contentLength, draft = true }) {
+async function recordUploadRelease(env, { releaseId, releaseTag, pkg, ownerId, assetPrefix, partCount = 1, totalSize = 0, draft = true }) {
+  if (!releaseId) return;
+  await fsPatch(env, `upload_releases/${releaseId}`, {
+    releaseId: Number(releaseId),
+    releaseTag: String(releaseTag || '').slice(0, 160),
+    packageName: String(pkg || '').toLowerCase().slice(0, 120),
+    ownerId: String(ownerId || '').slice(0, 128),
+    assetPrefix: String(assetPrefix || '').slice(0, 200),
+    partCount: Number(partCount || 1),
+    totalSize: Number(totalSize || 0),
+    draft: Boolean(draft),
+    createdAt: new Date(),
+  });
+}
+
+async function verifyReleaseOwnership(env, releaseId, pkg, user = null, expectedOwnerId = '') {
+  if (!releaseId || releaseId <= 0) return null;
+  const rec = await fsGet(env, `upload_releases/${releaseId}`).catch(() => null);
+  if (rec) {
+    if (pkg && rec.packageName && rec.packageName !== String(pkg).toLowerCase()) {
+      throw Object.assign(new Error('Release does not belong to this package.'), { status: 403 });
+    }
+    if (user && !user.isAdmin && rec.ownerId && rec.ownerId !== user.uid) {
+      throw Object.assign(new Error('Release does not belong to your account.'), { status: 403 });
+    }
+    if (expectedOwnerId && rec.ownerId && rec.ownerId !== expectedOwnerId) {
+      throw Object.assign(new Error('Release ownership mismatch.'), { status: 403 });
+    }
+    return rec;
+  }
+  // If no upload_releases record exists (e.g. legacy draft), fall back to admin-only / package body check
+  if (user && !user.isAdmin) {
+    throw Object.assign(new Error('Unverified upload release session.'), { status: 403 });
+  }
+  return null;
+}
+
+async function createReleaseAndUploadApk(env, { pkg, version, ownerId = '', apkStream, contentLength, draft = true }) {
   if (!env.GITHUB_PAT) throw new Error('GITHUB_PAT secret is missing on Worker.');
   const repo = env.GITHUB_REPO || 'muhammedomor-studio/appstore';
   const tag = slugTag(pkg, version);
@@ -378,7 +433,7 @@ async function createReleaseAndUploadApk(env, { pkg, version, apkStream, content
     body: JSON.stringify({
       tag_name: tag,
       name: `${pkg} v${version}`,
-      body: draft ? 'Pending review — will publish automatically or be deleted if rejected.' : `Verified release ${pkg} v${version}`,
+      body: `${draft ? 'Pending review' : 'Published release'} | pkg:${pkg} | owner:${ownerId || 'system'}`,
       draft,
       prerelease: false,
     }),
@@ -401,37 +456,78 @@ async function createReleaseAndUploadApk(env, { pkg, version, apkStream, content
     throw new Error(`APK asset upload failed (HTTP ${upRes.status})`);
   }
   const asset = await upRes.json();
+  const releaseId = Number(rel.id || 0);
+  if (releaseId > 0) {
+    await recordUploadRelease(env, {
+      releaseId,
+      releaseTag: tag,
+      pkg,
+      ownerId,
+      assetPrefix: assetName,
+      partCount: 1,
+      totalSize: Number(contentLength || 0),
+      draft,
+    }).catch(() => {});
+  }
   return {
-    releaseId: Number(rel.id || 0),
+    releaseId,
     releaseTag: tag,
     downloadUrl: asset.browser_download_url || '',
     assetName,
   };
 }
 
-async function publishDraftRelease(env, releaseId, pkg, version) {
+async function publishDraftRelease(env, releaseId, pkg, version, expectedOwnerId = '') {
   if (!releaseId || !env.GITHUB_PAT) return null;
   const repo = env.GITHUB_REPO || 'muhammedomor-studio/appstore';
+  // Verify release belongs to pkg (and expectedOwnerId when provided) before publishing!
+  const rec = await fsGet(env, `upload_releases/${releaseId}`).catch(() => null);
+  if (rec) {
+    if (pkg && rec.packageName && rec.packageName !== String(pkg).toLowerCase()) return null;
+    if (expectedOwnerId && rec.ownerId && rec.ownerId !== expectedOwnerId) return null;
+  }
+  const checkRes = await fetch(`https://api.github.com/repos/${repo}/releases/${releaseId}`, {
+    headers: ghHeaders(env),
+  });
+  if (!checkRes.ok) return null;
+  const current = await checkRes.json();
+  const bodyStr = String(current.body || '');
+  const tagStr = String(current.tag_name || '').toLowerCase();
+  const pkgLow = String(pkg || '').toLowerCase();
+  if (!rec && pkgLow && !tagStr.startsWith(`${pkgLow}-`) && !bodyStr.includes(`pkg:${pkgLow}`)) {
+    return null;
+  }
+  if (!current.draft) {
+    const existingApk = (current.assets || []).find((a) => /\.apk\.part0$/i.test(a.name))
+      || (current.assets || []).find((a) => /\.apk$/i.test(a.name));
+    return existingApk?.browser_download_url || null;
+  }
   const res = await fetch(`https://api.github.com/repos/${repo}/releases/${releaseId}`, {
     method: 'PATCH',
     headers: ghHeaders(env),
-    body: JSON.stringify({ draft: false, body: `Published release for ${pkg} v${version}` }),
+    body: JSON.stringify({ draft: false, body: `Published release for ${pkg} v${version} | pkg:${pkgLow}` }),
   });
   if (!res.ok) return null;
   const rel = await res.json();
+  await fsPatch(env, `upload_releases/${releaseId}`, { draft: false }).catch(() => {});
   const apk = (rel.assets || []).find((a) => /\.apk\.part0$/i.test(a.name))
     || (rel.assets || []).find((a) => /\.apk$/i.test(a.name));
   return apk?.browser_download_url || null;
 }
 
-async function deleteReleaseAndTag(env, releaseId, releaseTag) {
+async function deleteReleaseAndTag(env, releaseId, releaseTag, pkg = '') {
   if (!env.GITHUB_PAT) return false;
   const repo = env.GITHUB_REPO || 'muhammedomor-studio/appstore';
   if (releaseId > 0) {
+    const rec = await fsGet(env, `upload_releases/${releaseId}`).catch(() => null);
+    if (rec && pkg && rec.packageName && rec.packageName !== String(pkg).toLowerCase()) {
+      return false;
+    }
     await fetch(`https://api.github.com/repos/${repo}/releases/${releaseId}`, {
       method: 'DELETE',
       headers: ghHeaders(env),
     }).catch(() => {});
+    await fsDelete(env, `upload_releases/${releaseId}`).catch(() => {});
   }
   if (releaseTag) {
     await fetch(`https://api.github.com/repos/${repo}/git/refs/tags/${encodeURIComponent(releaseTag)}`, {
@@ -458,6 +554,10 @@ async function handleUploadApk(request, env) {
   }
   const banned = await fsGet(env, `banned_packages/${pkg}`);
   if (banned) return json({ error: 'This package name is permanently banned.' }, 403, request, env);
+  const existingApp = await fsGet(env, `apps/${pkg}`);
+  if (!user.isAdmin && existingApp?.ownerId && existingApp.ownerId !== user.uid) {
+    return json({ error: 'This package name belongs to another developer.' }, 403, request, env);
+  }
 
   const declaredSize = Number(request.headers.get('X-File-Size') || request.headers.get('Content-Length') || 0);
   if (!declaredSize || declaredSize <= 0) {
@@ -465,7 +565,7 @@ async function handleUploadApk(request, env) {
   }
   if (declaredSize > MAX_SINGLE_CHUNK_BYTES) {
     return json({
-      error: 'Single-stream uploads support up to 90 MB. Use chunked upload for APKs up to 200 MB.',
+      error: 'Single-stream uploads support up to 90 MB. Use chunked upload for APKs up to 500 MB.',
     }, 413, request, env);
   }
   if (!request.body) return json({ error: 'Empty APK body.' }, 400, request, env);
@@ -514,6 +614,7 @@ async function handleUploadApk(request, env) {
     createReleaseAndUploadApk(env, {
       pkg,
       version,
+      ownerId: user.uid,
       apkStream: readable,
       contentLength: declaredSize,
       draft: true,
@@ -533,7 +634,7 @@ async function handleUploadApk(request, env) {
 }
 
 // ============================================================
-// Chunked Split-Part APK Upload (up to 200 MB via <=45 MB zero-RAM streams)
+// Chunked Split-Part APK Upload (up to 520 MB via <=45 MB zero-RAM streams)
 // ============================================================
 async function requireValidUploader(request, env, pkg) {
   const user = await verifyFirebaseIdToken(request, env);
@@ -544,6 +645,10 @@ async function requireValidUploader(request, env, pkg) {
   }
   const banned = await fsGet(env, `banned_packages/${pkg}`);
   if (banned) throw Object.assign(new Error('This package name is permanently banned.'), { status: 403 });
+  const existingApp = await fsGet(env, `apps/${pkg}`);
+  if (!user.isAdmin && existingApp?.ownerId && existingApp.ownerId !== user.uid) {
+    throw Object.assign(new Error('This package name belongs to another developer.'), { status: 403 });
+  }
   return user;
 }
 
@@ -554,13 +659,13 @@ async function handleUploadApkInit(request, env) {
   const totalSize = Number(body.totalSize || 0);
   const partCount = Number(body.partCount || 0);
 
-  await requireValidUploader(request, env, pkg);
+  const user = await requireValidUploader(request, env, pkg);
   if (!env.GITHUB_PAT) return json({ error: 'GITHUB_PAT secret is missing on Worker.' }, 500, request, env);
   if (!Number.isFinite(totalSize) || totalSize <= 0) {
     return json({ error: 'Invalid total APK size.' }, 400, request, env);
   }
   if (totalSize > MAX_APK_BYTES) {
-    return json({ error: 'Direct upload supports APKs up to 200 MB. For larger APKs, paste a direct https:// APK URL.' }, 413, request, env);
+    return json({ error: 'Direct upload supports APKs up to 500 MB. For larger APKs, paste a direct https:// APK URL.' }, 413, request, env);
   }
   if (!Number.isInteger(partCount) || partCount < 1 || partCount > 12) {
     return json({ error: 'Invalid chunk count.' }, 400, request, env);
@@ -576,7 +681,7 @@ async function handleUploadApkInit(request, env) {
     body: JSON.stringify({
       tag_name: tag,
       name: `${pkg} v${version}`,
-      body: `Pending review (${partCount} parts, ${formatBytes(totalSize)}) — will publish automatically or be deleted if rejected.`,
+      body: `Pending review (${partCount} parts, ${formatBytes(totalSize)}) | pkg:${pkg} | owner:${user.uid}`,
       draft: true,
       prerelease: false,
     }),
@@ -585,11 +690,56 @@ async function handleUploadApkInit(request, env) {
     return json({ error: `Release init failed (HTTP ${relRes.status}).` }, 502, request, env);
   }
   const rel = await relRes.json();
+  const releaseId = Number(rel.id || 0);
+  await recordUploadRelease(env, {
+    releaseId,
+    releaseTag: tag,
+    pkg,
+    ownerId: user.uid,
+    assetPrefix,
+    partCount,
+    totalSize,
+    draft: true,
+  });
   return json({
     ok: true,
-    releaseId: Number(rel.id || 0),
+    releaseId,
     releaseTag: tag,
     assetPrefix,
+  }, 200, request, env);
+}
+
+async function handleUploadApkStatus(request, env) {
+  const url = new URL(request.url);
+  const pkg = String(url.searchParams.get('pkg') || '').trim().toLowerCase();
+  const releaseId = Number(url.searchParams.get('releaseId') || 0);
+  const user = await requireValidUploader(request, env, pkg);
+  if (!Number.isInteger(releaseId) || releaseId <= 0) {
+    return json({ error: 'Invalid releaseId.' }, 400, request, env);
+  }
+  const rec = await verifyReleaseOwnership(env, releaseId, pkg, user);
+  const repo = env.GITHUB_REPO || 'muhammedomor-studio/appstore';
+  const relRes = await fetch(`https://api.github.com/repos/${repo}/releases/${releaseId}`, {
+    headers: ghHeaders(env),
+  });
+  if (!relRes.ok) return json({ ok: false, exists: false, uploadedParts: [] }, 200, request, env);
+  const rel = await relRes.json();
+  if (!rel.draft) return json({ ok: false, exists: false, uploadedParts: [] }, 200, request, env);
+  const prefix = String(rec?.assetPrefix || '');
+  const uploadedParts = [];
+  for (const a of rel.assets || []) {
+    const m = String(a.name || '').match(/\.apk\.part(\d+)$/i);
+    if (m && (!prefix || String(a.name || '').startsWith(prefix)) && Number(a.size || 0) > 0) {
+      uploadedParts.push({ index: Number(m[1]), size: Number(a.size || 0) });
+    }
+  }
+  return json({
+    ok: true,
+    exists: true,
+    releaseId,
+    releaseTag: rec?.releaseTag || rel.tag_name || '',
+    assetPrefix: prefix,
+    uploadedParts,
   }, 200, request, env);
 }
 
@@ -600,7 +750,7 @@ async function handleUploadApkChunk(request, env) {
   const assetPrefix = String(request.headers.get('X-Asset-Prefix') || '').trim();
   const chunkSize = Number(request.headers.get('X-File-Size') || request.headers.get('Content-Length') || 0);
 
-  await requireValidUploader(request, env, pkg);
+  const user = await requireValidUploader(request, env, pkg);
   if (!env.GITHUB_PAT) return json({ error: 'GITHUB_PAT secret is missing on Worker.' }, 500, request, env);
   if (!Number.isInteger(releaseId) || releaseId <= 0) return json({ error: 'Invalid releaseId.' }, 400, request, env);
   if (!Number.isInteger(partIndex) || partIndex < 0 || partIndex > 11) return json({ error: 'Invalid part index.' }, 400, request, env);
@@ -609,6 +759,11 @@ async function handleUploadApkChunk(request, env) {
     return json({ error: 'Invalid chunk size.' }, 400, request, env);
   }
   if (!request.body) return json({ error: 'Empty chunk body.' }, 400, request, env);
+
+  const rec = await verifyReleaseOwnership(env, releaseId, pkg, user);
+  if (rec?.assetPrefix && rec.assetPrefix !== assetPrefix) {
+    return json({ error: 'Asset prefix mismatch.' }, 403, request, env);
+  }
 
   const repo = env.GITHUB_REPO || 'muhammedomor-studio/appstore';
   const relInfoRes = await fetch(`https://api.github.com/repos/${repo}/releases/${releaseId}`, {
@@ -699,9 +854,13 @@ async function handleUploadApkComplete(request, env) {
   const partCount = Number(body.partCount || 0);
   const sha256 = /^[a-f0-9]{64}$/i.test(String(body.sha256 || '')) ? String(body.sha256).toLowerCase() : '';
 
-  await requireValidUploader(request, env, pkg);
+  const user = await requireValidUploader(request, env, pkg);
   if (!releaseId || !partCount || !/^[a-z0-9._-]+\.apk$/i.test(assetPrefix)) {
     return json({ error: 'Invalid completion payload.' }, 400, request, env);
+  }
+  const rec = await verifyReleaseOwnership(env, releaseId, pkg, user);
+  if (rec?.assetPrefix && rec.assetPrefix !== assetPrefix) {
+    return json({ error: 'Asset prefix mismatch.' }, 403, request, env);
   }
 
   const repo = env.GITHUB_REPO || 'muhammedomor-studio/appstore';
@@ -728,7 +887,7 @@ async function handleUploadApkComplete(request, env) {
   return json({
     ok: true,
     downloadUrl: part0.browser_download_url,
-    releaseTag: releaseTag || rel.tag_name || '',
+    releaseTag: releaseTag || rec?.releaseTag || rel.tag_name || '',
     releaseId,
     sha256,
     size: formatBytes(totalBytes),
@@ -742,15 +901,16 @@ async function handleUploadApkAbort(request, env) {
   const pkg = String(body.packageName || '').trim().toLowerCase();
   const releaseId = Number(body.releaseId || 0);
   const releaseTag = String(body.releaseTag || '').trim();
-  await requireValidUploader(request, env, pkg);
+  const user = await requireValidUploader(request, env, pkg);
   if (releaseId > 0) {
+    await verifyReleaseOwnership(env, releaseId, pkg, user);
     const repo = env.GITHUB_REPO || 'muhammedomor-studio/appstore';
     const relRes = await fetch(`https://api.github.com/repos/${repo}/releases/${releaseId}`, {
       headers: ghHeaders(env),
     }).catch(() => null);
     if (relRes?.ok) {
       const rel = await relRes.json().catch(() => null);
-      if (rel?.draft) await deleteReleaseAndTag(env, releaseId, releaseTag || rel.tag_name || '');
+      if (rel?.draft) await deleteReleaseAndTag(env, releaseId, releaseTag || rel.tag_name || '', pkg);
     }
   }
   return json({ ok: true }, 200, request, env);
@@ -796,7 +956,7 @@ async function handleDownloadApk(request, env, ctx, pkg) {
   const day = new Date().toISOString().slice(0, 10);
   const rangeHdr = request.headers.get('Range');
 
-  // Check if this is a multi-part split APK (90-200 MB uploaded in <=45 MB parts)
+  // Check if this is a multi-part split APK (90-520 MB uploaded in <=45 MB parts)
   const partMatch = targetUrl.match(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\/download\/([^/]+)\/([^/]+\.apk)\.part0$/i);
   if (partMatch) {
     const [, ghRepo, ghTag, baseName] = partMatch;
@@ -852,16 +1012,22 @@ async function handleDownloadApk(request, env, ctx, pkg) {
     if (!parts.length) return json({ error: 'APK parts missing from release.' }, 502, request, env);
 
     const totalLen = parts.reduce((acc, p) => acc + p.size, 0);
+    if (totalLen <= 0) return json({ error: 'Upstream APK is empty (0 bytes).' }, 502, request, env);
+    const etag = `"${pkg}-${String(targetVer).replace(/[^a-zA-Z0-9._-]/g, '')}-${totalLen}"`;
+    const ifRangeHdr = String(request.headers.get('If-Range') || '').trim();
+    const effectiveRange = (rangeHdr && (!ifRangeHdr || ifRangeHdr === etag || ifRangeHdr === `W/${etag}`)) ? rangeHdr : null;
+
     respHeaders.set('Content-Type', 'application/vnd.android.package-archive');
     respHeaders.set('Content-Disposition', `attachment; filename="${filename}"`);
     respHeaders.set('Accept-Ranges', 'bytes');
+    respHeaders.set('ETag', etag);
     respHeaders.set('Cache-Control', 'no-store');
 
     let start = 0;
     let end = totalLen - 1;
     let status = 200;
-    if (rangeHdr) {
-      const m = String(rangeHdr).match(/^bytes=(\d*)-(\d*)$/i);
+    if (effectiveRange) {
+      const m = String(effectiveRange).match(/^bytes=(\d*)-(\d*)$/i);
       if (m) {
         if (m[1]) start = Number(m[1]);
         if (m[2]) end = Number(m[2]);
@@ -879,14 +1045,18 @@ async function handleDownloadApk(request, env, ctx, pkg) {
     respHeaders.set('Content-Length', String(respLen));
     if (request.method === 'HEAD') return new Response(null, { status, headers: respHeaders });
 
-    // Helper to fetch a single part (public CDN if published, authenticated GitHub API asset endpoint if still draft)
+    // Helper to fetch a single part (edge-cached public CDN if published, authenticated GitHub API asset endpoint if still draft)
     const fetchPart = async (p, sliceStart, sliceEnd) => {
       const useRange = sliceStart > 0 || sliceEnd < p.size - 1;
       const rangeVal = `bytes=${sliceStart}-${sliceEnd}`;
       const pubHeaders = { 'User-Agent': 'MiniAppStoreBD-Worker/1.0' };
       if (useRange) pubHeaders.Range = rangeVal;
       if (!rel.draft && p.url) {
-        const res = await fetch(p.url, { headers: pubHeaders, redirect: 'follow' });
+        const res = await fetch(p.url, {
+          headers: pubHeaders,
+          redirect: 'follow',
+          ...(useRange ? {} : { cf: { cacheTtl: 3600, cacheEverything: true } }),
+        });
         if ((res.ok || res.status === 206) && res.body) return res;
       }
       if (env.GITHUB_PAT && p.apiUrl) {
@@ -955,9 +1125,11 @@ async function handleDownloadApk(request, env, ctx, pkg) {
     return new Response(readable, { status, headers: respHeaders });
   }
 
+  const ifRangeHdr = String(request.headers.get('If-Range') || '').trim();
   const isRange = Boolean(rangeHdr);
   const upstreamHeaders = { 'User-Agent': 'MiniAppStoreBD-Worker/1.0' };
   if (isRange) upstreamHeaders.Range = rangeHdr;
+  if (ifRangeHdr) upstreamHeaders['If-Range'] = ifRangeHdr;
 
   const upstream = await fetch(targetUrl, {
     method: request.method === 'HEAD' ? 'HEAD' : 'GET',
@@ -968,8 +1140,16 @@ async function handleDownloadApk(request, env, ctx, pkg) {
     return json({ error: `Upstream APK unavailable (HTTP ${upstream.status}).` }, 502, request, env);
   }
 
-  const contentLen = Number(upstream.headers.get('Content-Length') || 0);
+  const contentLenHdr = upstream.headers.get('Content-Length');
+  const contentLen = contentLenHdr !== null ? Number(contentLenHdr) : 0;
+  if (contentLenHdr !== null && contentLen === 0 && request.method !== 'HEAD') {
+    return json({ error: 'Upstream APK is empty (0 bytes).' }, 502, request, env);
+  }
   if (contentLen > 0) respHeaders.set('Content-Length', String(contentLen));
+  const contentRange = upstream.headers.get('Content-Range');
+  if (contentRange) respHeaders.set('Content-Range', contentRange);
+  const upstreamEtag = upstream.headers.get('ETag') || (contentLen > 0 && upstream.status === 200 ? `"${pkg}-${String(targetVer).replace(/[^a-zA-Z0-9._-]/g, '')}-${contentLen}"` : '');
+  if (upstreamEtag) respHeaders.set('ETag', upstreamEtag);
   respHeaders.set('Content-Type', 'application/vnd.android.package-archive');
   respHeaders.set('Content-Disposition', `attachment; filename="${filename}"`);
   respHeaders.set('Accept-Ranges', 'bytes');
@@ -1348,7 +1528,7 @@ async function handleNotify(request, env) {
     const pkg = String(body.packageName).trim().toLowerCase();
     const app = await fsGet(env, `apps/${pkg}`).catch(() => null);
     if (app?.releaseId > 0) {
-      const pubUrl = await publishDraftRelease(env, Number(app.releaseId), pkg, app.version || '1.0.0');
+      const pubUrl = await publishDraftRelease(env, Number(app.releaseId), pkg, app.version || '1.0.0', app.ownerId || '');
       if (pubUrl) {
         await fsPatch(env, `apps/${pkg}`, { downloadUrl: pubUrl, updatedAt: new Date() }).catch(() => {});
       }
@@ -1608,7 +1788,7 @@ async function processTelegramUpdate(env, update) {
         await tgSend(env, chatId, `🛠 Maintenance mode: <b>${action === 'adm_maint_on' ? 'ON' : 'OFF'}</b>`);
       } else if (action === 'adm_auto_toggle') {
         const cfg = await fsGet(env, 'store_config/main');
-        const next = cfg?.autoApproveEnabled === false;
+        const next = cfg?.autoApproveEnabled !== true;
         await fsPatch(env, 'store_config/main', { autoApproveEnabled: next, updatedAt: new Date() });
         await tgSend(env, chatId, `⚡ Auto-Approve: <b>${next ? 'ON' : 'OFF'}</b>`);
       } else if (action === 'adm_beta_toggle') {
@@ -1737,9 +1917,7 @@ async function processTelegramUpdate(env, update) {
     return tgSend(env, chatId, `🛠 Maintenance mode set to <b>${mode ? 'ON' : 'OFF'}</b>.`);
   }
   if (text.startsWith('/feature ') && isAdminTg) {
-    const pkg = text.split(/\s+/)[1]?.trim().toLowerCase() || '';
-    await fsPatch(env, 'store_config/main', { featuredPkg: pkg, updatedAt: new Date() });
-    return tgSend(env, chatId, `⭐ Featured app set to <code>${escapeHtml(pkg || 'none')}</code>.`);
+    return tgSend(env, chatId, 'ℹ️ Featured apps now update automatically to the 3 most recently published apps.');
   }
   if (text.startsWith('/broadcast ') && isAdminTg) {
     const pkg = text.split(/\s+/)[1]?.trim().toLowerCase() || '';
@@ -1861,11 +2039,20 @@ async function processTelegramUpdate(env, update) {
     const apkBuf = await binRes.arrayBuffer();
     if (!isValidApkMagic(apkBuf)) return tgSend(env, chatId, '❌ Invalid APK file.');
 
-    const sha = await sha256Hex(apkBuf);
-    const up = await createReleaseAndUploadApk(env, { pkg, version, apkBytes: apkBuf, draft: true });
     const existingApp = await fsGet(env, `apps/${pkg}`);
+    if (existingApp?.ownerId && existingApp.ownerId !== dev.pub.uid) {
+      return tgSend(env, chatId, '❌ This package name already belongs to another developer.');
+    }
+    const sha = await sha256Hex(apkBuf);
+    const up = await createReleaseAndUploadApk(env, {
+      pkg,
+      version,
+      ownerId: dev.pub.uid,
+      apkStream: new Response(apkBuf).body,
+      contentLength: apkBuf.byteLength,
+      draft: true,
+    });
     const subId = `sub_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-    const now = Date.now();
     await fsPatch(env, `submissions/${subId}`, {
       submissionId: subId,
       ownerId: dev.pub.uid,
@@ -1887,8 +2074,9 @@ async function processTelegramUpdate(env, update) {
       releaseDeleted: false,
       changelog: parts.slice(2).join(' ') || '',
       status: 'pending',
+      flaggedReason: '',
       termsAccepted: true,
-      publishAfterMs: now + 6 * 60 * 1000,
+      publishAfterMs: 0,
       createdAt: new Date(),
       updatedAt: new Date(),
     });
@@ -2034,12 +2222,12 @@ async function sendAdminControls(env, chatId) {
   const text = [
     '⚙️ <b>Store Controls</b>',
     `Maintenance: <b>${cfg.maintenanceMode ? 'ON' : 'OFF'}</b>`,
-    `Auto-Approve: <b>${cfg.autoApproveEnabled !== false ? 'ON' : 'OFF'}</b>`,
+    `Auto-Approve: <b>${cfg.autoApproveEnabled === true ? 'ON' : 'OFF'}</b>`,
     `Beta Badge: <b>${cfg.betaLabel !== false ? 'ON' : 'OFF'}</b>`,
     `Auto-Broadcast: <b>${cfg.autoBroadcastEnabled !== false ? 'ON' : 'OFF'}</b>`,
-    `Featured: <code>${escapeHtml(cfg.featuredPkg || 'none')}</code>`,
+    `Featured: <b>Auto (latest 3 published)</b>`,
     '',
-    'Commands: <code>/feature pkg</code> · <code>/announce text</code> · <code>/broadcast pkg</code>',
+    'Commands: <code>/announce text</code> · <code>/broadcast pkg</code>',
   ].join('\n');
   return tgSend(env, chatId, text, {
     inline_keyboard: [
@@ -2092,12 +2280,25 @@ async function sendAdminStats(env, chatId) {
 // ============================================================
 // Cron Automation (every 2 minutes)
 // ============================================================
-async function approveSubmissionServer(env, sub, note = 'Auto-approved after review window') {
+async function approveSubmissionServer(env, sub, note = 'Approved after review') {
   const pkg = String(sub.packageName).toLowerCase();
   const existing = await fsGet(env, `apps/${pkg}`);
+  // P0: Prevent app takeover — an update cannot overwrite another developer's app!
+  if (existing && existing.ownerId && sub.ownerId && existing.ownerId !== sub.ownerId) {
+    await fsPatch(env, `submissions/${sub.submissionId}`, {
+      status: 'rejected',
+      flaggedReason: 'Ownership mismatch: package belongs to another developer',
+      adminNote: 'Rejected: package ownership mismatch',
+      updatedAt: new Date(),
+    });
+    if (Number(sub.releaseId || 0) > 0 || sub.releaseTag) {
+      await deleteReleaseAndTag(env, Number(sub.releaseId || 0), sub.releaseTag || '', pkg);
+    }
+    return { ok: false, error: 'Package already belongs to another developer.' };
+  }
   let finalUrl = sub.downloadUrl || '';
-  if (sub.releaseId > 0) {
-    const pubUrl = await publishDraftRelease(env, Number(sub.releaseId), pkg, sub.version);
+  if (Number(sub.releaseId || 0) > 0) {
+    const pubUrl = await publishDraftRelease(env, Number(sub.releaseId), pkg, sub.version, sub.ownerId || '');
     if (pubUrl) finalUrl = pubUrl;
   }
 
@@ -2168,12 +2369,12 @@ async function approveSubmissionServer(env, sub, note = 'Auto-approved after rev
     screenshotUrls: Array.isArray(sub.screenshotUrls) ? sub.screenshotUrls : (existing?.screenshotUrls || []),
     offline: Boolean(sub.offline),
     noAds: Boolean(sub.noAds),
-    featured: Boolean(existing?.featured),
     editorsPick: Boolean(existing?.editorsPick),
     status: 'published',
     downloadCount: Number(existing?.downloadCount || 0),
     ratingAvg: Number(existing?.ratingAvg || 0),
     ratingCount: Number(existing?.ratingCount || 0),
+    publishedAt: existing?.publishedAt || existing?.createdAt || new Date(),
     createdAt: existing?.createdAt || new Date(),
     updatedAt: new Date(),
   });
@@ -2198,28 +2399,46 @@ async function approveSubmissionServer(env, sub, note = 'Auto-approved after rev
 
 async function runCronTasks(env) {
   const cfg = await fsGet(env, 'store_config/main');
-  const autoApprove = cfg?.autoApproveEnabled !== false;
+  // P0: Auto-approve is OFF by default until explicitly enabled by Admin
+  const autoApprove = cfg?.autoApproveEnabled === true;
+  const minDelayMs = Math.max(1, Number(cfg?.minDelayMin || 5)) * 60 * 1000;
+  const blockedKw = Array.isArray(cfg?.blockedKeywords) && cfg.blockedKeywords.length ? cfg.blockedKeywords : DEFAULT_BLOCKED_KEYWORDS;
   const now = Date.now();
   const subs = await fsList(env, 'submissions', 300);
 
   for (const sub of subs) {
-    // 1) Auto-approve clean pending apps after 5–7 min window
-    if (autoApprove && sub.status === 'pending' && Number(sub.publishAfterMs || 0) > 0 && Number(sub.publishAfterMs) <= now) {
+    // 1) Auto-approve clean pending apps ONLY when explicitly enabled & server-side checks pass
+    const createdMs = typeof sub.createdAt === 'number' ? sub.createdAt : Date.parse(String(sub.createdAt || ''));
+    const delayPassed = Number.isFinite(createdMs) && createdMs > 0 && (now - createdMs) >= minDelayMs;
+    if (autoApprove && sub.status === 'pending' && delayPassed) {
       const banned = await fsGet(env, `banned_packages/${sub.packageName}`);
       if (banned) {
         await fsPatch(env, `submissions/${sub.submissionId}`, { status: 'rejected', adminNote: 'Banned package', updatedAt: new Date() });
         if (sub.releaseId || sub.releaseTag) {
-          await deleteReleaseAndTag(env, Number(sub.releaseId || 0), sub.releaseTag || '');
+          await deleteReleaseAndTag(env, Number(sub.releaseId || 0), sub.releaseTag || '', sub.packageName);
           await fsPatch(env, `submissions/${sub.submissionId}`, { releaseDeleted: true, updatedAt: new Date() });
         }
-      } else {
-        await approveSubmissionServer(env, sub);
+        continue;
       }
+      // Server-side keyword re-check (never trust client status/flaggedReason)
+      const matchedKw = detectBlockedKeyword([sub.packageName, sub.title, sub.shortDesc, sub.fullDesc, sub.changelog, sub.category], blockedKw);
+      if (matchedKw) {
+        await fsPatch(env, `submissions/${sub.submissionId}`, {
+          status: 'flagged',
+          flaggedReason: `Auto-flagged keyword: "${matchedKw}"`,
+          updatedAt: new Date(),
+        });
+        if (env.ADMIN_TELEGRAM_ID) {
+          await tgSend(env, env.ADMIN_TELEGRAM_ID, `⚠️ <b>Submission Held</b>\n${escapeHtml(sub.title)} (<code>${escapeHtml(sub.packageName)}</code>)\nMatched keyword: <code>${escapeHtml(matchedKw)}</code>`).catch(() => {});
+        }
+        continue;
+      }
+      await approveSubmissionServer(env, sub, 'Auto-approved after server review window');
     }
 
     // 2) Delete GitHub Release & tag for any rejected submission
     if (sub.status === 'rejected' && !sub.releaseDeleted && (Number(sub.releaseId || 0) > 0 || sub.releaseTag)) {
-      await deleteReleaseAndTag(env, Number(sub.releaseId || 0), sub.releaseTag || '');
+      await deleteReleaseAndTag(env, Number(sub.releaseId || 0), sub.releaseTag || '', sub.packageName);
       await fsPatch(env, `submissions/${sub.submissionId}`, { releaseDeleted: true, updatedAt: new Date() });
     }
   }
