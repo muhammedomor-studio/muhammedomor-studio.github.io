@@ -130,9 +130,10 @@ function corsHeaders(request, env) {
   };
 }
 
-function json(data, status = 200, request = null, env = {}) {
+function json(data, status = 200, request = null, env = {}, extraHeaders = null) {
   const headers = { 'Content-Type': 'application/json; charset=utf-8' };
   if (request) Object.assign(headers, corsHeaders(request, env));
+  if (extraHeaders && typeof extraHeaders === 'object') Object.assign(headers, extraHeaders);
   return new Response(JSON.stringify(data), { status, headers });
 }
 
@@ -1152,7 +1153,7 @@ async function handleDownloadApk(request, env, ctx, pkg) {
     const { readable, writable } = typeof FixedLengthStream === 'function'
       ? new FixedLengthStream(respLen)
       : new TransformStream();
-    const shouldTrack = status === 200;
+    const shouldTrack = status === 200 || (status === 206 && end >= totalLen - 1);
 
     ctx.waitUntil((async () => {
       const writer = writable.getWriter();
@@ -1174,8 +1175,10 @@ async function handleDownloadApk(request, env, ctx, pkg) {
           }
         }
         await writer.close();
-        if (shouldTrack && bytesSent >= totalLen) {
-          await recordVerifiedDownload(env, pkg, targetVer, ip, ua, day);
+        if (shouldTrack && bytesSent >= respLen) {
+          await recordVerifiedDownload(env, pkg, targetVer, ip, ua, day).catch((err) => {
+            console.error('recordVerifiedDownload failed (multipart):', pkg, err?.message || err);
+          });
         }
       } catch (err) {
         await writer.abort(err).catch(() => {});
@@ -1219,8 +1222,11 @@ async function handleDownloadApk(request, env, ctx, pkg) {
     return new Response(null, { status: upstream.status, headers: respHeaders });
   }
 
-  // Only count non-range full GET transfers once 100% of bytes flush cleanly!
-  const shouldTrack = !isRange && upstream.status === 200;
+  // Count full 200 GET transfers AND Range/206 transfers that reach the final byte (deduped per device/IP per day).
+  const crMatch = contentRange ? String(contentRange).match(/bytes\s+(\d+)-(\d+)\/(\d+)/i) : null;
+  const rangeHitsEnd = crMatch ? (Number(crMatch[2]) + 1 >= Number(crMatch[3])) : false;
+  const shouldTrack = (upstream.status === 200 && !isRange) || (upstream.status === 206 && rangeHitsEnd);
+  const expectedLen = contentLen > 0 ? contentLen : (crMatch ? Number(crMatch[2]) - Number(crMatch[1]) + 1 : 0);
   let bytesSent = 0;
 
   const { readable, writable } = new TransformStream({
@@ -1228,16 +1234,21 @@ async function handleDownloadApk(request, env, ctx, pkg) {
       bytesSent += chunk.byteLength;
       controller.enqueue(chunk);
     },
-    flush() {
-      if (shouldTrack && bytesSent > 0 && (contentLen === 0 || bytesSent >= contentLen)) {
-        ctx.waitUntil(recordVerifiedDownload(env, pkg, targetVer, ip, ua, day));
-      }
-    },
   });
 
-  upstream.body.pipeTo(writable).catch(() => {
-    // Aborted mid-download -> flush() does NOT fire, so partial downloads are NEVER counted!
-  });
+  // Track inside top-level ctx.waitUntil so Workers never drops the Firestore increment after stream close.
+  ctx.waitUntil((async () => {
+    try {
+      await upstream.body.pipeTo(writable);
+      if (shouldTrack && bytesSent > 0 && (expectedLen === 0 || bytesSent >= expectedLen)) {
+        await recordVerifiedDownload(env, pkg, targetVer, ip, ua, day).catch((err) => {
+          console.error('recordVerifiedDownload failed (single):', pkg, err?.message || err);
+        });
+      }
+    } catch {
+      // Aborted mid-download -> never counted
+    }
+  })());
 
   return new Response(readable, { status: upstream.status, headers: respHeaders });
 }
@@ -1341,7 +1352,9 @@ async function handleAppStats(request, env, pkg) {
   if (!PKG_REGEX.test(pkg)) return json({ error: 'Invalid packageName' }, 400, request, env);
   const app = await fsGet(env, `apps/${pkg}`);
   if (!app) return json({ error: 'Not found' }, 404, request, env);
-  return json({ packageName: pkg, downloadCount: Number(app.downloadCount || 0) }, 200, request, env);
+  return json({ packageName: pkg, downloadCount: Number(app.downloadCount || 0) }, 200, request, env, {
+    'Cache-Control': 'no-store',
+  });
 }
 
 function ogVersionToken(raw, fallback = '1') {
