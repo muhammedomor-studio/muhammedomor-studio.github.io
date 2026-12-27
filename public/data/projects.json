@@ -8,12 +8,12 @@
     "title": "Personal App Store",
     "category": "web",
     "featured": false,
-    "year": "2026",
     "tags": [],
     "image": "assets/project-personal-app-store.jpg",
     "videoUrl": "",
     "link": "https://omor.is-a.dev/appstore",
     "repoLink": "",
+    "year": "2026",
     "desc": {
       "en": "",
       "bn": ""
