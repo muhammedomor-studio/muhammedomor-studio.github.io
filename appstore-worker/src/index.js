@@ -90,6 +90,9 @@ export default {
         const devId = decodeURIComponent(url.pathname.slice('/og/dev/'.length)).replace(/\/+$/, '').trim().toLowerCase();
         return await handleDynamicDevOg(request, env, url.origin, `${url.origin}/og/dev/${encodeURIComponent(devId)}`, devId);
       }
+      if (url.pathname === '/apps/delete' && request.method === 'POST') {
+        return await handleDeleteApp(request, env);
+      }
       if (url.pathname === '/notify' && request.method === 'POST') {
         return await handleNotify(request, env);
       }
@@ -536,6 +539,63 @@ async function deleteReleaseAndTag(env, releaseId, releaseTag, pkg = '') {
     }).catch(() => {});
   }
   return true;
+}
+
+// ============================================================
+// Endpoint: POST /apps/delete (Owner or Admin permanent delete)
+// ============================================================
+async function handleDeleteApp(request, env) {
+  const user = await verifyFirebaseIdToken(request, env);
+  const body = await request.json().catch(() => ({}));
+  const pkg = String(body?.packageName || '').trim().toLowerCase();
+  if (!PKG_REGEX.test(pkg)) return json({ error: 'Invalid Android package name.' }, 400, request, env);
+
+  const app = await fsGet(env, `apps/${pkg}`);
+  if (!app) return json({ ok: true, alreadyDeleted: true, packageName: pkg }, 200, request, env);
+
+  if (!user.isAdmin && app.ownerId !== user.uid) {
+    return json({ error: 'Forbidden: you do not own this app.' }, 403, request, env);
+  }
+  if (!user.isAdmin && app.status === 'banned') {
+    return json({ error: 'Banned apps cannot be deleted.' }, 403, request, env);
+  }
+
+  // Delete subcollections first (media, versions) and collect release tags to clean up
+  const mediaList = await fsList(env, `apps/${pkg}/media`, 100).catch(() => []);
+  const verList = await fsList(env, `apps/${pkg}/versions`, 100).catch(() => []);
+  const tagsToDelete = new Set();
+  const safePkgPrefix = `${pkg}-`;
+  if (app.releaseTag && String(app.releaseTag).toLowerCase().startsWith(safePkgPrefix)) {
+    tagsToDelete.add(String(app.releaseTag));
+  }
+  if (app.previousReleaseTag && String(app.previousReleaseTag).toLowerCase().startsWith(safePkgPrefix)) {
+    tagsToDelete.add(String(app.previousReleaseTag));
+  }
+  for (const v of verList) {
+    if (v.releaseTag && String(v.releaseTag).toLowerCase().startsWith(safePkgPrefix)) {
+      tagsToDelete.add(String(v.releaseTag));
+    }
+  }
+
+  const primaryReleaseId = Number(app.releaseId || 0);
+  const primaryReleaseTag = String(app.releaseTag || '');
+  if (primaryReleaseId > 0 || (primaryReleaseTag && primaryReleaseTag.toLowerCase().startsWith(safePkgPrefix))) {
+    await deleteReleaseAndTag(env, primaryReleaseId, primaryReleaseTag, pkg).catch(() => {});
+    tagsToDelete.delete(primaryReleaseTag);
+  }
+  for (const tag of tagsToDelete) {
+    await deleteReleaseAndTag(env, 0, tag, pkg).catch(() => {});
+  }
+
+  for (const m of mediaList) {
+    await fsDelete(env, `apps/${pkg}/media/${m._id}`).catch(() => {});
+  }
+  for (const v of verList) {
+    await fsDelete(env, `apps/${pkg}/versions/${v._id}`).catch(() => {});
+  }
+  await fsDelete(env, `apps/${pkg}`);
+
+  return json({ ok: true, deleted: true, packageName: pkg }, 200, request, env);
 }
 
 // ============================================================
