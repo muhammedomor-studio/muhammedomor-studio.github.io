@@ -462,7 +462,7 @@ async function createReleaseAndUploadApk(env, { pkg, version, ownerId = '', apkS
   const asset = await upRes.json();
   const releaseId = Number(rel.id || 0);
   if (releaseId > 0) {
-    await recordUploadRelease(env, {
+    const recPayload = {
       releaseId,
       releaseTag: tag,
       pkg,
@@ -471,7 +471,19 @@ async function createReleaseAndUploadApk(env, { pkg, version, ownerId = '', apkS
       partCount: 1,
       totalSize: Number(contentLength || 0),
       draft,
-    }).catch(() => {});
+    };
+    try {
+      await recordUploadRelease(env, recPayload);
+    } catch (firstErr) {
+      console.error('recordUploadRelease attempt 1 failed:', firstErr?.message || firstErr);
+      try {
+        await recordUploadRelease(env, recPayload);
+      } catch (secondErr) {
+        console.error('recordUploadRelease attempt 2 failed:', secondErr?.message || secondErr);
+        await deleteReleaseAndTag(env, releaseId, tag).catch(() => {});
+        throw new Error('Could not register uploaded APK release. Please try again.');
+      }
+    }
   }
   return {
     releaseId,
