@@ -141,7 +141,7 @@
   "sections": {
     "projectsEnabled": true,
     "writingsEnabled": true,
-    "storeEnabled": true,
+    "storeEnabled": false,
     "aboutEnabled": true,
     "contactEnabled": true,
     "whatsappOrdersEnabled": true,
