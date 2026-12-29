@@ -1,5 +1,29 @@
 [
   {
+    "id": "proj-my80sd4m",
+    "slug": "orion",
+    "legacyIds": [
+      "proj-my80sd4m"
+    ],
+    "title": "Orion",
+    "category": "web",
+    "featured": true,
+    "year": "2026",
+    "tags": [],
+    "image": "assets/project-orion.jpg",
+    "videoUrl": "",
+    "link": "https://omor.is-a.dev/appstore/apk/com.orion.personal.assistant",
+    "repoLink": "",
+    "desc": {
+      "en": "",
+      "bn": ""
+    },
+    "details": {
+      "en": "",
+      "bn": ""
+    }
+  },
+  {
     "id": "proj-my4jt4ur",
     "slug": "personal-app-store",
     "legacyIds": [
