@@ -1,5 +1,29 @@
 [
   {
+    "id": "craftbyte",
+    "slug": "craftbyte",
+    "legacyIds": [],
+    "title": "CraftByte",
+    "category": "web",
+    "featured": true,
+    "tags": [
+      "web"
+    ],
+    "image": "assets/project-craftbyte.jpg",
+    "videoUrl": "",
+    "link": "https://omor.is-a.dev/CraftByte",
+    "repoLink": "",
+    "year": "2026",
+    "desc": {
+      "en": "Shop",
+      "bn": "Shop"
+    },
+    "details": {
+      "en": "Shop",
+      "bn": "Shop"
+    }
+  },
+  {
     "id": "proj-my80sd4m",
     "slug": "orion",
     "legacyIds": [
