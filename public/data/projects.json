@@ -32,12 +32,12 @@
     "title": "Orion",
     "category": "web",
     "featured": true,
-    "year": "2026",
     "tags": [],
     "image": "assets/project-orion.jpg",
     "videoUrl": "",
     "link": "https://omor.is-a.dev/appstore/apk/com.orion.personal.assistant",
     "repoLink": "",
+    "year": "2026",
     "desc": {
       "en": "",
       "bn": ""
