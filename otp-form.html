@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OTP উদাহরণ</title>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<input id="email" type="email" placeholder="ইমেইল">
+<div class="cf-turnstile" data-sitekey="0x4AAAAAAHNW-yx6YXjQgAF9"></div>
+<button id="send">কোড পাঠান</button>
+<input id="code" inputmode="numeric" maxlength="6" placeholder="৬ সংখ্যার কোড">
+<button id="verify">যাচাই করুন</button>
+<p id="msg"></p>
+<script>
+const API = 'https://sendkori.omor-dev.workers.dev';
+const $ = id => document.getElementById(id);
+async function post(path, data) {
+  const res = await fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+  return res.json();
+}
+$('send').onclick = async () => {
+  const r = await post('/otp/send', { email: $('email').value, turnstileToken: turnstile.getResponse() });
+  $('msg').textContent = r.ok ? 'কোড পাঠানো হয়েছে' : r.error;
+  turnstile.reset();
+};
+$('verify').onclick = async () => {
+  const r = await post('/otp/verify', { email: $('email').value, code: $('code').value });
+  $('msg').textContent = r.ok ? 'যাচাই সফল' : r.error;
+  // r.proof আপনার ব্যাকএন্ডে পাঠান, ব্যাকএন্ড /otp/proof দিয়ে যাচাই করবে
+};
+</script>
