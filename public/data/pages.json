@@ -8,6 +8,19 @@
   ],
   "pages": [
     {
+      "id": "page-mydv5ivs",
+      "folderId": "folder-mxlmzqo3",
+      "slug": "otp-form",
+      "title": "OTP উদাহরণ",
+      "format": "html",
+      "appName": "",
+      "effectiveDate": "2027-01-02",
+      "status": "published",
+      "contactEmail": "",
+      "bannerImage": "",
+      "body": "<!doctype html>\n<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>OTP উদাহরণ</title>\n<script src=\"https://challenges.cloudflare.com/turnstile/v0/api.js\" async defer></script>\n<input id=\"email\" type=\"email\" placeholder=\"ইমেইল\">\n<div class=\"cf-turnstile\" data-sitekey=\"0x4AAAAAAHNW-yx6YXjQgAF9\"></div>\n<button id=\"send\">কোড পাঠান</button>\n<input id=\"code\" inputmode=\"numeric\" maxlength=\"6\" placeholder=\"৬ সংখ্যার কোড\">\n<button id=\"verify\">যাচাই করুন</button>\n<p id=\"msg\"></p>\n<script>\nconst API = 'https://sendkori.omor-dev.workers.dev';\nconst $ = id => document.getElementById(id);\nasync function post(path, data) {\n  const res = await fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });\n  return res.json();\n}\n$('send').onclick = async () => {\n  const r = await post('/otp/send', { email: $('email').value, turnstileToken: turnstile.getResponse() });\n  $('msg').textContent = r.ok ? 'কোড পাঠানো হয়েছে' : r.error;\n  turnstile.reset();\n};\n$('verify').onclick = async () => {\n  const r = await post('/otp/verify', { email: $('email').value, code: $('code').value });\n  $('msg').textContent = r.ok ? 'যাচাই সফল' : r.error;\n  // r.proof আপনার ব্যাকএন্ডে পাঠান, ব্যাকএন্ড /otp/proof দিয়ে যাচাই করবে\n};\n</script>\n"
+    },
+    {
       "id": "page-mycyd6fp",
       "folderId": "folder-mxlmzqo3",
       "slug": "chithi",
